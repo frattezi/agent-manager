@@ -73,3 +73,24 @@ by the `rebuild_checkout` setting in Settings.
 A skill that reviews an existing design (a view, a surface, a screenshot or a captured frame) and
 lists the concrete problems to fix, each tied to where it shows up. It pairs with idea 6: one makes
 the decisions, the other checks a result against them.
+
+## 9. Design previews inside a grilling round
+
+A grilling round that asks about something visual arrives today as two separate things: an Agent
+Surface with the questions, and a link to artboards on the project's design canvas that the owner
+has to open in a browser to see. The round and the drawing it is about never share a screen, so the
+owner answers the form with the pictures in another window, or from memory.
+
+The idea is to let an Agent Surface carry a preview of the option it is asking about: each choice in
+a round pointing at an artboard, and the manager showing that frame beside the question. What a
+terminal can show of a design is limited — a frame captured to an image and drawn with the
+terminal's own graphics protocol where one exists, a cell-grid approximation where none does, or at
+the least the artboard's own title and a legible summary of what differs between the options. A
+design that is itself a terminal UI is the easy case, because the drawing is cells to begin with.
+
+It pairs with the `grill-with-docs` rule that a UI decision is drawn rather than described: that
+rule produces the artboards, and this would put them where the decision is actually made. Open
+questions worth settling before any of it: whether the preview is an image the publishing agent
+supplies or something the manager renders from the artboard, how a preview degrades over SSH and in
+a terminal without graphics support, and whether a surface may reference an artifact at all, given
+that a surface is data the manager validates and a canvas is a document on the network.
