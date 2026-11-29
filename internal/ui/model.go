@@ -231,7 +231,7 @@ func newView(deps Dependencies, version string) (*Model, error) {
 		ssh:       uilink.New(remote.New(deps.ProfileDir), connections),
 		settings:  uipersist.New(uipersist.StoreWriter{Store: st}, choiceSettingKeys(slices.Sorted(maps.Keys(cfg.Tools)))),
 		focus:     focusState{runtime: focusruntime.State{}, imeCursor: &uiframe.CursorAnchor{}},
-		workspace: workspace{capture: uicapture.New(st, driver), automations: automationsState{zone: automations.LocalZone()}},
+		workspace: workspace{capture: uicapture.New(st, driver), automations: automationsState{zone: automations.LocalZone()}, overview: overviewState{folded: loadOverviewFolds(st)}},
 		startup: startupState{
 			Booting: true,
 		},

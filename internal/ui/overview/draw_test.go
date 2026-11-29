@@ -9,6 +9,7 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
+	"github.com/YoanWai/agent-manager/internal/ui/tickets"
 )
 
 var testPalette = Palette{
@@ -37,14 +38,21 @@ func plain(d Drawing) string {
 	return strings.NewReplacer("│", " ").Replace(ansi.Strip(strings.Join(d.Lines, "\n")))
 }
 
+func lines(d Drawing) []string {
+	out := make([]string, len(d.Lines))
+	for i, l := range d.Lines {
+		out[i] = ansi.Strip(l)
+	}
+	return out
+}
+
 func TestDrawReadsAtNarrowAndWideWidths(t *testing.T) {
 	for _, width := range []int{34, 100} {
 		d := Draw(sample(), width, "W", presentation.GlyphModeAdvanced, testPalette)
-		text := plain(d)
-		for _, want := range []string{"Window all", "W or click for 24h", "api", "WORK", "base main", "Ticket Gate on", "PR Gate on", "web", "PERSONAL", "auto-merge on", "1 running", "1 needs-human",
-			"Add pagination to the list endpoint", "Cursor pagination with a default page of fifty rows.", "Tickets", "merged", "Run time"} {
-			if !strings.Contains(strings.Join(strings.Fields(text), " "), want) {
-				t.Errorf("width %d: Overview lacks %q:\n%s", width, want, text)
+		text := strings.Join(strings.Fields(plain(d)), " ")
+		for _, want := range []string{"Window all", "W or click", "api", "WORK", "base main", "web", "PERSONAL", "Ungrouped", "#1", "#3"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("width %d: Overview lacks %q:\n%s", width, want, plain(d))
 			}
 		}
 		for _, line := range d.Lines {
@@ -52,22 +60,108 @@ func TestDrawReadsAtNarrowAndWideWidths(t *testing.T) {
 				t.Errorf("width %d: line is %d cells: %q", width, w, ansi.Strip(line))
 			}
 		}
-		if d.WindowRow != 0 {
-			t.Errorf("WindowRow = %d", d.WindowRow)
+		if d.WindowRow != 0 || strings.ContainsAny(plain(d), "╭╮╰╯") {
+			t.Errorf("WindowRow = %d or a border is drawn:\n%s", d.WindowRow, plain(d))
 		}
 	}
 }
 
-func TestDrawSummaryFollowsItsTitle(t *testing.T) {
-	text := plain(Draw(sample(), 80, "W", presentation.GlyphModeAdvanced, testPalette))
-	title := strings.Index(text, "Add pagination")
-	summary := strings.Index(text, "Cursor pagination")
-	if title < 0 || summary < title || strings.Count(text[title:summary], "\n") != 1 {
-		t.Errorf("summary is not on the line under its Title:\n%s", text)
+func TestDrawPulseNamesWindowFlightAndFinished(t *testing.T) {
+	first := lines(Draw(sample(), 120, "W", presentation.GlyphModeAdvanced, testPalette))[0]
+	for _, want := range []string{"Window all", "1 running", "1 needs-human", "2 finished"} {
+		if !strings.Contains(first, want) {
+			t.Errorf("pulse lacks %q: %q", want, first)
+		}
 	}
 }
 
-func TestDrawCompatibleHasNoBraille(t *testing.T) {
+func TestDrawRightColumnsAlignWithWideTitles(t *testing.T) {
+	o := Compute([]runs.Record{
+		run("1", "o/api#1", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) { r.Title = "plain title" }),
+		run("2", "o/api#22", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) { r.Title = "日本語のタイトルです漢字漢字漢字漢字漢字漢字" }),
+		run("3", "o/api#333", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) {
+			r.Title = "emoji 🚀🚀🚀 title 🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉"
+		}),
+	}, WindowAll, now, nil, nil)
+	d := Draw(o, 100, "W", presentation.GlyphModeAdvanced, testPalette)
+	var rows []string
+	for _, l := range lines(d) {
+		if strings.Contains(l, "▰") {
+			rows = append(rows, l)
+		}
+	}
+	if len(rows) != 3 {
+		t.Fatalf("want 3 work rows:\n%s", plain(d))
+	}
+	at := func(row string) int { return ansi.StringWidth(row[:strings.Index(row, "▰")]) }
+	for _, row := range rows {
+		if at(row) != at(rows[0]) || ansi.StringWidth(row) != ansi.StringWidth(rows[0]) {
+			t.Errorf("a column moved:\n%s", strings.Join(rows, "\n"))
+		}
+	}
+}
+
+func TestDrawNarrowDropsDetailThenStageNeverNumber(t *testing.T) {
+	o := Compute([]runs.Record{run("1", "o/api#7", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) { r.Title = "work" })}, WindowAll, now, nil, nil)
+	for _, tc := range []struct {
+		width         int
+		stage, detail bool
+	}{{100, true, true}, {50, true, false}, {20, false, false}} {
+		row := ""
+		for _, l := range lines(Draw(o, tc.width, "W", presentation.GlyphModeAdvanced, testPalette)) {
+			if strings.Contains(l, "work") {
+				row = l
+			}
+		}
+		if strings.Contains(row, "▰") != tc.stage || strings.Contains(row, "1h 1m") != tc.detail || !strings.Contains(row, "#7") || !strings.Contains(row, "█") {
+			t.Errorf("width %d: %q", tc.width, row)
+		}
+	}
+}
+
+func TestDrawPlainGlyphsInTheWholeBody(t *testing.T) {
+	text := plain(Draw(sample(), 100, "W", presentation.GlyphModeBasic, testPalette))
+	for _, r := range text {
+		if r > 0x7f && r != '…' {
+			t.Fatalf("non-plain glyph %q in:\n%s", r, text)
+		}
+	}
+}
+
+func TestDrawTopicsFromTheSnapshotAndFolds(t *testing.T) {
+	list := []runs.Record{
+		run("1", "o/api#1", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) { r.Title = "Alpha work" }),
+		run("2", "o/api#2", "api", runs.StatusNeedsHuman, time.Hour, func(r *runs.Record) {
+			r.Title = "Beta work"
+			r.Result = &runs.Result{Question: "Which schema?"}
+		}),
+		run("3", "o/api#3", "api", runs.StatusQueued, 2*time.Hour, func(r *runs.Record) { r.Title = "Loose work" }),
+	}
+	snap := tickets.Snapshot{Version: 1, RepoPath: "/src/api", TakenAt: now, Tickets: []tickets.Ticket{
+		{Ref: "o/api#10", Title: "The epic", Status: "in_progress"},
+		{Ref: "o/api#1", Status: "in_progress", Parent: "o/api#10"},
+		{Ref: "o/api#2", Status: "ready", Parent: "o/api#10"},
+		{Ref: "o/api#3", Status: "backlog"},
+	}}
+	o := WithBoards(Compute(list, WindowAll, now, nil, nil), []tickets.Snapshot{snap}, now)
+	d := Draw(o, 100, "W", presentation.GlyphModeAdvanced, testPalette)
+	text := plain(d)
+	for _, want := range []string{"#10 The epic", "Ungrouped", "topic not recorded", "Alpha work", "Which schema?", "1 in progress", "1 ready"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("lacks %q:\n%s", want, text)
+		}
+	}
+	if len(d.Topics) != 2 {
+		t.Fatalf("topics %+v", d.Topics)
+	}
+	o.Folded = map[string]bool{d.Topics[0].Key: true}
+	folded := plain(Draw(o, 100, "W", presentation.GlyphModeAdvanced, testPalette))
+	if strings.Contains(folded, "Alpha work") || strings.Contains(folded, "Beta work") || !strings.Contains(folded, "▸") || !strings.Contains(folded, "Loose work") {
+		t.Errorf("fold:\n%s", folded)
+	}
+}
+
+func TestDrawMetricsHasNoBrailleUnderCompatibleGlyphs(t *testing.T) {
 	braille := func(s string) bool {
 		for _, r := range s {
 			if r >= 0x2800 && r <= 0x28FF {
@@ -80,10 +174,10 @@ func TestDrawCompatibleHasNoBraille(t *testing.T) {
 	for range 3 {
 		o.Projects[0].Durations = append(o.Projects[0].Durations, 40*time.Minute, 5*time.Minute)
 	}
-	if !braille(plain(Draw(o, 80, "W", presentation.GlyphModeAdvanced, testPalette))) {
+	if !braille(ansi.Strip(strings.Join(DrawMetrics(o.Projects[0], 80, presentation.GlyphModeAdvanced, testPalette), "\n"))) {
 		t.Fatal("Advanced draws no braille, so the Compatible check proves nothing")
 	}
-	if text := plain(Draw(o, 80, "W", presentation.GlyphModeBasic, testPalette)); braille(text) {
+	if text := strings.Join(DrawMetrics(o.Projects[0], 80, presentation.GlyphModeBasic, testPalette), "\n"); braille(text) {
 		t.Errorf("Compatible mode drew braille:\n%s", text)
 	}
 }
@@ -108,39 +202,5 @@ func TestMergeFoldsLongWindowsIntoWeeks(t *testing.T) {
 	}
 	if got, factor := merge(bars[:24], true, 10); factor != 3 || len(got) != 8 {
 		t.Errorf("hours: factor %d, %d buckets", factor, len(got))
-	}
-}
-
-func TestDrawCapsALongSummaryToItsFirstParagraph(t *testing.T) {
-	long := strings.Repeat("Every gate passed and the change merged cleanly. ", 12) + "\n\nSecond paragraph that must not show."
-	o := Compute([]runs.Record{run("1", "o/api#1", "api", runs.StatusDone, time.Hour, func(r *runs.Record) {
-		r.FinishedAt = now.Add(-time.Hour)
-		r.Title = "Long summary"
-		r.Result = &runs.Result{Summary: long}
-	})}, WindowAll, now, nil, nil)
-	for _, width := range []int{34, 80} {
-		text := plain(Draw(o, width, "W", presentation.GlyphModeAdvanced, testPalette))
-		if strings.Contains(text, "Second paragraph") {
-			t.Errorf("width %d: a later paragraph is drawn:\n%s", width, text)
-		}
-		after := text[strings.Index(text, "Long summary"):]
-		lines := strings.Split(after, "\n")
-		n := 0
-		for _, line := range lines[1:] {
-			if !strings.Contains(line, "Every gate") && !strings.Contains(line, "merged cleanly") && !strings.Contains(line, "…") {
-				break
-			}
-			n++
-		}
-		if n != excerptLines || !strings.HasSuffix(strings.TrimRight(lines[n], " "), "…") {
-			t.Errorf("width %d: summary drew %d lines, want %d ending in …:\n%s", width, n, excerptLines, after)
-		}
-	}
-}
-
-func TestDrawKeepsAShortSummaryWhole(t *testing.T) {
-	text := plain(Draw(sample(), 80, "W", presentation.GlyphModeAdvanced, testPalette))
-	if strings.Contains(text, "rows. …") || !strings.Contains(text, "Cursor pagination with a default page of fifty rows.") {
-		t.Errorf("a one-line summary was cut:\n%s", text)
 	}
 }

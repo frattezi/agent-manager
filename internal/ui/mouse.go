@@ -362,8 +362,8 @@ func (m *Model) listPress(msg tea.MouseMsg, ctx uirail.MouseContext) (tea.Model,
 		return m, m.handleQuickClick(hit)
 	}
 	if msg.Button == tea.MouseButtonLeft && m.onContentColumn(msg.X, msg.Y) {
-		if m.overviewClick(msg) {
-			return m, nil
+		if cmd, ok := m.overviewClick(msg); ok {
+			return m, cmd
 		}
 		if url := m.layout.previewLinks.ShownAt(msg.X, msg.Y); url != "" {
 			return m, openLinkCmd(url)

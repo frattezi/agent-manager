@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"strconv"
@@ -35,6 +36,82 @@ type overviewState struct {
 	// starts at the top when the selection moves to the other one.
 	shown uirail.RowKind
 	cache overviewCache
+	// folded holds the keys of the topics drawn as one line; it is restored
+	// from the store at start and written back on every change.
+	folded map[string]bool
+	// topics are the topic lines last painted, at their content row, so a
+	// click on one folds it; topicKeys is every topic drawn, for F.
+	topics    []uioverview.TopicLine
+	topicKeys []string
+}
+
+// overviewFoldsSetting holds the folded topics, a JSON list of keys.
+const overviewFoldsSetting = "overview_folded_topics"
+
+type overviewStore interface {
+	Setting(key string) (string, error)
+	SetSetting(key, value string) error
+}
+
+func loadOverviewFolds(st overviewStore) map[string]bool {
+	raw, err := st.Setting(overviewFoldsSetting)
+	if err != nil || raw == "" {
+		return nil
+	}
+	var keys []string
+	if json.Unmarshal([]byte(raw), &keys) != nil {
+		return nil
+	}
+	folded := map[string]bool{}
+	for _, key := range keys {
+		folded[key] = true
+	}
+	return folded
+}
+
+// saveOverviewFoldsCmd writes the folds off the update path.
+func (m *Model) saveOverviewFoldsCmd() tea.Cmd {
+	st := m.services.store
+	raw, err := json.Marshal(slices.Sorted(maps.Keys(m.workspace.overview.folded)))
+	if st == nil || err != nil {
+		return nil
+	}
+	return func() tea.Msg {
+		_ = st.SetSetting(overviewFoldsSetting, string(raw))
+		return nil
+	}
+}
+
+// foldTopics sets the fold of keys, drops the cached drawing and saves.
+func (m *Model) foldTopics(fold bool, keys ...string) tea.Cmd {
+	state := &m.workspace.overview
+	state.folded = maps.Clone(state.folded)
+	if state.folded == nil {
+		state.folded = map[string]bool{}
+	}
+	for _, key := range keys {
+		if fold {
+			state.folded[key] = true
+		} else {
+			delete(state.folded, key)
+		}
+	}
+	state.cache.valid = false
+	return m.saveOverviewFoldsCmd()
+}
+
+// toggleAllTopics folds every topic of every Project, or unfolds them when
+// they are all folded already.
+func (m *Model) toggleAllTopics() tea.Cmd {
+	state := &m.workspace.overview
+	if len(state.topicKeys) == 0 {
+		return nil
+	}
+	all := true
+	for _, key := range state.topicKeys {
+		all = all && state.folded[key]
+	}
+	return m.foldTopics(!all, state.topicKeys...)
 }
 
 type overviewCacheKey struct {
@@ -48,6 +125,8 @@ type overviewCacheKey struct {
 	automations bool
 	// solved is the Solved marks the drawing was computed with.
 	solved string
+	// folded is the folded topics the drawing was computed with.
+	folded string
 }
 
 type overviewCache struct {
@@ -125,19 +204,28 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 	for _, line := range botLines {
 		lines = append(lines, contentLine{Text: gutter + line})
 	}
-	if held := runs.HeldLine(m.workspace.runs.host, now); held != "" && m.runsHeaderSelected() {
-		for _, line := range uitheme.SplitLines(ansi.Wrap(held, max(width-len(gutter)*2, 10), "")) {
-			lines = append(lines, contentLine{Text: gutter + uitheme.WarnStyle().Render(line)})
-		}
-		lines = append(lines, contentLine{})
-	}
 	windowRow := -1
+	state.topics = nil
 	if windowed {
 		drawing := m.overviewDrawing(width-len(gutter)*2, now)
-		for _, line := range drawing.Lines {
+		start := len(lines)
+		for i, line := range drawing.Lines {
 			lines = append(lines, contentLine{Text: gutter + line})
+			// The Held line sits under the pulse, the Overview's first line.
+			if held := runs.HeldLine(m.workspace.runs.host, now); i == 0 && held != "" && m.runsHeaderSelected() {
+				for _, heldLine := range uitheme.SplitLines(ansi.Wrap(held, max(width-len(gutter)*2, 10), "")) {
+					lines = append(lines, contentLine{Text: gutter + uitheme.WarnStyle().Render(heldLine)})
+				}
+			}
 		}
-		windowRow = len(lines) - len(drawing.Lines) + drawing.WindowRow
+		windowRow = start + drawing.WindowRow
+		offset := len(lines) - len(drawing.Lines)
+		state.topicKeys = state.topicKeys[:0]
+		heldRows := offset - start
+		for _, topic := range drawing.Topics {
+			state.topicKeys = append(state.topicKeys, topic.Key)
+			state.topics = append(state.topics, uioverview.TopicLine{Row: start + heldRows + topic.Row, Key: topic.Key})
+		}
 	}
 
 	state.pageRows = max(height-2, 1)
@@ -149,6 +237,9 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 		hint := "↑ " + strconv.Itoa(above) + " above · ↓ " + strconv.Itoa(below) + " below"
 		lines = append(shown, contentLine{Text: gutter + uitheme.MutedStyle().Render(hint)})
 		windowRow -= above
+		for i := range state.topics {
+			state.topics[i].Row -= above
+		}
 	} else {
 		state.scroll = 0
 	}
@@ -168,7 +259,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 	state := &m.workspace.overview
 	theme := uitheme.Current()
 	basic := m.prefs.glyphMode.Effective() != presentation.GlyphModeAdvanced
-	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved)}
+	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved), folded: solvedKey(state.folded)}
 	if state.cache.valid && state.cache.key == key {
 		return state.cache.drawing
 	}
@@ -180,6 +271,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 	} else {
 		computed := uioverview.Compute(m.workspace.runs.list, state.window, now, m.heldTickets(), m.workspace.runs.solved)
 		computed = uioverview.WithBoards(computed, m.workspace.tickets.snapshots, now)
+		computed.Folded = state.folded
 		drawing = uioverview.Draw(computed, width, key.key, m.prefs.glyphMode.Effective(), palette)
 	}
 	state.cache = overviewCache{valid: true, key: key, drawing: drawing}
@@ -205,6 +297,12 @@ func (m *Model) overviewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		m.stepOverviewWindow()
+	case keybind.FoldAll:
+		if !m.runsHeaderSelected() {
+			return nil, false
+		}
+		// The Rail folds its groups on the same key, so the key falls through.
+		return m.toggleAllTopics(), false
 	case keybind.OverviewUp:
 		m.scrollOverview(-m.workspace.overview.pageRows)
 	case keybind.OverviewDown:
@@ -241,17 +339,26 @@ func (m *Model) overviewWheel(msg tea.MouseMsg) bool {
 	return true
 }
 
-// overviewClick steps the window when a press lands on its label.
-func (m *Model) overviewClick(msg tea.MouseMsg) bool {
-	if !m.overviewHeaderSelected() || m.workspace.overview.windowRow < 0 {
-		return false
+// overviewClick steps the window when a press lands on its label, and folds a
+// topic when it lands on the topic's line.
+func (m *Model) overviewClick(msg tea.MouseMsg) (tea.Cmd, bool) {
+	if !m.overviewHeaderSelected() {
+		return nil, false
 	}
 	y0, _ := m.bodyYRange()
-	if msg.Y-y0 != m.workspace.overview.windowRow {
-		return false
+	row := msg.Y - y0
+	if m.runsHeaderSelected() {
+		for _, topic := range m.workspace.overview.topics {
+			if topic.Row == row {
+				return m.foldTopics(!m.workspace.overview.folded[topic.Key], topic.Key), true
+			}
+		}
+	}
+	if m.workspace.overview.windowRow < 0 || row != m.workspace.overview.windowRow {
+		return nil, false
 	}
 	m.stepOverviewWindow()
-	return true
+	return nil, true
 }
 
 func (m *Model) heldTickets() []runs.HeldTicket {

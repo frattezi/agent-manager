@@ -27,6 +27,8 @@ type Palette struct {
 type Drawing struct {
 	Lines     []string
 	WindowRow int
+	// Topics are every topic line drawn, folded or not.
+	Topics []TopicLine
 }
 
 // ColorIndex is the swatch a Project name picks; stable across restarts and
@@ -43,6 +45,7 @@ func ColorIndex(name string, swatches int) int {
 type painter struct {
 	palette Palette
 	basic   bool
+	glyphs  presentation.GlyphSet
 }
 
 func (p painter) fg(hex string) lipgloss.Style {
@@ -63,12 +66,18 @@ func (p painter) status(status string) string {
 	return p.palette.Idle
 }
 
+// TopicLine is a topic's line in a Drawing, so a click on it can fold it.
+type TopicLine struct {
+	Row int
+	Key string
+}
+
 // Draw renders the Runs Overview at width. windowKey is the key that steps the
-// window, named on the label. Every line is at most width cells wide.
+// window, named on the pulse line. Every line is at most width cells wide.
 func Draw(o Runs, width int, windowKey string, mode presentation.GlyphMode, palette Palette) Drawing {
-	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic}
+	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic, glyphs: presentation.GlyphsFor(mode)}
 	inner := max(width-2, 10)
-	d := Drawing{Lines: []string{p.windowLabel(o.Window, windowKey, inner), ""}}
+	d := Drawing{Lines: []string{p.pulse(o, windowKey, inner), ""}}
 	if len(o.Projects) == 0 {
 		empty := "No Runs yet"
 		if o.Window != WindowAll {
@@ -78,51 +87,39 @@ func Draw(o Runs, width int, windowKey string, mode presentation.GlyphMode, pale
 		return d
 	}
 	for _, project := range o.Projects {
-		d.Lines = append(d.Lines, p.block(project, inner)...)
+		d.Lines = append(d.Lines, p.project(project, o.Folded, inner, &d)...)
 		d.Lines = append(d.Lines, "")
 	}
 	return d
 }
 
-func (p painter) windowLabel(window Window, windowKey string, width int) string {
-	label := p.fg(p.palette.Dim).Render("Window ") + p.fg(p.palette.Bright).Bold(true).Render(window.Label())
+// pulse is the Overview's first line: the window, what is in flight and what
+// the window finished.
+func (p painter) pulse(o Runs, windowKey string, width int) string {
+	var queued, running, needs, finished int
+	for _, project := range o.Projects {
+		queued += project.Queued
+		running += project.Running
+		needs += project.NeedsHuman
+		for _, b := range project.Buckets {
+			finished += b.Done + b.Failed
+		}
+	}
+	sep := p.sep()
 	hint := "click"
 	if windowKey != "" {
 		hint = windowKey + " or click"
 	}
-	label += p.fg(p.palette.Dim).Render("  " + hint + " for " + window.Next().Label())
-	return fit(label, width)
+	flight := "nothing in flight"
+	if queued+running+needs > 0 {
+		flight = fmt.Sprintf("%d running"+sep+"%d queued"+sep+"%d needs-human", running, queued, needs)
+	}
+	line := p.fg(p.palette.Dim).Render("Window ") + p.fg(p.palette.Bright).Bold(true).Render(o.Window.Label()) +
+		p.fg(p.palette.Dim).Render("  "+hint+" for "+o.Window.Next().Label()+"  "+sep+"  "+flight+fmt.Sprintf(sep+"%d finished", finished))
+	return fit(line, width)
 }
 
 func fit(s string, width int) string { return ansi.Truncate(s, width, "…") }
-
-func (p painter) block(project Project, width int) []string {
-	swatches := p.palette.Swatches
-	color := p.palette.Bright
-	if len(swatches) > 0 {
-		color = swatches[ColorIndex(project.Name, len(swatches))]
-	}
-	body := width - 4
-	var rows []string
-	header := p.fg(color).Bold(true).Render(project.Name) + "  " + p.badge(project.Mode)
-	rows = append(rows, wrap(header, body)...)
-	var facts []string
-	if project.Base != "" {
-		facts = append(facts, "base "+project.Base)
-	}
-	facts = append(facts, "Ticket Gate "+project.TicketGate, gate(project.Merge))
-	rows = append(rows, wrap(p.fg(p.palette.Dim).Render(strings.Join(facts, " · ")), body)...)
-	rows = append(rows, wrap(p.stages(project), body)...)
-	rows = append(rows, "")
-	rows = append(rows, p.inFlight(project, body))
-	rows = append(rows, p.tree(project, body)...)
-	rows = append(rows, p.throughput(project, body)...)
-	rows = append(rows, p.funnel(project.Funnel, body)...)
-	rows = append(rows, p.durations(project.Durations, body))
-	rows = append(rows, p.latest(project.Latest, body)...)
-	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(color)).Padding(0, 1).Width(width - 2)
-	return strings.Split(box.Render(strings.Join(rows, "\n")), "\n")
-}
 
 func gate(merge string) string {
 	switch {
@@ -142,29 +139,12 @@ func wrap(s string, width int) []string {
 	return strings.Split(ansi.Wrap(s, width, ""), "\n")
 }
 
-// excerptLines caps a summary so one long Run cannot fill the Overview; the
-// whole text stays in the Run's own detail.
-const excerptLines = 3
-
-// excerpt is a summary's first paragraph, indented and wrapped to at most
-// excerptLines, the last one ending in … when anything was cut.
-func (p painter) excerpt(summary string, width int) []string {
-	summary = strings.TrimSpace(summary)
-	if summary == "" {
-		summary = "no summary recorded"
+// sep is what separates the facts of a line; the plain set has no middle dot.
+func (p painter) sep() string {
+	if p.basic {
+		return " | "
 	}
-	paragraph, rest, _ := strings.Cut(strings.ReplaceAll(summary, "\r\n", "\n"), "\n\n")
-	lines := wrap(strings.Join(strings.Fields(paragraph), " "), width-2)
-	if len(lines) > excerptLines || strings.TrimSpace(rest) != "" {
-		cut := min(len(lines), excerptLines)
-		lines = lines[:cut]
-		lines[cut-1] = ansi.Truncate(lines[cut-1]+" …", width-2, "…")
-	}
-	rows := make([]string, len(lines))
-	for i, line := range lines {
-		rows[i] = "  " + p.fg(p.palette.Dim).Render(line)
-	}
-	return rows
+	return " · "
 }
 
 func (p painter) label(s string) string { return p.fg(p.palette.Dim).Render(s) }
@@ -174,23 +154,6 @@ func (p painter) cell() string {
 		return "#"
 	}
 	return "█"
-}
-
-func (p painter) inFlight(project Project, width int) string {
-	total := project.Queued + project.Running + project.NeedsHuman
-	if total == 0 {
-		return p.label("In flight  ") + "nothing"
-	}
-	strip := p.fg(p.palette.Idle).Render(strings.Repeat(p.cell(), project.Queued)) +
-		p.fg(p.palette.Working).Render(strings.Repeat(p.cell(), project.Running)) +
-		p.fg(p.palette.Waiting).Render(strings.Repeat(p.cell(), project.NeedsHuman))
-	counts := fmt.Sprintf("%d queued · %d running · %d needs-human", project.Queued, project.Running, project.NeedsHuman)
-	line := p.label("In flight  ") + strip + " " + counts
-	if ansi.StringWidth(line) > width {
-		// The counts still say it when a long strip would crowd them out.
-		line = p.label("In flight  ") + counts
-	}
-	return line
 }
 
 // merge folds buckets into groups of factor, so a long window fits the width.
@@ -319,14 +282,37 @@ func span(d time.Duration) string {
 	return fmt.Sprintf("%dd %dh", int(d/(24*time.Hour)), int(d%(24*time.Hour)/time.Hour))
 }
 
-func (p painter) latest(list []Finished, width int) []string {
-	if len(list) == 0 {
-		return []string{p.label("Latest     ") + "no finished Runs"}
+func (p painter) windowLabel(window Window, windowKey string, width int) string {
+	label := p.fg(p.palette.Dim).Render("Window ") + p.fg(p.palette.Bright).Bold(true).Render(window.Label())
+	hint := "click"
+	if windowKey != "" {
+		hint = windowKey + " or click"
 	}
-	rows := []string{p.label("Latest finished")}
-	for _, f := range list {
-		rows = append(rows, wrap(p.fg(p.status(f.Status)).Render(p.cell())+" "+p.fg(p.palette.Bright).Render(f.Title), width)...)
-		rows = append(rows, p.excerpt(f.Summary, width)...)
+	label += p.fg(p.palette.Dim).Render("  " + hint + " for " + window.Next().Label())
+	return fit(label, width)
+}
+
+// excerptLines caps a summary so one long Run cannot fill the Overview; the
+// whole text stays in the Run's own detail.
+const excerptLines = 3
+
+// excerpt is a summary's first paragraph, indented and wrapped to at most
+// excerptLines, the last one ending in … when anything was cut.
+func (p painter) excerpt(summary string, width int) []string {
+	summary = strings.TrimSpace(summary)
+	if summary == "" {
+		summary = "no summary recorded"
+	}
+	paragraph, rest, _ := strings.Cut(strings.ReplaceAll(summary, "\r\n", "\n"), "\n\n")
+	lines := wrap(strings.Join(strings.Fields(paragraph), " "), width-2)
+	if len(lines) > excerptLines || strings.TrimSpace(rest) != "" {
+		cut := min(len(lines), excerptLines)
+		lines = lines[:cut]
+		lines[cut-1] = ansi.Truncate(lines[cut-1]+" …", width-2, "…")
+	}
+	rows := make([]string, len(lines))
+	for i, line := range lines {
+		rows[i] = "  " + p.fg(p.palette.Dim).Render(line)
 	}
 	return rows
 }
