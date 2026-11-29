@@ -42,6 +42,8 @@ func (m *Model) pullRequestsLegend() (legendSection, bool) {
 		if !m.prefs.mouseDisabled {
 			pairs = append(pairs, [2]string{"click " + mark, action})
 		}
+	case uirail.PullRequestRow:
+		pairs = append(pairs, [2]string{m.listGlyph(keybind.Editor), "open in browser"}, [2]string{m.listGlyph(keybind.CopyReply), "copy URL"})
 	case uirail.PRChildRow:
 		pairs = append(pairs, [2]string{m.listGlyph(keybind.Open, keybind.Attach), "go to it"})
 		if !m.prefs.mouseDisabled {

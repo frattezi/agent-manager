@@ -7,12 +7,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/clipboard"
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/store"
+	"github.com/YoanWai/agent-manager/internal/termseq"
 	"github.com/YoanWai/agent-manager/internal/ui/pullrequests"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uirailpersist "github.com/YoanWai/agent-manager/internal/ui/rail/persist"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
+	uiterminal "github.com/YoanWai/agent-manager/internal/ui/terminal"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -246,5 +249,46 @@ func TestPullRequestChildEnterMovesToItsOwnRow(t *testing.T) {
 	}
 	if sel, _ := m.rail.Selected(); sel.Kind != uirail.RunRow || sel.Run != "r1" {
 		t.Fatalf("cursor on %+v", sel)
+	}
+}
+
+// The seams are package variables, so this test does not run in parallel.
+func TestPullRequestRowOpensAndCopiesItsURLOnPullRequestRowsOnly(t *testing.T) {
+	var opened, copied string
+	openBrowser = func(url string) error { opened = url; return nil }
+	copyBrowserURL = func(url string) error { copied = url; return nil }
+	remoteTerminal = func() bool { return false }
+	t.Cleanup(func() {
+		openBrowser = uiterminal.DefaultOpenBrowser
+		copyBrowserURL = clipboard.WriteText
+		remoteTerminal = termseq.Remote
+	})
+	m := buildModel(t)
+	loadPullRequests(t, m, nil, prFixture(t))
+	const url = "https://github.com/frattezi/agent-manager/pull/12"
+	press := func(key string) {
+		_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+		m.applyCmd(t, cmd)
+	}
+
+	m.rail.Focus(uirail.Selection{Kind: uirail.PRProjectRow, Project: "frattezi/agent-manager"})
+	press("o")
+	press("y")
+	if opened != "" || copied != "" {
+		t.Fatalf("a Project row opened %q and copied %q", opened, copied)
+	}
+
+	if !m.rail.Focus(uirail.Selection{Kind: uirail.PullRequestRow, Project: "frattezi/agent-manager", PullRequest: url}) {
+		t.Fatal("no pull request row")
+	}
+	press("o")
+	press("y")
+	if opened != url || copied != url {
+		t.Fatalf("opened %q, copied %q; want %q", opened, copied, url)
+	}
+
+	legend, _ := m.pullRequestsLegend()
+	if !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Editor), "open in browser"}) || !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.CopyReply), "copy URL"}) {
+		t.Fatalf("legend = %+v", legend)
 	}
 }
