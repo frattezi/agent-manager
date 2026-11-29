@@ -49,6 +49,8 @@ type Project struct {
 	Base       string
 	TicketGate string
 	Merge      string
+	// Board is its Ticket Snapshot's stage counts; nil when none was written.
+	Board *Board
 
 	Queued, Running, NeedsHuman int
 

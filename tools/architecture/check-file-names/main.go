@@ -50,6 +50,7 @@ var packaged = map[string]string{
 	"rebuild":      "the Rebuild adapter: the header chip, the card over the list, the effects it queues and the restart it ends in",
 	"rail":         "the Rail adapter",
 	"pullrequests": "the Pull Requests adapter: the snapshot poll, the rail rows, the detail column and the legend",
+	"tickets":      "the Ticket Snapshot adapter: the snapshot poll and the stage counts the Runs Overview draws",
 	"review":       "the Review adapter",
 	"runs":         "the Fractory Runs adapter: the registry poll, the rail rows it feeds, the log tab and the detail column",
 	"session":      "the session lifecycle adapter and host: the keys that archive, restore, kill, delete, restart or revive a row, the attach and after-turn effects, and the editor they open",
