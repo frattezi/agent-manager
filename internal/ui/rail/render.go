@@ -308,7 +308,7 @@ func (r *renderer) entryRowLines(row treeRow, index int, tone string) []Line {
 	if rendered.handleX >= 0 {
 		r.frame.Handles[row.key()] = 1 + rendered.handleX
 	}
-	if (row.kind == RunsRow || row.kind == AutomationsRow || row.kind == AutomationRow || row.kind == BotsRow || row.kind == BotProfileRow) && !r.ctx.MouseDisabled {
+	if (row.kind == RunsRow || row.kind == AutomationsRow || row.kind == AutomationRow || row.kind == BotsRow || row.kind == BotProfileRow || row.kind == PullRequestsRow || row.kind == PRProjectRow) && !r.ctx.MouseDisabled {
 		r.frame.Folds[row.key()] = 1 + rendered.foldX
 	}
 	var lines []Line
@@ -360,6 +360,14 @@ func (r renderer) renderTreeRow(row treeRow, selected bool, width, index int, ba
 		return r.renderAutomation(row, selected, width, pad, guides, trail, background)
 	case FiringRow:
 		return r.renderFiring(row, selected, width, pad, guides, background)
+	case PullRequestsRow:
+		return r.renderPullRequestsHeader(selected, width, pad, background)
+	case PRProjectRow:
+		return r.renderPRProject(row, selected, width, pad, guides, background)
+	case PullRequestRow:
+		return r.renderPullRequest(row, selected, width, pad, guides, background)
+	case PRChildRow:
+		return r.renderPRChild(row, selected, width, pad, guides, background)
 	case BotsRow:
 		return r.renderBotsHeader(selected, width, pad, background)
 	case BotProfileRow:
@@ -426,7 +434,7 @@ func (r renderer) slotContinues(index, slot int) bool {
 }
 
 func (r renderer) rowHandle(row treeRow, selected bool) string {
-	if row.isRoot() || row.host != "" || row.isBots() || r.renaming(row) || r.ctx.MouseDisabled {
+	if row.isRoot() || row.host != "" || row.isBots() || row.isPullRequests() || r.renaming(row) || r.ctx.MouseDisabled {
 		return ""
 	}
 	style := lipgloss.NewStyle().Foreground(lipgloss.Color(r.palette.restingMark()))

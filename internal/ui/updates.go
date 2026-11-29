@@ -50,6 +50,7 @@ var messageRoutes = []func(*Model, tea.Msg) (tea.Model, tea.Cmd, bool){
 	(*Model).routeStatusMsg,
 	(*Model).routeConnectionMsg,
 	(*Model).routeRunsMsg,
+	(*Model).routePullRequestsMsg,
 	(*Model).routeAutomationsMsg,
 	(*Model).routeSurfacesMsg,
 	(*Model).routeMarksMsg,
