@@ -2,10 +2,12 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/rebuild"
 	uirebuild "github.com/YoanWai/agent-manager/internal/ui/rebuild"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -177,4 +179,59 @@ func TestRebuildKeepsPaintingWhileTheBuildRuns(t *testing.T) {
 		t.Fatalf("a cancel changed something: %q", data)
 	}
 	_ = cmd
+}
+
+func failedRebuild(t *testing.T) (*Model, *rebuildStubs, string) {
+	t.Helper()
+	m, stubs, target := rebuildModel(t, t.TempDir())
+	stubs.buildErr = errBuild
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.drainEffects(t)
+	return m, stubs, target
+}
+
+func TestRebuildFailureCardNamesPhasesLogAndKeys(t *testing.T) {
+	m, stubs, target := failedRebuild(t)
+	card := frameText(m)
+	logs, _ := filepath.Glob(filepath.Join(rebuild.LogsDir(m.services.configDir), "rebuild-*.log"))
+	if len(logs) != 1 {
+		t.Fatalf("logs: %v", logs)
+	}
+	for _, want := range []string{"not reached", logs[0], "r retry", "o open log", "esc dismiss"} {
+		if !strings.Contains(card, want) {
+			t.Errorf("the card lacks %q:\n%s", want, card)
+		}
+	}
+	if data, _ := os.ReadFile(logs[0]); !strings.Contains(string(data), "compiling the world") {
+		t.Fatalf("the log lacks the build output: %q", data)
+	}
+	if data, _ := os.ReadFile(target); string(data) != "old build" || strings.Contains(strings.Join(stubs.calls, ","), "install") {
+		t.Fatal("a failed build touched the install")
+	}
+	if _, err := os.Stat(rebuild.VersionsDir(m.services.configDir)); err == nil {
+		t.Fatal("a failed build wrote the archive")
+	}
+}
+
+func TestRebuildFailureRetryRunsAgain(t *testing.T) {
+	m, stubs, _ := failedRebuild(t)
+	stubs.buildErr = nil
+	m.handleKey(key("r"))
+	m.drainEffects(t)
+	if m.RestartPath() == "" {
+		t.Fatalf("the retry did not install: %v", stubs.calls)
+	}
+}
+
+func TestRebuildFailureDismissLeavesANotice(t *testing.T) {
+	m, _, _ := failedRebuild(t)
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if _, open := surfaceOf[*uirebuild.Surface](m); open {
+		t.Fatal("esc left the card")
+	}
+	if !strings.Contains(m.errBar.text, "rebuild failed at build") || !strings.Contains(m.errBar.text, "rebuild-") {
+		t.Fatalf("notice %q", m.errBar.text)
+	}
 }

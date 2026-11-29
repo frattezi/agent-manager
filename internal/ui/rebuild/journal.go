@@ -4,6 +4,8 @@
 package rebuild
 
 import (
+	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +25,43 @@ type Journal struct {
 	started map[rebuild.Phase]time.Time
 	tail    []string
 	partial string
+	log     *os.File
+}
+
+func (j *Journal) attachLog(f *os.File) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.log = f
+}
+
+func (j *Journal) closeLog() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.log != nil {
+		j.log.Close()
+	}
+}
+
+// LogPath is the file holding the whole build; empty when none could be made.
+func (j *Journal) LogPath() string {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.log == nil {
+		return ""
+	}
+	return j.log.Name()
+}
+
+// Failed is the phase that failed, if one did.
+func (j *Journal) Failed() (rebuild.Phase, bool) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for phase, event := range j.events {
+		if event.State == rebuild.Failed {
+			return phase, true
+		}
+	}
+	return "", false
 }
 
 // Report records a phase's event.
@@ -36,12 +75,18 @@ func (j *Journal) Report(event rebuild.Event) {
 		j.started[event.Phase] = time.Now()
 	}
 	j.events[event.Phase] = event
+	if j.log != nil && event.State != rebuild.Running {
+		fmt.Fprintf(j.log, "== %s %s %s %v\n", event.Phase, event.State, event.Fact, event.Err)
+	}
 }
 
 // Write keeps the last lines of the build's output.
 func (j *Journal) Write(p []byte) (int, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if j.log != nil {
+		j.log.Write(p)
+	}
 	text := j.partial + string(p)
 	lines := strings.Split(text, "\n")
 	j.partial = lines[len(lines)-1]

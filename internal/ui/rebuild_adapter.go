@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"net/url"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/rebuild"
@@ -47,6 +50,16 @@ func (r rebuildRoot) Start(request uirebuild.RunRequest) tea.Cmd {
 	return r.nextEffectCmd()
 }
 
+func (r rebuildRoot) OpenLog(path string) tea.Cmd {
+	slashed := filepath.ToSlash(path)
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	return openLinkCmd((&url.URL{Scheme: "file", Path: slashed}).String())
+}
+
+func (r rebuildRoot) Notify(text string) { r.reportErr(text) }
+
 // rebuildServices captures what a Rebuild runs against: the real git and
 // toolchain, and the binary this process is running from.
 func (m *Model) rebuildServices() uirebuild.Services {
@@ -63,7 +76,7 @@ func (m *Model) rebuildServices() uirebuild.Services {
 		// Run reports the binary it cannot find as its own failure.
 		path = ""
 	}
-	return uirebuild.Services{Steps: steps, Target: path, Outgoing: m.release.Version, VersionsDir: rebuild.VersionsDir(m.services.configDir)}
+	return uirebuild.Services{Steps: steps, Target: path, Outgoing: m.release.Version, VersionsDir: rebuild.VersionsDir(m.services.configDir), LogsDir: rebuild.LogsDir(m.services.configDir)}
 }
 
 func (m *Model) applyRebuildPrepare(request uirebuild.PrepareRequest, preview uirebuild.Preview, err error) tea.Cmd {

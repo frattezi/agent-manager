@@ -37,6 +37,10 @@ type Root interface {
 	GlyphMode() presentation.GlyphMode
 	// Start queues the Rebuild on its own lane.
 	Start(request RunRequest) tea.Cmd
+	// OpenLog shows the file holding a whole build.
+	OpenLog(path string) tea.Cmd
+	// Notify leaves a dismissed failure where it can still be read.
+	Notify(text string)
 }
 
 // Surface is the Rebuild card: the confirmation, then the phases of the
@@ -114,19 +118,47 @@ func (s *Surface) Key(h surface.Host, msg tea.KeyMsg) (bool, tea.Cmd) {
 			s.stage = cancelling
 			s.cancel()
 		case cancelling:
+		case failed:
+			s.root.Notify(s.failure())
+			h.Pop()
 		default:
 			h.Pop()
 		}
 	case "enter":
-		if s.stage != ready {
-			return true, nil
+		if s.stage == ready {
+			return true, s.start()
 		}
-		ctx, cancel := context.WithCancel(context.Background())
-		s.cancel, s.journal, s.stage = cancel, &Journal{}, running
-		cmd := s.root.Start(RunRequest{Gen: s.gen, Checkout: s.checkout, Context: ctx, Journal: s.journal})
-		return true, tea.Batch(cmd, Tick(s.gen))
+	case "r":
+		if s.stage == failed {
+			return true, s.start()
+		}
+	case "o":
+		if s.stage == failed && s.journal.LogPath() != "" {
+			return true, s.root.OpenLog(s.journal.LogPath())
+		}
 	}
 	return true, nil
+}
+
+// start runs the Rebuild with a journal of its own, so a retry begins clean.
+func (s *Surface) start() tea.Cmd {
+	ctx, cancel := context.WithCancel(context.Background())
+	s.cancel, s.journal, s.stage, s.err = cancel, &Journal{}, running, nil
+	cmd := s.root.Start(RunRequest{Gen: s.gen, Checkout: s.checkout, Context: ctx, Journal: s.journal})
+	return tea.Batch(cmd, Tick(s.gen))
+}
+
+// failure is the notice a dismissed failure leaves.
+func (s *Surface) failure() string {
+	text := "rebuild failed"
+	if phase, ok := s.journal.Failed(); ok {
+		text += " at " + string(phase)
+	}
+	text += ": " + s.err.Error()
+	if path := s.journal.LogPath(); path != "" {
+		text += " (log: " + path + ")"
+	}
+	return text
 }
 
 func (s *Surface) Click(surface.Host, int) tea.Cmd { return nil }
