@@ -26,7 +26,7 @@ func rebuildSection(version string) section {
 			{
 				name:  "rebuild",
 				usage: usageRebuild,
-				about: "build the checkout named by the " + rebuild.CheckoutSetting + " setting and install it over this binary, archiving the outgoing build; runs no git command that changes the checkout",
+				about: "build the checkout named by the " + rebuild.CheckoutSetting + " setting and install it over this binary, archiving the outgoing build; runs no git command that changes the checkout; with --main it fetches origin/main and builds that commit from a temporary export instead",
 				run: func(args []string, _ func() string, configDir string) error {
 					return runRebuild(os.Stdout, os.Stderr, version, programName(), args, configDir)
 				},
@@ -44,6 +44,7 @@ func programName() string {
 
 func runRebuild(out, errs io.Writer, version, program string, args []string, configDir string) error {
 	set := newFlagSet(usageRebuild)
+	main := set.Bool("main", false, "fetch origin/main in the checkout and build that commit from a temporary export")
 	if _, err := parseCommand(out, set, args, 0, 0); err != nil {
 		return err
 	}
@@ -63,7 +64,7 @@ func runRebuild(out, errs io.Writer, version, program string, args []string, con
 		return err
 	}
 	result, err := rebuild.Run(rebuildSteps(), rebuild.Request{
-		Checkout: checkout, Target: target, Outgoing: version,
+		Checkout: checkout, Main: *main, Target: target, Outgoing: version,
 		VersionsDir: rebuild.VersionsDir(configDir), Out: out, Errs: errs,
 	})
 	if err != nil {
