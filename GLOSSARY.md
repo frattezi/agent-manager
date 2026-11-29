@@ -67,6 +67,24 @@ read-only summary of that section's things, composed from what is already record
 written by an agent; what was done is told by the work that did it.
 _Avoid_: Dashboard, summary, report, stats page
 
+## Usage
+
+**Login**:
+One CLI signed in under one environment profile, written as the tool and the profile together
+(`claude@work`); a CLI started under no profile is its own Login. Usage belongs to a Login, so
+two Logins of the same CLI are counted apart.
+_Avoid_: Account (Fractory's word for whose subscription pays: work or personal), user, identity
+
+**Usage Window**:
+A period over which a provider meters a Login, with the share of it used and the moment it
+resets. Which windows exist is the provider's to say.
+_Avoid_: Quota, rate limit, budget, cap
+
+**Reading**:
+What a CLI last reported about a Login's usage, and when it reported it. A Reading ages; it is
+never refreshed by guessing.
+_Avoid_: Current usage, live value, poll
+
 ## Automations
 
 **Automation**:
