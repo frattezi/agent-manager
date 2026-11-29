@@ -161,6 +161,7 @@ func TestSearchCarriedParentKeepsStoreOrder(t *testing.T) {
 	createSession(t, m, "ssh-runner", dir, "backend")
 	m.applyCmd(t, m.refreshCmd())
 	m.rail.SetSearch("ssh", m.rail.Searching())
+	m.prefs.hideStats = true
 	m.rebuildRows()
 	names := []string{}
 	for _, row := range railRows(m) {

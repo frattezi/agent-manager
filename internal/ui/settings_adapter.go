@@ -386,10 +386,12 @@ func (m *Model) mirrorFlag(key string, on bool) {
 		m.prefs.comfortableRows = on
 	case uisettings.SessionLayoutSetting:
 		m.prefs.fullLayout = on
+		m.rebuildRows()
 	case uisettings.HideHeaderSetting:
 		m.prefs.hideHeader = on
 	case uisettings.HideStatsSetting:
 		m.prefs.hideStats = on
+		m.rebuildRows()
 	case uisettings.MouseSetting:
 		m.prefs.mouseDisabled = on
 	case uisettings.BackgroundSetting:

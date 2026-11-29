@@ -154,6 +154,7 @@ func TestCursorSkipsRootOnFirstBuild(t *testing.T) {
 	}
 	// With nothing but root and the empty Bots area, root is the selection.
 	bare := shotModel()
+	bare.prefs.hideStats = true
 	clearRailInventory(bare)
 	if rows := bare.rail.Rows(); len(rows) != 2 || rows[1].Kind != uirail.BotsRow || !railRows(bare)[0].isRoot() || bare.rail.Cursor() != 0 {
 		t.Fatalf("empty list should rest on root, got %d rows cursor %d", len(railRows(bare)), bare.rail.Cursor())
@@ -462,8 +463,12 @@ func TestHiddenStatsReturnRowsToSessions(t *testing.T) {
 			return count
 		}
 		footRows := len(m.railFootLines(70)) + 1
+		if m.computerSection() {
+			footRows++
+		}
 		shown := visibleRows()
 		m.prefs.hideStats = true
+		m.rebuildRows()
 		if got := visibleRows(); got != shown+footRows {
 			t.Fatalf("full=%v: hidden stats expose %d sessions, want %d", full, got, shown+footRows)
 		}

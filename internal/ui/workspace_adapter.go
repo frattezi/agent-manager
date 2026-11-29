@@ -92,6 +92,8 @@ func (m *Model) computerLines(width int) []string {
 	return uiworkspace.ComputerLines(m.workspace.snap, m.workspace.net, width, m.prefs.glyphMode)
 }
 
+// railFootLines are the foot's lines under the Computer usage header; the
+// full layout has no header and keeps its single line.
 func (m *Model) railFootLines(width int) []string {
 	if m.prefs.hideStats {
 		return nil
@@ -101,6 +103,10 @@ func (m *Model) railFootLines(width int) []string {
 	}
 	return m.computerLines(width)
 }
+
+// computerSection is whether the rail carries the foldable Computer usage
+// header, which the full layout's one-line foot does not.
+func (m *Model) computerSection() bool { return !m.prefs.hideStats && !m.prefs.fullLayout }
 
 func (m *Model) fullFootLine(width int) []string {
 	return uiworkspace.FootLine(m.workspace.snap, m.workspace.net, width, m.prefs.glyphMode)

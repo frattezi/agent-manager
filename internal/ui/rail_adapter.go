@@ -2,6 +2,7 @@ package ui
 
 import (
 	uinotices "github.com/YoanWai/agent-manager/internal/ui/notices"
+	uiworkspace "github.com/YoanWai/agent-manager/internal/ui/workspace"
 	"slices"
 	"strings"
 	"time"
@@ -56,6 +57,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 	snapshot.RunsShowFinished = m.workspace.runs.showFinished
 	snapshot.Automations = m.workspace.automations.shown
 	snapshot.Bots = railBotProfiles(m.workspace.botProfiles)
+	snapshot.Computer = m.computerSection()
 	for _, host := range snapshot.Hosts {
 		for i, session := range host.Sessions {
 			if action, busy := m.remoteLifecycleInFlight(host.Name, session.ID); busy {
@@ -264,6 +266,7 @@ func (m *Model) prepareRailFrame(width, height int) {
 		CursorMarker:    uiframe.CursorMarker,
 		Rename:          rename,
 		Foot:            foot,
+		FootRollup:      uiworkspace.ComputerRollup(m.workspace.snap),
 	}
 	m.layout.displayedRail = m.rail.Render(ctx, m.layout.displayedRail)
 }
@@ -312,6 +315,9 @@ func (m *Model) rowLegend() legendSection {
 		return legend
 	}
 	if legend, ok := m.botsLegend(); ok {
+		return legend
+	}
+	if legend, ok := m.computerLegend(); ok {
 		return legend
 	}
 	if !ctx.RowOK {

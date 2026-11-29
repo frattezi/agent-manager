@@ -75,6 +75,8 @@ type Snapshot struct {
 	// Bots are the stored Bot Profiles, listed after the Automations with
 	// the live Bots each started.
 	Bots []BotProfile
+	// Computer is whether the rail foot carries the Computer usage section.
+	Computer bool
 }
 
 type RowKind uint8
@@ -95,6 +97,9 @@ const (
 	// under it; a live Bot under a Profile is a SessionRow.
 	BotsRow
 	BotProfileRow
+	// ComputerRow is the Computer usage header; it is the last row and is
+	// drawn at the rail's foot, over the meters it folds.
+	ComputerRow
 )
 
 // Selection names a row without exposing Rail's cursor or row storage.
@@ -131,6 +136,8 @@ func (s Selection) key() string {
 		return "f:" + s.Automation + "/" + s.Firing
 	case BotsRow:
 		return "bots"
+	case ComputerRow:
+		return "computer"
 	case BotProfileRow:
 		return "p:" + s.Profile
 	case ConnectionRow:
@@ -214,6 +221,8 @@ func (r treeRow) selection() Selection {
 		return Selection{Kind: FiringRow, Automation: r.auto.ID, Firing: r.fire.ID}
 	case BotsRow:
 		return Selection{Kind: BotsRow}
+	case ComputerRow:
+		return Selection{Kind: ComputerRow}
 	case BotProfileRow:
 		return Selection{Kind: BotProfileRow, Profile: r.bot.ID}
 	case ConnectionRow:
@@ -233,7 +242,7 @@ func (r treeRow) isRoot() bool { return r.kind == GroupRow && r.group == "" && r
 // a Bot Profile over its live Bots.
 func (r treeRow) folds() bool {
 	switch r.kind {
-	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow:
+	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, ComputerRow:
 		return true
 	}
 	return false
@@ -288,6 +297,7 @@ func cloneSnapshot(snapshot Snapshot) Snapshot {
 		Runs:           append([]Run(nil), snapshot.Runs...),
 		Automations:    make([]Automation, len(snapshot.Automations)),
 		Bots:           append([]BotProfile(nil), snapshot.Bots...),
+		Computer:       snapshot.Computer,
 
 		RunsFinished:     snapshot.RunsFinished,
 		RunsShowFinished: snapshot.RunsShowFinished,
@@ -362,6 +372,8 @@ func (m Model) Rows() []Row {
 			rows[i].Name = row.fire.When
 		case row.kind == BotsRow:
 			rows[i].Name = "bots"
+		case row.kind == ComputerRow:
+			rows[i].Name = "computer"
 		case row.kind == BotProfileRow:
 			rows[i].Name = row.bot.Name
 			rows[i].Tool = row.bot.Tool
@@ -495,6 +507,9 @@ func (m *Model) rebuildRows() {
 		}
 		rows = append(rows, m.treeRows(host.Name, host.Sessions, host.Groups, host.ArchivedGroups, 1)...)
 	}
+	if m.snapshot.Computer {
+		rows = append(rows, treeRow{kind: ComputerRow})
+	}
 
 	m.rows = rows
 	if previous != "" {
@@ -510,7 +525,7 @@ func (m *Model) rebuildRows() {
 		if !found && m.nothingListed() {
 			m.cursor = 0
 		}
-	} else if m.cursor == 0 && len(rows) > 1 && rows[0].isRoot() && rows[1].kind != BotsRow {
+	} else if m.cursor == 0 && len(rows) > 1 && rows[0].isRoot() && rows[1].kind != BotsRow && rows[1].kind != ComputerRow {
 		m.cursor = 1
 	}
 	if m.cursor >= len(rows) {

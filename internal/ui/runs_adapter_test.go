@@ -56,7 +56,7 @@ func TestRunsLoadListsRunsAfterTheSessionTree(t *testing.T) {
 	loadRuns(t, m, testRuns())
 	var kinds []uirail.RowKind
 	for _, row := range m.rail.Rows() {
-		if row.Kind != uirail.BotsRow {
+		if row.Kind != uirail.BotsRow && row.Kind != uirail.ComputerRow {
 			kinds = append(kinds, row.Kind)
 		}
 	}

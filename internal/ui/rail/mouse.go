@@ -87,7 +87,7 @@ func (m *Model) mousePress(msg tea.MouseMsg, frame Frame, ctx MouseContext) Deci
 		m.enterReorder(key)
 		return previewSelectionDecision(previous != index, selection)
 	}
-	if m.onFoldMark(msg.X, localY, selection, frame) {
+	if m.onFoldMark(msg.X, localY, selection, frame) || selection.Kind == ComputerRow {
 		m.cursor = index
 		m.listClickAt = time.Time{}
 		return m.foldDecision(previewSelectionDecision(previous != index, selection))
