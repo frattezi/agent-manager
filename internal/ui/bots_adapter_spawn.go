@@ -6,7 +6,6 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/config"
 	"github.com/YoanWai/agent-manager/internal/tmux"
-	"github.com/YoanWai/agent-manager/internal/ui/automations"
 	"github.com/YoanWai/agent-manager/internal/ui/bots"
 	uieffects "github.com/YoanWai/agent-manager/internal/ui/effects"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
@@ -15,8 +14,7 @@ import (
 )
 
 // spawnBot starts a Bot from profile: an ordinary session in the Profile's
-// directory, under that project's group, which is created first when the
-// directory has none, running the Profile's tool and model with its flags.
+// directory, in no group, running the Profile's tool and model with its flags.
 // A Profile with no directory gets its own under the Bots root. The
 // directory and its memory marker are readied first, with the skill file of
 // a Specialization on a CLI that appends one to its system prompt; a
@@ -70,17 +68,12 @@ func (m *Model) applyBotPrepare(request bots.PrepareRequest, prepared bots.Prepa
 // it apart. The flags are stored as the session's launch flags, so a revive
 // keeps them.
 func (m *Model) launchBot(profile bots.Profile, dir, flags string) {
-	group, create := automations.ProjectGroup(dir, m.debugGroups())
 	bot := bots.Spawn(profile, m.botNamesTaken())
-	if create {
-		m.enqueueEffect(uilaunch.GroupRequest{Path: group, RawDir: dir}, 0, false)
-	}
-	defaults := m.spawnDefaults(group)
+	defaults := m.spawnDefaults("")
 	m.dispatchSpawn(uilaunch.Request{
 		Kind:        uilaunch.Bot,
 		ToolName:    profile.Tool,
 		Name:        bot.Name,
-		Group:       group,
 		Choice:      config.Choice{Model: profile.Model, Flags: flags},
 		Pane:        defaults.Pane,
 		Base:        defaults.Base,
