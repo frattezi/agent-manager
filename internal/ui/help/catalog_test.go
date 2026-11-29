@@ -384,3 +384,25 @@ func TestCatalogNamesEveryBotsKeyAndClick(t *testing.T) {
 		t.Errorf("the fold mark's click is missing: %v", rows)
 	}
 }
+
+func TestCatalogListsThePullRequestMarksInBothGlyphModes(t *testing.T) {
+	for mode, failing := range map[presentation.GlyphMode]string{presentation.GlyphModeBasic: "X failing", presentation.GlyphModeAdvanced: "✗ failing"} {
+		ctx := testContext(84)
+		ctx.Glyphs.Mode = mode
+		found := false
+		for _, section := range helpSections(ctx) {
+			if section.title != "the mark on a Pull Requests row" {
+				continue
+			}
+			for _, row := range section.rows {
+				found = found || row[0] == failing
+			}
+			if len(section.rows) < 6 {
+				t.Errorf("%s: %d rows, want every mark", mode, len(section.rows))
+			}
+		}
+		if !found {
+			t.Errorf("%s: key map lacks %q", mode, failing)
+		}
+	}
+}

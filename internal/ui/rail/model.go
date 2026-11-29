@@ -75,6 +75,9 @@ type Snapshot struct {
 	// Bots are the stored Bot Profiles, listed after the Automations with
 	// the live Bots each started.
 	Bots []BotProfile
+	// PullRequests are the Projects whose Followed Pull Requests Fractory's
+	// snapshots list, shown between the Runs and the Automations.
+	PullRequests []PRProject
 	// Computer is whether the rail foot carries the Computer usage section.
 	Computer bool
 }
@@ -97,6 +100,13 @@ const (
 	// under it; a live Bot under a Profile is a SessionRow.
 	BotsRow
 	BotProfileRow
+	// PullRequestsRow is the Pull Requests section's header, PRProjectRow one
+	// Project under it, PullRequestRow one pull request and PRChildRow a
+	// Session or Run on its branch.
+	PullRequestsRow
+	PRProjectRow
+	PullRequestRow
+	PRChildRow
 	// ComputerRow is the Computer usage header; it is the last row and is
 	// drawn at the rail's foot, over the meters it folds.
 	ComputerRow
@@ -118,6 +128,12 @@ type Selection struct {
 	Firing     string
 	// Profile is the Bot Profile's id on a BotProfileRow.
 	Profile string
+	// Project is the Project's name on a PRProjectRow, a PullRequestRow and a
+	// PRChildRow; PullRequest is the pull request's URL on the last two, and
+	// Child the Session's or Run's key ("s:id", "r:id") on a PRChildRow.
+	Project     string
+	PullRequest string
+	Child       string
 }
 
 func (s Selection) Remote() bool { return s.Host != "" }
@@ -140,6 +156,14 @@ func (s Selection) key() string {
 		return "computer"
 	case BotProfileRow:
 		return "p:" + s.Profile
+	case PullRequestsRow:
+		return "pull-requests"
+	case PRProjectRow:
+		return "pp:" + s.Project
+	case PullRequestRow:
+		return "pr:" + s.PullRequest
+	case PRChildRow:
+		return "pc:" + s.PullRequest + "/" + s.Child
 	case ConnectionRow:
 		return "c:" + s.Host
 	case GroupRow:
@@ -205,6 +229,11 @@ type treeRow struct {
 	fire  Firing
 	// bot is the Profile on its row and on each live Bot under it.
 	bot BotProfile
+	// project, pr and child are the Pull Requests section's row: a Project,
+	// a pull request in it, a Session or Run on its branch.
+	project PRProject
+	pr      PullRequest
+	child   PRChild
 }
 
 func (r treeRow) selection() Selection {
@@ -225,6 +254,14 @@ func (r treeRow) selection() Selection {
 		return Selection{Kind: ComputerRow}
 	case BotProfileRow:
 		return Selection{Kind: BotProfileRow, Profile: r.bot.ID}
+	case PullRequestsRow:
+		return Selection{Kind: PullRequestsRow}
+	case PRProjectRow:
+		return Selection{Kind: PRProjectRow, Project: r.project.Name}
+	case PullRequestRow:
+		return Selection{Kind: PullRequestRow, Project: r.project.Name, PullRequest: r.pr.URL}
+	case PRChildRow:
+		return Selection{Kind: PRChildRow, Project: r.project.Name, PullRequest: r.pr.URL, Child: r.child.key()}
 	case ConnectionRow:
 		return Selection{Kind: ConnectionRow, Host: r.host}
 	case GroupRow:
@@ -242,7 +279,7 @@ func (r treeRow) isRoot() bool { return r.kind == GroupRow && r.group == "" && r
 // a Bot Profile over its live Bots.
 func (r treeRow) folds() bool {
 	switch r.kind {
-	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, ComputerRow:
+	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, PullRequestsRow, PRProjectRow, ComputerRow:
 		return true
 	}
 	return false
@@ -297,6 +334,7 @@ func cloneSnapshot(snapshot Snapshot) Snapshot {
 		Runs:           append([]Run(nil), snapshot.Runs...),
 		Automations:    make([]Automation, len(snapshot.Automations)),
 		Bots:           append([]BotProfile(nil), snapshot.Bots...),
+		PullRequests:   make([]PRProject, len(snapshot.PullRequests)),
 		Computer:       snapshot.Computer,
 
 		RunsFinished:     snapshot.RunsFinished,
@@ -304,6 +342,13 @@ func cloneSnapshot(snapshot Snapshot) Snapshot {
 	}
 	for path, archived := range snapshot.ArchivedGroups {
 		copyOf.ArchivedGroups[path] = archived
+	}
+	for i, project := range snapshot.PullRequests {
+		project.PullRequests = append([]PullRequest(nil), project.PullRequests...)
+		for j, pr := range project.PullRequests {
+			project.PullRequests[j].Children = append([]PRChild(nil), pr.Children...)
+		}
+		copyOf.PullRequests[i] = project
 	}
 	for i, automation := range snapshot.Automations {
 		automation.Firings = append([]Firing(nil), automation.Firings...)
@@ -370,6 +415,14 @@ func (m Model) Rows() []Row {
 			rows[i].Name = row.auto.Name
 		case row.kind == FiringRow:
 			rows[i].Name = row.fire.When
+		case row.kind == PullRequestsRow:
+			rows[i].Name = "pull requests"
+		case row.kind == PRProjectRow:
+			rows[i].Name = row.project.Name
+		case row.kind == PullRequestRow:
+			rows[i].Name = row.pr.Title
+		case row.kind == PRChildRow:
+			rows[i].Name = row.child.Name
 		case row.kind == BotsRow:
 			rows[i].Name = "bots"
 		case row.kind == ComputerRow:
@@ -498,6 +551,7 @@ func (m *Model) rebuildRows() {
 	rows := []treeRow{{kind: GroupRow}}
 	rows = append(rows, m.treeRows("", m.treeSessions(), m.snapshot.Groups, m.snapshot.ArchivedGroups, 0)...)
 	rows = append(rows, m.runRows()...)
+	rows = append(rows, m.pullRequestRows()...)
 	rows = append(rows, m.automationRows()...)
 	rows = append(rows, m.botRows()...)
 	for _, host := range m.snapshot.Hosts {

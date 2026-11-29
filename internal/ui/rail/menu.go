@@ -34,6 +34,10 @@ func (m *Model) openMenu(selection Selection, x, y int, held bool) Decision {
 		title = "Bots"
 	case BotProfileRow:
 		title = row.bot.Name
+	case PullRequestsRow:
+		title = "Pull Requests"
+	case PRProjectRow:
+		title = row.project.Name
 	}
 	items := m.rowMenuItems(row)
 	if len(items) == 0 {
@@ -60,6 +64,10 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 		return m.runsHeaderMenuItems()
 	}
 	switch row.kind {
+	case PullRequestsRow, PRProjectRow:
+		return pullRequestsHeaderMenuItems(m.rowFolded(row))
+	case PullRequestRow, PRChildRow:
+		return nil
 	case AutomationsRow:
 		return automationsHeaderMenuItems(m.rowFolded(row))
 	case AutomationRow:

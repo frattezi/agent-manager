@@ -27,6 +27,8 @@ type workspace struct {
 	sessions []store.Session
 	// runs is Fractory's Run registry, listed read-only beside the sessions.
 	runs runsState
+	// prs is Fractory's Pull Request Snapshots, listed read-only after the Runs.
+	prs pullRequestsState
 	// overview is the Runs Overview's window and scroll, which the poll keeps.
 	overview overviewState
 	// automations is the clock that fires due Automations.

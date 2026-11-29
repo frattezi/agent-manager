@@ -5,6 +5,7 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
+	"github.com/YoanWai/agent-manager/internal/ui/pullrequests"
 )
 
 // The key map is grouped the way its bindings are learned: by what is under
@@ -125,10 +126,21 @@ func markHelpRows(list keybind.Table, glyphs Glyphs) [][2]string {
 		{g.AskingGlyph, "asking you something: a round it published waits for your answer"},
 		{g.BabysitGlyph, "babysitting: `fractory babysit` drives its Tickets to merged"},
 	}
+
 	if filter := list.Binding(keybind.Filter).Text(" / ", mode.Effective() == presentation.GlyphModeAdvanced); filter != "" {
 		rows = append(rows, [2]string{"", filter + " filters the list down to the marks that need you"})
 	}
 	return rows
+}
+
+// pullRequestMarkHelpRows lists the marks a pull request row can carry, most
+// urgent first, since the row shows only the first that holds.
+func pullRequestMarkHelpRows(mode presentation.GlyphMode) [][2]string {
+	rows := make([][2]string, 0, len(pullrequests.Marks)+2)
+	for _, mark := range pullrequests.Marks {
+		rows = append(rows, [2]string{mark.Glyph(mode.Effective() == presentation.GlyphModeAdvanced) + " " + mark.Label(), mark.Meaning()})
+	}
+	return append(rows, [2]string{"", "a row shows the first mark that holds, in this order"})
 }
 
 func groupRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
@@ -203,6 +215,7 @@ func helpSections(ctx Context) []helpSection {
 		{title: "list", rows: listHelpRows(list, ctx.ArrowStep, ctx.ArrowAttach, ctx.Glyphs)},
 		{title: "session under the cursor", rows: sessionRowHelpRows(list, mode)},
 		{title: "the mark on a session row", rows: markHelpRows(list, ctx.Glyphs)},
+		{title: "the mark on a Pull Requests row", rows: pullRequestMarkHelpRows(mode)},
 		{title: "group under the cursor", rows: groupRowHelpRows(list, mode)},
 		{title: "SSH connection under the cursor", rows: connectionRowHelpRows(list, mode)},
 		{title: "Automation under the cursor", rows: automationRowHelpRows(list, mode)},

@@ -55,6 +55,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 	}
 	snapshot.Runs, snapshot.RunsFinished = m.railRuns()
 	snapshot.RunsShowFinished = m.workspace.runs.showFinished
+	snapshot.PullRequests = m.railPullRequests()
 	snapshot.Automations = m.workspace.automations.shown
 	snapshot.Bots = railBotProfiles(m.workspace.botProfiles)
 	snapshot.Computer = m.computerSection()
@@ -311,6 +312,9 @@ func (m *Model) rowLegend() legendSection {
 	if legend, ok := m.runLegend(); ok {
 		return legend
 	}
+	if legend, ok := m.pullRequestsLegend(); ok {
+		return legend
+	}
 	if legend, ok := m.automationLegend(); ok {
 		return legend
 	}
@@ -508,6 +512,9 @@ func (m *Model) swapGroupInventory(path, targetPath string) {
 func (m *Model) runRailIntent(intent uirail.Intent) (tea.Model, tea.Cmd) {
 	if intent.Kind == uirail.Rebuild {
 		return m, m.openRebuild()
+	}
+	if cmd, taken := m.pullRequestIntent(&intent); taken {
+		return m, cmd
 	}
 	if cmd, taken := m.automationIntent(intent); taken {
 		return m, cmd
