@@ -53,6 +53,9 @@ type Session struct {
 	// Babysitting is whether the session runs `fractory babysit` under its
 	// babysit Session Mark.
 	Babysitting bool
+	// Usage is the session's cost and tokens as its row shows them, empty
+	// for a tool that reports none.
+	Usage string
 }
 
 // Snapshot is an immutable-by-convention inventory copied at the root

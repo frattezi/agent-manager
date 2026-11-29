@@ -62,3 +62,38 @@ func TestUsagePrintsALinePerLoginAndSaysWhenThereAreNone(t *testing.T) {
 		t.Fatalf("empty store: %q, %v", out.String(), err)
 	}
 }
+
+func TestUsageJSONCarriesSessionFiguresAndTodaysTotalPerLogin(t *testing.T) {
+	dir := seededUsage(t)
+	st, err := store.Open(filepath.Join(dir, "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.Local)
+	for _, u := range []store.SessionUsage{
+		{SessionID: "a", Login: "claude@work", Tokens: 182000, CostUSD: 1.24, ReadAt: now.Add(-time.Hour)},
+		{SessionID: "b", Login: "claude@work", Tokens: -1, CostUSD: 2, ReadAt: now.Add(-2 * time.Hour)},
+		{SessionID: "old", Login: "claude@work", Tokens: 5, CostUSD: 50, ReadAt: now.Add(-48 * time.Hour)},
+		{SessionID: "c", Login: "claude", Tokens: 10, CostUSD: 0.5, ReadAt: now},
+	} {
+		if err := st.SetSessionUsage(u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+	var out bytes.Buffer
+	if err := runUsage(&out, []string{"--json"}, dir, now); err != nil {
+		t.Fatal(err)
+	}
+	var logins []usageLoginRecord
+	if err := json.Unmarshal(out.Bytes(), &logins); err != nil {
+		t.Fatal(err)
+	}
+	work := logins[1]
+	if logins[0].TodayUSD != 0.5 || work.TodayUSD != 3.24 || len(work.Sessions) != 3 {
+		t.Fatalf("logins = %+v", logins)
+	}
+	if work.Sessions[0].Tokens == nil || *work.Sessions[0].Tokens != 182000 || work.Sessions[1].Tokens != nil {
+		t.Fatalf("sessions = %+v", work.Sessions)
+	}
+}

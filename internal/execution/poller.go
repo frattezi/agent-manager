@@ -647,6 +647,10 @@ func (p *Runner) step(ctx context.Context) Result {
 	if err != nil {
 		return Result{Err: err}
 	}
+	sessionUsage, err := p.store.SessionUsage()
+	if err != nil {
+		return Result{Err: err}
+	}
 	rebuildCheckout, err := p.store.Setting(rebuild.CheckoutSetting)
 	if err != nil {
 		return Result{Err: err}
@@ -701,6 +705,7 @@ func (p *Runner) step(ctx context.Context) Result {
 		EnvKeys:         envKeys,
 		BotProfiles:     botProfiles,
 		UsageReadings:   usageReadings,
+		SessionUsage:    sessionUsage,
 		RebuildCheckout: strings.TrimSpace(rebuildCheckout),
 		ArchivedGroups:  archivedGroups,
 		Proc:            proc,

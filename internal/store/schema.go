@@ -229,6 +229,15 @@ CREATE TABLE IF NOT EXISTS settings (
 			read_at      INTEGER NOT NULL,
 			PRIMARY KEY (login, window)
 		)`,
+		// A session's usage is the latest cost and tokens its statusline reported.
+		// Tokens is NULL when its transcript could not be read.
+		`CREATE TABLE IF NOT EXISTS session_usage (
+			session_id TEXT PRIMARY KEY,
+			login      TEXT NOT NULL,
+			tokens     INTEGER,
+			cost_usd   REAL NOT NULL,
+			read_at    INTEGER NOT NULL
+		)`,
 	}
 	for _, migration := range migrations {
 		if _, err := s.db.Exec(migration); err != nil {

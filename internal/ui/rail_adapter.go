@@ -106,6 +106,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 			AskingGlyph:    m.glyphs().AskingGlyph,
 			Pending:        uilifecycle.PendingWord(m.ledger.lifecycle.Pending[session.ID]),
 			Babysitting:    m.babysitting(session.ID),
+			Usage:          m.sessionUsageFacts(session),
 		})
 	}
 	return snapshot

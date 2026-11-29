@@ -38,9 +38,18 @@ type usageWindowRecord struct {
 	ReadAt      time.Time `json:"read_at"`
 }
 
+type usageSessionRecord struct {
+	Session string    `json:"session"`
+	CostUSD float64   `json:"cost_usd"`
+	Tokens  *int64    `json:"tokens"`
+	ReadAt  time.Time `json:"read_at"`
+}
+
 type usageLoginRecord struct {
-	Login   string              `json:"login"`
-	Windows []usageWindowRecord `json:"windows"`
+	Login    string               `json:"login"`
+	Windows  []usageWindowRecord  `json:"windows"`
+	Sessions []usageSessionRecord `json:"sessions"`
+	TodayUSD float64              `json:"today_usd"`
 }
 
 func runUsage(out io.Writer, args []string, configDir string, now time.Time) error {
@@ -58,12 +67,36 @@ func runUsage(out io.Writer, args []string, configDir string, now time.Time) err
 	if err != nil {
 		return err
 	}
+	sessions, err := st.SessionUsage()
+	if err != nil {
+		return err
+	}
 	logins := []usageLoginRecord{}
-	for _, r := range readings {
-		if len(logins) == 0 || logins[len(logins)-1].Login != r.Login {
-			logins = append(logins, usageLoginRecord{Login: r.Login, Windows: []usageWindowRecord{}})
+	byLogin := map[string]int{}
+	loginOf := func(name string) *usageLoginRecord {
+		i, ok := byLogin[name]
+		if !ok {
+			i = len(logins)
+			byLogin[name] = i
+			logins = append(logins, usageLoginRecord{Login: name, Windows: []usageWindowRecord{}, Sessions: []usageSessionRecord{}})
 		}
-		last := &logins[len(logins)-1]
+		return &logins[i]
+	}
+	y, mo, d := now.Date()
+	dayStart := time.Date(y, mo, d, 0, 0, 0, 0, now.Location())
+	for _, u := range sessions {
+		login := loginOf(u.Login)
+		rec := usageSessionRecord{Session: u.SessionID, CostUSD: u.CostUSD, ReadAt: u.ReadAt}
+		if u.Tokens >= 0 {
+			rec.Tokens = &u.Tokens
+		}
+		login.Sessions = append(login.Sessions, rec)
+		if !u.ReadAt.Before(dayStart) {
+			login.TodayUSD += u.CostUSD
+		}
+	}
+	for _, r := range readings {
+		last := loginOf(r.Login)
 		last.Windows = append(last.Windows, usageWindowRecord{Window: r.Window, Label: usage.WindowLabel(r.Window), UsedPercent: r.UsedPercent, ResetsAt: r.ResetsAt, ReadAt: r.ReadAt})
 	}
 	if *asJSON {
@@ -74,11 +107,15 @@ func runUsage(out io.Writer, args []string, configDir string, now time.Time) err
 		return err
 	}
 	for _, login := range logins {
+		if len(login.Windows) == 0 {
+			fmt.Fprintf(out, "%s  today %s\n", login.Login, usage.CostLabel(login.TodayUSD))
+			continue
+		}
 		var parts []string
 		for _, w := range login.Windows {
 			parts = append(parts, fmt.Sprintf("%s %.0f%% ↻%s", w.Label, w.UsedPercent, usage.ResetLabel(w.ResetsAt, now)))
 		}
-		fmt.Fprintf(out, "%s  %s  (read %s)\n", login.Login, strings.Join(parts, "  "), usage.AgeLabel(login.Windows[0].ReadAt, now))
+		fmt.Fprintf(out, "%s  %s  today %s  (read %s)\n", login.Login, strings.Join(parts, "  "), usage.CostLabel(login.TodayUSD), usage.AgeLabel(login.Windows[0].ReadAt, now))
 	}
 	return nil
 }

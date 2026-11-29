@@ -83,7 +83,9 @@ The rail's foot holds a foldable **AI usage** section above Computer usage. It s
 
 Claude reports the windows to the manager through the `statusLine` of the settings file the manager generates for every Claude launch. That command is `agent-manager statusline`: it records each `rate_limits` window the input carries, then runs your own `statusLine` command (from the project's `.claude/settings.local.json` and `settings.json`, then the user's `settings.json` under `CLAUDE_CONFIG_DIR`) with the same input and prints what it prints. With no statusline of yours it prints nothing. Claude sends `rate_limits` only for subscription plans and after the first response, so a Login shows nothing until then. The section is drawn in the split layout; the full-screen layout's one-line foot has no room for it.
 
-The **usage meters** row in Settings (`s`) hides the section; `agent-manager settings set usage_meters off` does the same from a shell. `agent-manager usage` prints each Login's latest Readings and `agent-manager usage --json` prints them as JSON.
+A Claude session's row ends with what it has cost so far and its tokens (`≈$1.24 · 182k`). The cost is the statusline's `cost.total_cost_usd`, Claude's own estimate, so the manager keeps no price table. The tokens are summed from the session's transcript, counting each message id once; a transcript that cannot be read shows `tokens unavailable`, never zero ([ADR 0010](adr/0010-claude-session-tokens-read-from-the-transcript.md)). Each Login's block ends with `today ≈$9.80`, the sum of that Login's sessions recorded today. A narrow rail drops these facts before it drops the state. OpenCode rows carry none.
+
+The **usage meters** row in Settings (`s`) hides the section; `agent-manager settings set usage_meters off` does the same from a shell. `agent-manager usage` prints each Login's latest Readings and `agent-manager usage --json` prints them as JSON, with each session's cost and tokens and each Login's `today_usd`.
 
 ## Quick prompt mode
 

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/status"
+	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/ui/rail"
 	"github.com/YoanWai/agent-manager/internal/usage"
 )
@@ -11,7 +12,7 @@ import (
 // railUsage is each Login's Usage Windows for the AI usage section. A Login
 // no session of runs shows its last Reading aged in place.
 func (m *Model) railUsage() []rail.UsageLogin {
-	if m.prefs.hideUsage || m.prefs.fullLayout || len(m.workspace.usageReadings) == 0 {
+	if m.prefs.hideUsage || m.prefs.fullLayout || len(m.workspace.usageReadings) == 0 && len(m.workspace.sessionUsage) == 0 {
 		return nil
 	}
 	now := time.Now()
@@ -24,6 +25,11 @@ func (m *Model) railUsage() []rail.UsageLogin {
 			running[usage.Login(sess.Tool, sess.Environment)] = true
 		}
 	}
+	sessions := make([]store.SessionUsage, 0, len(m.workspace.sessionUsage))
+	for _, u := range m.workspace.sessionUsage {
+		sessions = append(sessions, u)
+	}
+	today := todayCosts(sessions, now)
 	var logins []rail.UsageLogin
 	var read time.Time
 	for _, reading := range m.workspace.usageReadings {
@@ -36,6 +42,12 @@ func (m *Model) railUsage() []rail.UsageLogin {
 		if reading.ReadAt.After(read) {
 			read = reading.ReadAt
 			last.Age = usage.AgeLabel(read, now)
+		}
+	}
+	logins = withTodayOnly(logins, today, running)
+	for i := range logins {
+		if cost, ok := today[logins[i].Label]; ok {
+			logins[i].Today = usage.CostLabel(cost)
 		}
 	}
 	return logins
