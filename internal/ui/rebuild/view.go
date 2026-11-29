@@ -42,7 +42,11 @@ func (s *Surface) View(h surface.Host, _ string) string {
 				hints = nil
 			}
 		case failed:
-			hints = [][2]string{{"esc", "close"}}
+			hints = [][2]string{{"r", "retry"}}
+			if s.journal.LogPath() != "" {
+				hints = append(hints, [2]string{"o", "open log"})
+			}
+			hints = append(hints, [2]string{"esc", "dismiss"})
 		}
 	}
 	return h.CardSized(width, "Rebuild", body, hints)
@@ -100,6 +104,9 @@ func (s *Surface) progress(inner int) string {
 		switch {
 		case row.Pending:
 			mark = uitheme.SubtleStyle().Render(glyphs.IdleGlyph)
+			if s.stage == failed {
+				detail = uitheme.SubtleStyle().Render(" not reached")
+			}
 		case row.State == rebuild.Running:
 			mark = uitheme.WarnStyle().Render(glyphs.WorkingGlyph)
 		case row.State == rebuild.Failed:
@@ -129,6 +136,9 @@ func (s *Surface) progress(inner int) string {
 	switch {
 	case s.stage == failed && s.err != nil:
 		lines = append(lines, "", wrap(uitheme.ErrStyle(), s.err.Error(), inner))
+		if path := s.journal.LogPath(); path != "" {
+			lines = append(lines, "", uitheme.LabelStyle().Render("log"), wrap(uitheme.ValueStyle(), path, inner))
+		}
 	case s.stage == cancelling:
 		lines = append(lines, "", uitheme.WarnStyle().Render("cancelling…"))
 	}

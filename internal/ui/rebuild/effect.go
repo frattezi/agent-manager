@@ -2,6 +2,7 @@ package rebuild
 
 import (
 	"context"
+	"time"
 
 	"github.com/YoanWai/agent-manager/internal/rebuild"
 )
@@ -12,6 +13,8 @@ type Services struct {
 	// Target is the executable to replace and Outgoing its version.
 	Target, Outgoing string
 	VersionsDir      string
+	// LogsDir keeps the build logs.
+	LogsDir string
 }
 
 // Preview is the origin/main a Rebuild is about to build.
@@ -43,6 +46,12 @@ type RunRequest struct {
 func (RunRequest) EffectName() string { return "Rebuild" }
 
 func (r RunRequest) Run(s Services) (any, error) {
+	// A log that cannot be written does not stop the build; the card then
+	// has no file to name.
+	if f, err := rebuild.CreateLog(s.LogsDir, time.Now()); err == nil {
+		r.Journal.attachLog(f)
+		defer r.Journal.closeLog()
+	}
 	return rebuild.Run(s.Steps, rebuild.Request{
 		Checkout: r.Checkout, Main: true, Context: r.Context, Target: s.Target,
 		Outgoing: s.Outgoing, VersionsDir: s.VersionsDir,
