@@ -202,6 +202,35 @@ func (d *Driver) AddWorktree(root, sessionName, baseOverride string) (string, st
 	return path, branch, nil
 }
 
+// AddBranchWorktree gives a session a worktree that has an existing branch
+// checked out, such as a pull request's head, instead of a new am/ branch. The
+// branch is brought forward from origin first; offline, the last fetch stands.
+// A branch with no local copy is created from origin's, tracking it.
+func (d *Driver) AddBranchWorktree(root, sessionName, branch string) (string, string, error) {
+	name := sanitizeWorktreeName(sessionName)
+	if name == "" {
+		return "", "", fmt.Errorf("session name %q leaves nothing usable for a worktree directory", sessionName)
+	}
+	path, _ := worktreePlacement(root, name)
+	if _, err := os.Stat(path); err == nil {
+		return "", "", fmt.Errorf("worktree path already exists: %s", path)
+	}
+	_, _ = d.run(root, "fetch", "origin", branch)
+	tip, err := d.localBranchTip(root, branch)
+	if err != nil {
+		return "", "", err
+	}
+	if tip != "" {
+		_, err = d.run(root, "worktree", "add", path, branch)
+	} else {
+		_, err = d.run(root, "worktree", "add", "--track", "-b", branch, path, "origin/"+branch)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return path, branch, nil
+}
+
 // RenameWorktreeBranch gives a managed worktree the branch a session of
 // newName would have received at spawn without moving its live directory.
 // The recorded branch is returned untouched when the worktree directory or

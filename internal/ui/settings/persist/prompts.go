@@ -13,6 +13,7 @@ const (
 	SavedForForm
 	SavedForQuick
 	SavedForFocus
+	SavedForPullRequest
 )
 
 // SavedMsg is the saved prompts catalog as one read found it. Gen is the

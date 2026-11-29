@@ -196,7 +196,7 @@ func pullRequestsHeaderMenuItems(folded bool) []menuItem {
 // pullRequestMenuItems reuse the editor and copy-reply actions: on a pull
 // request row they open and copy its URL, so no key is taken from the list.
 func pullRequestMenuItems() []menuItem {
-	return []menuItem{{label: "Open in browser", action: OpenEditor}, {label: "Copy URL", action: CopyReply}}
+	return []menuItem{{label: "Open an agent", action: Prompt}, {label: "Open in browser", action: OpenEditor}, {label: "Copy URL", action: CopyReply}}
 }
 
 func foldItem(folded bool) menuItem {

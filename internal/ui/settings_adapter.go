@@ -475,6 +475,8 @@ func (m *Model) handleSavedPromptsLoaded(msg uipersist.SavedMsg) {
 		}
 	case uipersist.SavedForFocus:
 		m.loadFocusSaved(msg)
+	case uipersist.SavedForPullRequest:
+		m.loadPullRequestSaved(msg)
 	}
 }
 

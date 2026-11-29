@@ -2164,6 +2164,11 @@ var mouseOpeners = map[string]func(t *testing.T, m *Model){
 		selectRun(t, m, "r1")
 		m.runIntent(uirail.Intent{Kind: uirail.Prompt, Target: m.railSelection()})
 	},
+	"card.Surface": func(t *testing.T, m *Model) {
+		loadPullRequests(t, m, []string{filepath.Join(t.TempDir(), "agent-manager")}, prFixture(t))
+		m.rail.Focus(prSelection(12))
+		m.openPullRequestCard()
+	},
 	"surfaces.Card": func(t *testing.T, m *Model) {
 		publishTestSurface(t, m, "alpha", "round-1", roundDocument(t), false)
 		m.openAgentSurface()

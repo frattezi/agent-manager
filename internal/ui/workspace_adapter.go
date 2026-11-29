@@ -31,6 +31,11 @@ type workspace struct {
 	prs pullRequestsState
 	// tickets is Fractory's Ticket Snapshots, whose stage counts the Runs Overview draws.
 	tickets ticketsState
+	// prSessions maps a Session opened on a pull request row to its URL, so a
+	// review Session, which has no worktree on the head branch, still shows
+	// under it. It is kept for this run of the manager only; the upgrade is a
+	// column on the session row.
+	prSessions map[string]string
 	// overview is the Runs Overview's window and scroll, which the poll keeps.
 	overview overviewState
 	// automations is the clock that fires due Automations.

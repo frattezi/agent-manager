@@ -1,6 +1,8 @@
 package rail
 
 import (
+	"strconv"
+
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	tea "github.com/charmbracelet/bubbletea"
@@ -38,6 +40,8 @@ func (m *Model) openMenu(selection Selection, x, y int, held bool) Decision {
 		title = "Pull Requests"
 	case PRProjectRow:
 		title = row.project.Name
+	case PullRequestRow:
+		title = "#" + strconv.Itoa(row.pr.Number) + " " + row.pr.Title
 	}
 	items := m.rowMenuItems(row)
 	if len(items) == 0 {

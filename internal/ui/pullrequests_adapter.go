@@ -151,7 +151,8 @@ func (m *Model) railPullRequests() []uirail.PRProject {
 				row.Author = pr.AuthorLogin
 			}
 			for _, sess := range m.workspace.sessions {
-				if !sess.Archived && sess.WorktreeBranch == pr.HeadBranch && filepath.Base(sess.WorktreeRepo) == snapshot.Name() {
+				onBranch := sess.WorktreeBranch == pr.HeadBranch && filepath.Base(sess.WorktreeRepo) == snapshot.Name()
+				if !sess.Archived && (onBranch || m.workspace.prSessions[sess.ID] == pr.URL) {
 					row.Children = append(row.Children, uirail.PRChild{ID: sess.ID, Name: m.displayName(sess), Status: sess.Status})
 				}
 			}
@@ -199,7 +200,8 @@ func (m *Model) pullRequestSelection() (pullrequests.Snapshot, pullrequests.Pull
 
 // pullRequestIntent runs a rail intent aimed at the Pull Requests section and
 // reports whether it took it. The keys that reach the whole workspace pass
-// through; ↵ on a Session or Run under a pull request moves to its own row
+// through; space, ↵ and a double click on a pull request open the card that
+// starts an agent on it; ↵ on a Session or Run under it moves to its own row
 // and carries on from there; the rest do nothing, since the section is read
 // only.
 func (m *Model) pullRequestIntent(intent *uirail.Intent) (tea.Cmd, bool) {
@@ -228,7 +230,15 @@ func (m *Model) pullRequestIntent(intent *uirail.Intent) (tea.Cmd, bool) {
 			}
 			return pullRequestCopiedMsg{number: pr.Number}
 		}, true
+	case uirail.Prompt:
+		if intent.Target.Kind == uirail.PullRequestRow || intent.Target.Kind == uirail.PRChildRow {
+			return m.openPullRequestCard(), true
+		}
+		return nil, true
 	case uirail.Focus, uirail.Attach:
+		if intent.Target.Kind == uirail.PullRequestRow {
+			return m.openPullRequestCard(), true
+		}
 		if intent.Target.Kind == uirail.PRChildRow && m.focusPullRequestChild(intent) {
 			return nil, false
 		}

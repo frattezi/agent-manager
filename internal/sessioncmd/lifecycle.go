@@ -160,6 +160,9 @@ func (l *Lifecycle) discardWorktree(sess store.Session) {
 type WorktreeRequest struct {
 	Base  string
 	Fetch bool
+	// Branch, when set, is an existing branch the worktree checks out in
+	// place of a new am/ branch off Base.
+	Branch string
 }
 
 type SpawnRequest struct {
@@ -186,11 +189,16 @@ func (l *Lifecycle) Spawn(request SpawnRequest) (LaunchResult, error) {
 		if err != nil {
 			return LaunchResult{}, err
 		}
-		if request.Worktree.Fetch {
-			// Offline or refused, the worktree branches from the last fetch instead.
-			_ = l.runtime.Git.FetchBase(root, request.Worktree.Base)
+		var path, branch string
+		if request.Worktree.Branch != "" {
+			path, branch, err = l.runtime.Git.AddBranchWorktree(root, sess.Name, request.Worktree.Branch)
+		} else {
+			if request.Worktree.Fetch {
+				// Offline or refused, the worktree branches from the last fetch instead.
+				_ = l.runtime.Git.FetchBase(root, request.Worktree.Base)
+			}
+			path, branch, err = l.runtime.Git.AddWorktree(root, sess.Name, request.Worktree.Base)
 		}
-		path, branch, err := l.runtime.Git.AddWorktree(root, sess.Name, request.Worktree.Base)
 		if err != nil {
 			return LaunchResult{}, err
 		}

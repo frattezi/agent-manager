@@ -326,7 +326,7 @@ var listActions = []Action{
 	{SpawnBot, "Bot Profile: spawn a Bot from it", keys("B")},
 	{Rebuild, "rebuild the manager from origin/main and restart into it; needs the rebuild_checkout setting", keys("b")},
 	{Fork, "fork the session", keys("f")},
-	{Prompt, "quick prompt mode; needs-human Run: answer its question", keys("space")},
+	{Prompt, "quick prompt mode; needs-human Run: answer its question; pull request: open an agent on it with a Saved Prompt", keys("space")},
 	{AgentSurface, "session asking: open what it asks", keys("i")},
 	{CopyReply, "copy the session's newest reply to the clipboard", keys("y")},
 	{Review, "review the session's diff", keys("ctrl+r")},
