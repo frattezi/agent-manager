@@ -32,7 +32,15 @@ type Node struct {
 	// no Run to name it.
 	Title string
 	// Stage is how far it has got through tickets.Statuses, as an index.
-	Stage    int
+	Stage int
+	// Blocks is how many unfinished Tickets wait on it, through the whole chain
+	// below it.
+	Blocks int
+	// Critical marks the Ticket on the Project's critical path: the chain
+	// holding the most unfinished Tickets.
+	Critical bool
+	// Finished is true when it and every Ticket under it are finished.
+	Finished bool
 	Children []*Node
 }
 
@@ -141,6 +149,38 @@ func blockerTree(project string, all []runs.Record, held []runs.HeldTicket, wind
 		trees = append(trees, node)
 	}
 
+	unfinished := func(ref string) bool { return latest[ref] == nil || !finished(latest[ref], solved) }
+	blocks := map[string]int{}
+	for ref := range inTree {
+		seen := map[string]bool{ref: true}
+		var count func(string)
+		count = func(r string) {
+			for _, d := range dependents[r] {
+				if !seen[d] {
+					seen[d] = true
+					if unfinished(d) {
+						blocks[ref]++
+					}
+					count(d)
+				}
+			}
+		}
+		count(ref)
+	}
+	var annotate func(n *Node)
+	annotate = func(n *Node) {
+		n.Blocks = blocks[n.Ref]
+		n.Finished = !unfinished(n.Ref)
+		for _, c := range n.Children {
+			annotate(c)
+			n.Finished = n.Finished && c.Finished
+		}
+	}
+	for _, tree := range trees {
+		annotate(tree)
+	}
+	markCritical(trees, unfinished)
+
 	var kept []*Node
 	for _, tree := range trees {
 		if keepTree(tree, window, now, solved) {
@@ -148,6 +188,44 @@ func blockerTree(project string, all []runs.Record, held []runs.HeldTicket, wind
 		}
 	}
 	return kept
+}
+
+// markCritical marks the chain holding the most unfinished Tickets, when it
+// holds at least two. Siblings are in Ticket order and only a strictly longer
+// chain displaces an earlier one, so equal chains resolve the same on every draw.
+func markCritical(trees []*Node, unfinished func(string) bool) {
+	weight := map[*Node]int{}
+	var measure func(n *Node) int
+	measure = func(n *Node) int {
+		w := 0
+		for _, c := range n.Children {
+			w = max(w, measure(c))
+		}
+		if unfinished(n.Ref) {
+			w++
+		}
+		weight[n] = w
+		return w
+	}
+	var best *Node
+	for _, tree := range trees {
+		if measure(tree) > weight[best] {
+			best = tree
+		}
+	}
+	if weight[best] < 2 {
+		return
+	}
+	for n := best; n != nil; {
+		n.Critical = true
+		var next *Node
+		for _, c := range n.Children {
+			if weight[c] > weight[next] {
+				next = c
+			}
+		}
+		n = next
+	}
 }
 
 // reaches reports whether to is a blocker of from, directly or through others.

@@ -77,6 +77,8 @@ type Runs struct {
 	Projects []Project
 	// Folded holds the Keys of the topics drawn as one line.
 	Folded map[string]bool
+	// ShowFinished draws the branches whose Tickets are all finished.
+	ShowFinished bool
 }
 
 // NoProject names the Runs whose record carries no checkout path.

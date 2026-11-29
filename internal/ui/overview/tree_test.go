@@ -210,3 +210,113 @@ func TestDrawRunningTicketWithNoFinishedRunsShowsOnlyItsTime(t *testing.T) {
 		t.Errorf("want the elapsed time alone:\n%s", text)
 	}
 }
+
+func find(nodes []*Node, ref string) *Node {
+	for _, n := range nodes {
+		if n.Ref == ref {
+			return n
+		}
+		if got := find(n.Children, ref); got != nil {
+			return got
+		}
+	}
+	return nil
+}
+
+func critical(nodes []*Node) string {
+	var refs []string
+	var walk func(ns []*Node)
+	walk = func(ns []*Node) {
+		for _, n := range ns {
+			if n.Critical {
+				refs = append(refs, n.Ref)
+			}
+			walk(n.Children)
+		}
+	}
+	walk(nodes)
+	return strings.Join(refs, ",")
+}
+
+func TestCriticalPathAndBlocks(t *testing.T) {
+	r := func(ref, status string, by ...string) runs.Record {
+		return run(ref, ref, "api", status, time.Hour, blocked(by...))
+	}
+	for _, tc := range []struct {
+		name   string
+		list   []runs.Record
+		path   string
+		blocks map[string]int
+	}{
+		{"the longer chain", []runs.Record{
+			r("o/api#1", runs.StatusRunning), r("o/api#2", runs.StatusQueued, "o/api#1"), r("o/api#3", runs.StatusQueued, "o/api#2"),
+			r("o/api#4", runs.StatusRunning), r("o/api#5", runs.StatusQueued, "o/api#4"),
+		}, "o/api#1,o/api#2,o/api#3", map[string]int{"o/api#1": 2, "o/api#2": 1, "o/api#3": 0, "o/api#4": 1}},
+		{"two equal chains pick the lower number", []runs.Record{
+			r("o/api#4", runs.StatusRunning), r("o/api#5", runs.StatusQueued, "o/api#4"),
+			r("o/api#1", runs.StatusRunning), r("o/api#2", runs.StatusQueued, "o/api#1"),
+		}, "o/api#1,o/api#2", nil},
+		{"a join counts its dependent once", []runs.Record{
+			r("o/api#1", runs.StatusRunning), r("o/api#2", runs.StatusRunning),
+			r("o/api#3", runs.StatusQueued, "o/api#1", "o/api#2"), r("o/api#4", runs.StatusQueued, "o/api#3"),
+		}, "o/api#1,o/api#3,o/api#4", map[string]int{"o/api#1": 2, "o/api#2": 2, "o/api#3": 1}},
+		{"a finished dependent is not blocked", []runs.Record{
+			r("o/api#1", runs.StatusRunning), r("o/api#2", runs.StatusDone, "o/api#1"), r("o/api#3", runs.StatusQueued, "o/api#2"),
+		}, "o/api#1,o/api#2,o/api#3", map[string]int{"o/api#1": 1, "o/api#2": 1}},
+		{"a cycle counts each Ticket but never itself", []runs.Record{
+			r("o/api#1", runs.StatusQueued, "o/api#2"), r("o/api#2", runs.StatusQueued, "o/api#1"), r("o/api#3", runs.StatusQueued, "o/api#2"),
+		}, "o/api#2,o/api#3", map[string]int{"o/api#1": 2, "o/api#2": 2}},
+		{"a lone Ticket is no path", []runs.Record{r("o/api#1", runs.StatusRunning)}, "", nil},
+	} {
+		got := tree(t, tc.list, nil, WindowAll)
+		if c := critical(got); c != tc.path {
+			t.Errorf("%s: critical = %q, want %q", tc.name, c, tc.path)
+		}
+		for ref, want := range tc.blocks {
+			if n := find(got, ref); n == nil || n.Blocks != want {
+				t.Errorf("%s: %s blocks %v, want %d", tc.name, ref, n, want)
+			}
+		}
+	}
+}
+
+func TestFinishedBranchFoldsAwayUntilShown(t *testing.T) {
+	list := []runs.Record{
+		run("1", "o/api#1", "api", runs.StatusRunning, time.Hour, nil),
+		run("2", "o/api#2", "api", runs.StatusDone, time.Hour, blocked("o/api#1")),
+		run("3", "o/api#3", "api", runs.StatusDone, time.Hour, blocked("o/api#2")),
+		run("4", "o/api#4", "api", runs.StatusQueued, time.Hour, blocked("o/api#1")),
+	}
+	for _, tc := range []struct {
+		show bool
+		has  bool
+	}{{false, false}, {true, true}} {
+		o := Compute(list, WindowAll, now, nil, nil)
+		o.ShowFinished = tc.show
+		text := ansi.Strip(strings.Join(Draw(o, 100, "W", presentation.GlyphModeAdvanced, testPalette).Lines, "\n"))
+		if has := strings.Contains(text, "#3"); has != tc.has {
+			t.Errorf("show %v: #3 drawn = %v:\n%s", tc.show, has, text)
+		}
+		if !strings.Contains(text, "#4") || !strings.Contains(text, "blocks") {
+			t.Errorf("show %v: lacks the open branch or blocks count:\n%s", tc.show, text)
+		}
+	}
+}
+
+func TestCriticalPathIsNamedAndMarkedInEveryGlyphSet(t *testing.T) {
+	list := []runs.Record{
+		run("1", "o/api#1", "api", runs.StatusRunning, time.Hour, nil),
+		run("2", "o/api#2", "api", runs.StatusQueued, time.Hour, blocked("o/api#1")),
+		run("3", "o/api#3", "api", runs.StatusQueued, time.Hour, blocked("o/api#1")),
+		run("4", "o/api#4", "api", runs.StatusQueued, time.Hour, blocked("o/api#3")),
+	}
+	for mode, edge := range map[presentation.GlyphMode]string{presentation.GlyphModeAdvanced: "┣━", presentation.GlyphModeBasic: "|="} {
+		text := ansi.Strip(strings.Join(Draw(Compute(list, WindowAll, now, nil, nil), 100, "W", mode, testPalette).Lines, "\n"))
+		if !strings.Contains(text, "critical path") {
+			t.Errorf("%v: topic line lacks the words:\n%s", mode, text)
+		}
+		if !strings.Contains(text, edge) && !strings.Contains(text, "┗━") && !strings.Contains(text, "`=") {
+			t.Errorf("%v: no critical connector:\n%s", mode, text)
+		}
+	}
+}

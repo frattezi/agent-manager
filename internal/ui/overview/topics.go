@@ -23,6 +23,8 @@ type Topic struct {
 	// Counts follow tickets.Statuses, over the Tickets drawn.
 	Counts [5]int
 	Active time.Time
+	// Critical is true when the Project's critical path runs through it.
+	Critical bool
 }
 
 // topics groups the Project's Tree by parent. With no snapshot, or no parent
@@ -56,6 +58,7 @@ func topics(project Project, snap *tickets.Snapshot) []Topic {
 			top.Roots = append(top.Roots, &c)
 		}
 		top.Counts[c.Stage]++
+		top.Critical = top.Critical || n.Critical
 		if n.Run != nil && n.Run.UpdatedAt.After(top.Active) {
 			top.Active = n.Run.UpdatedAt
 		}

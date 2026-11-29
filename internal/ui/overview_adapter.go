@@ -127,6 +127,8 @@ type overviewCacheKey struct {
 	solved string
 	// folded is the folded topics the drawing was computed with.
 	folded string
+	// showFinished is whether finished branches were drawn.
+	showFinished bool
 }
 
 type overviewCache struct {
@@ -177,7 +179,7 @@ func (m *Model) botsOverviewLines(width int) []string {
 func overviewPalette(theme uitheme.Theme) uioverview.Palette {
 	return uioverview.Palette{
 		Swatches: theme.Swatches(), Working: theme.Working, Waiting: theme.Waiting, Finished: theme.Finished,
-		Errored: theme.Errored, Idle: theme.Idle, Bright: theme.Bright, Text: theme.Text, Dim: theme.Dim,
+		Errored: theme.Errored, Idle: theme.Idle, Bright: theme.Bright, Text: theme.Text, Dim: theme.Dim, Accent: theme.Accent,
 	}
 }
 
@@ -259,7 +261,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 	state := &m.workspace.overview
 	theme := uitheme.Current()
 	basic := m.prefs.glyphMode.Effective() != presentation.GlyphModeAdvanced
-	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved), folded: solvedKey(state.folded)}
+	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved), folded: solvedKey(state.folded), showFinished: m.workspace.runs.showFinished}
 	if state.cache.valid && state.cache.key == key {
 		return state.cache.drawing
 	}
@@ -272,6 +274,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 		computed := uioverview.Compute(m.workspace.runs.list, state.window, now, m.heldTickets(), m.workspace.runs.solved)
 		computed = uioverview.WithBoards(computed, m.workspace.tickets.snapshots, now)
 		computed.Folded = state.folded
+		computed.ShowFinished = m.workspace.runs.showFinished
 		drawing = uioverview.Draw(computed, width, key.key, m.prefs.glyphMode.Effective(), palette)
 	}
 	state.cache = overviewCache{valid: true, key: key, drawing: drawing}
