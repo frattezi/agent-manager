@@ -73,6 +73,15 @@ func (s *Store) SetProactiveCoordination(proactive bool) error {
 	return s.SetSetting(CoordinationSetting, value)
 }
 
+// InitPromptSetting is the text every new session's agent reads first.
+const InitPromptSetting = "init_prompt"
+
+// InitPrompt is the first prompt a new session starts on, empty when none is set.
+func (s *Store) InitPrompt() (string, error) {
+	value, err := s.Setting(InitPromptSetting)
+	return strings.TrimSpace(value), err
+}
+
 // The New Session form and a spawn with no caller both take their CLI from
 // these, so the manager and the CLI read them here.
 const (

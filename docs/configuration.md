@@ -129,6 +129,17 @@ The poll interval is fixed at two seconds, so a `poll_interval` line in that fil
 
 One list in Settings, shared by the new-session form, the quick prompt, a focused session, `spawn --saved`, `send --saved`, and `saved` on `create_session` and `send_session`. Names are unique, up to 60 characters, with no brackets. The text is up to 64 KiB. `agent-manager prompts list`, `add` and `rm` edit the list from a shell. See [Saved prompts](usage.md#saved-prompts).
 
+## Init prompt
+
+`init_prompt` is free text the manager delivers as the first thing the agent of every new session reads. It has no row in Settings; set it from a shell:
+
+```bash
+agent-manager settings set init_prompt '/caveman'
+agent-manager settings set init_prompt ''    # off
+```
+
+A session spawned with no prompt opens on it. A session spawned with a prompt of its own reads the init prompt first and its own prompt as the next input, so a prompt that switches the agent into a mode takes effect before the work starts. This covers the spawn card, `agent-manager spawn`, the MCP `create_session`, Bots and Automations, on every CLI: it rides the command line where the CLI takes a prompt there and is typed in for a CLI that takes it as typed input. Terminals, and reviving or resuming an existing conversation, do not send it. Left empty, launches are unchanged.
+
 ## Environment profiles
 
 Named sets of environment variables a session launches under, kept in `state.db` and edited from a shell with `agent-manager env list`, `show`, `set`, `unset` and `rm`. Settings lists their names and variables, never their values. Names are up to 60 characters. See [Environment profiles](usage.md#environment-profiles).

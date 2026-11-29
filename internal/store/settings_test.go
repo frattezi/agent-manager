@@ -144,3 +144,16 @@ func TestSetSettingIfChangedTellsOneOfManyWriters(t *testing.T) {
 		t.Fatalf("%d writers were told the value was new, want 1", told)
 	}
 }
+
+func TestInitPromptIsEmptyUntilSetAndTrimmed(t *testing.T) {
+	st := newTestStore(t)
+	if got, err := st.InitPrompt(); err != nil || got != "" {
+		t.Fatalf("an unset init prompt = %q, err = %v", got, err)
+	}
+	if err := st.SetSetting(InitPromptSetting, "  /caveman\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.InitPrompt(); err != nil || got != "/caveman" {
+		t.Fatalf("init prompt = %q, err = %v", got, err)
+	}
+}

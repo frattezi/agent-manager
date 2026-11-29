@@ -72,7 +72,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 			prompt = session.LastPrompt
 		}
 		if prompt == "" {
-			prompt = launch.DeliveredPrompt(session.LaunchPrompt)
+			prompt = launchedPrompt(session)
 		}
 		snapshot.Sessions = append(snapshot.Sessions, uirail.Session{
 			ID:             session.ID,
@@ -673,4 +673,18 @@ func (m *Model) railMutationPending() bool {
 // railServices hands a Rail change the store and pane labels it writes.
 func (s effectServices) railServices() uirailpersist.Services {
 	return uirailpersist.Services{Store: s.store, Labels: s.driver}
+}
+
+// launchedPrompt is what a session launched on. When the command line carries
+// an init prompt and the owner's own prompt still waits to be typed in, the
+// owner's is the one the row shows.
+func launchedPrompt(session store.Session) string {
+	if session.LaunchPrompt != "" {
+		for _, input := range session.PendingInputs {
+			if own := launch.DeliveredPrompt(input); own != "" {
+				return own
+			}
+		}
+	}
+	return launch.DeliveredPrompt(session.LaunchPrompt)
 }
