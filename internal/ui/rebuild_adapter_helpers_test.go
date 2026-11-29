@@ -16,6 +16,11 @@ import (
 type rebuildStubs struct {
 	calls    []string
 	buildErr error
+	// fetchErr fails the fetch; noRemote leaves no origin/main to read;
+	// foreign says the running binary was not built from the checkout.
+	fetchErr error
+	noRemote bool
+	foreign  bool
 	// building, when set, is entered by the build, which then waits for
 	// release or for its context to end.
 	building chan struct{}
@@ -24,8 +29,16 @@ type rebuildStubs struct {
 
 func (s *rebuildStubs) steps() rebuild.Steps {
 	return rebuild.Steps{
-		Fetch: func(context.Context, string) error { s.calls = append(s.calls, "fetch"); return nil },
+		Fetch:    func(context.Context, string) error { s.calls = append(s.calls, "fetch"); return s.fetchErr },
+		Produced: func(string, string) bool { return !s.foreign },
+		Inspect: func(dir string) (rebuild.Checkout, error) {
+			s.calls = append(s.calls, "inspect")
+			return rebuild.Checkout{Repo: dir, Branch: "feature", Commit: "abc1234", Dirty: true, Stamp: "0.40.0-2-gabc1234-dirty"}, nil
+		},
 		Remote: func(dir string) (rebuild.Checkout, error) {
+			if s.noRemote {
+				return rebuild.Checkout{}, errors.New("unknown revision origin/main")
+			}
 			return rebuild.Checkout{
 				Repo: dir, Branch: "origin/main", Origin: "git@example.com:owner/fork.git", Commit: "def5678",
 				Subject: "fix the thing", Stamp: "0.40.0-3-gdef5678", Fetched: time.Now().Add(-5 * time.Minute),

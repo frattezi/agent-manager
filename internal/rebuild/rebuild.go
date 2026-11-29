@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -36,6 +37,12 @@ type Checkout struct {
 	Stamp string
 	// Fetched is when origin/main was last fetched; zero when unknown.
 	Fetched time.Time
+	// FetchErr is why the fetch failed when the checkout holds only an
+	// earlier origin/main; nil when this one was just fetched.
+	FetchErr error
+	// Foreign is set when the running binary was not built from the
+	// checkout, as a package manager's install is not.
+	Foreign bool
 }
 
 // Steps are the boundaries a rebuild crosses: git and the Go toolchain on
@@ -51,11 +58,14 @@ type Steps struct {
 	Build   func(ctx context.Context, repo, stamp, output string, stdout, stderr io.Writer) error
 	Version func(binary string) (string, error)
 	Install func(staged, target string) error
+	// Produced reports whether the version stamp names a commit of the
+	// checkout, which a binary built there does and a download does not.
+	Produced func(dir, version string) bool
 }
 
 // Default crosses the real boundaries.
 func Default() Steps {
-	return Steps{Inspect: inspect, Fetch: fetch, Remote: remote, Export: export, Build: build, Version: builtVersion, Install: install}
+	return Steps{Inspect: inspect, Fetch: fetch, Remote: remote, Export: export, Build: build, Version: builtVersion, Install: install, Produced: produced}
 }
 
 // Request names one rebuild.
@@ -65,6 +75,9 @@ type Request struct {
 	// Main builds a fetched export of origin/main instead of the checkout
 	// as it stands.
 	Main bool
+	// Cached, with Main, builds the last fetched origin/main without
+	// fetching, for when the network is not there.
+	Cached bool
 	// Context cancels the rebuild before it installs; nil never cancels.
 	Context context.Context
 	// Target is the executable to replace.
@@ -146,7 +159,12 @@ func Run(steps Steps, req Request) (Result, error) {
 		ctx = context.Background()
 	}
 	var checkout Checkout
-	if req.Main {
+	if req.Main && req.Cached {
+		checkout, err = steps.Remote(req.Checkout)
+		if err != nil {
+			err = fmt.Errorf("reading the last fetched origin/main: %w", err)
+		}
+	} else if req.Main {
 		err = req.phase(PhaseFetch, func() (string, error) {
 			var ferr error
 			checkout, ferr = FetchMain(ctx, steps, req.Checkout)
@@ -275,6 +293,38 @@ func FetchMain(ctx context.Context, steps Steps, dir string) (Checkout, error) {
 		return Checkout{}, fmt.Errorf("reading origin/main: %w", err)
 	}
 	return checkout, nil
+}
+
+// Prepare is FetchMain for a card that has to describe a failure: a failed
+// fetch still returns the last fetched origin/main, with the reason in
+// FetchErr. It fails only when there is no origin/main to build at all.
+// outgoing is the version running now, checked for having come from dir.
+func Prepare(ctx context.Context, steps Steps, dir, outgoing string) (Checkout, error) {
+	fetchErr := steps.Fetch(ctx, dir)
+	checkout, err := steps.Remote(dir)
+	if err != nil {
+		if fetchErr != nil {
+			return Checkout{}, fmt.Errorf("fetching origin/main failed: %w; no origin/main has been fetched", fetchErr)
+		}
+		return Checkout{}, fmt.Errorf("reading origin/main: %w", err)
+	}
+	checkout.FetchErr = fetchErr
+	checkout.Foreign = steps.Produced != nil && !steps.Produced(checkout.Repo, outgoing)
+	return checkout, nil
+}
+
+var stampCommit = regexp.MustCompile(`-g([0-9a-f]+)(-dirty)?$|^([0-9a-f]{7,40})(-dirty)?$`)
+
+// produced reads the commit out of a `git describe` stamp, the form a build
+// from a checkout carries, and asks the checkout whether it has it.
+func produced(dir, version string) bool {
+	m := stampCommit.FindStringSubmatch(version)
+	if m == nil {
+		return false
+	}
+	commit := m[1] + m[3]
+	_, err := git(dir, "cat-file", "-e", commit+"^{commit}")
+	return err == nil
 }
 
 func fetch(ctx context.Context, dir string) error {

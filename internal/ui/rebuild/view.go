@@ -28,11 +28,14 @@ func (s *Surface) View(h surface.Host, _ string) string {
 		body = uitheme.SubtleStyle().Render("fetching origin/main…")
 		hints = [][2]string{{"esc", "close"}}
 	case fetchFailed:
-		body = wrap(uitheme.ErrStyle(), s.err.Error(), inner)
-		hints = [][2]string{{"esc", "close"}}
+		body = wrap(uitheme.ErrStyle(), s.err.Error(), inner) + "\n\n" + wrap(uitheme.MutedStyle(), "w builds "+s.checkout+" as it stands, which needs no network.", inner)
+		hints = [][2]string{{"w", "build working tree"}, {"esc", "close"}}
 	case ready:
 		body = s.confirm(inner)
-		hints = [][2]string{{"↵", "rebuild"}, {"esc", "close"}}
+		hints = [][2]string{{"↵", "rebuild"}, {"w", "build working tree"}, {"esc", "close"}}
+		if s.preview.FetchErr != nil {
+			hints[0][1] = "rebuild last fetched"
+		}
 	default:
 		body = s.progress(inner)
 		switch s.stage {
@@ -70,15 +73,22 @@ func (s *Surface) confirm(inner int) string {
 	if p.Origin != "" {
 		source += " of " + p.Origin
 	}
-	lines := []string{
+	var lines []string
+	if p.FetchErr != nil {
+		lines = append(lines, wrap(uitheme.WarnStyle(), "Fetching origin/main failed ("+p.FetchErr.Error()+"). ↵ builds the last fetched commit below, which may be behind.", inner), "")
+	}
+	lines = append(lines,
 		fact("source", ansi.Truncate(source, inner-9, "…")),
 		fact("", fetched),
 		fact("commit", ansi.Truncate(p.Commit+"  "+p.Subject, inner-9, "…")),
 		fact("stamp", p.Stamp),
 		fact("running", s.outgoing+" — archived first, so a rollback restores it"),
-		"",
-		wrap(uitheme.MutedStyle(), "The build happens in a throwaway export of that commit: "+s.checkout+" and every uncommitted change in it are untouched. Your sessions keep running through the restart.", inner),
+	)
+	if p.Foreign {
+		lines = append(lines, "", wrap(uitheme.WarnStyle(), "This binary was not built from "+s.checkout+": it may have come from a package manager or a release download. The rebuild overwrites it, and the package manager will not know.", inner))
 	}
+	lines = append(lines, "",
+		wrap(uitheme.MutedStyle(), "The build happens in a throwaway export of that commit: "+s.checkout+" and every uncommitted change in it are untouched. Your sessions keep running through the restart. w builds the working tree as it stands instead.", inner))
 	return strings.Join(lines, "\n")
 }
 
@@ -99,6 +109,12 @@ func (s *Surface) progress(inner int) string {
 	glyphs := presentation.GlyphsFor(s.root.GlyphMode())
 	snap := s.journal.Snapshot()
 	var lines []string
+	switch s.source {
+	case WorkingTree:
+		lines = append(lines, wrap(uitheme.WarnStyle(), "Building the working tree of "+s.checkout+" as it stands, uncommitted changes included.", inner), "")
+	case LastFetched:
+		lines = append(lines, wrap(uitheme.WarnStyle(), "Building the last fetched origin/main, "+s.preview.Commit+", without fetching.", inner), "")
+	}
 	for _, row := range snap.Rows {
 		var mark, detail string
 		switch {

@@ -20,6 +20,8 @@ const tailLines = 6
 // worker feeds it while the card reads it on its tick, so every method holds
 // the lock; it is also the writer the build's output goes to.
 type Journal struct {
+	// Source is what the Rebuild builds, which decides the phases it has.
+	Source  Source
 	mu      sync.Mutex
 	events  map[rebuild.Phase]rebuild.Event
 	started map[rebuild.Phase]time.Time
@@ -139,6 +141,10 @@ func (j *Journal) Snapshot() Snapshot {
 		}
 	}
 	for _, phase := range []rebuild.Phase{rebuild.PhaseFetch, rebuild.PhaseExport, rebuild.PhaseBuild, rebuild.PhaseCheck, rebuild.PhaseArchive, rebuild.PhaseInstall} {
+		if j.Source == WorkingTree && (phase == rebuild.PhaseFetch || phase == rebuild.PhaseExport) ||
+			j.Source == LastFetched && phase == rebuild.PhaseFetch {
+			continue
+		}
 		event, ok := j.events[phase]
 		row := Row{Phase: phase, State: event.State, Pending: !ok, Elapsed: event.Elapsed, Fact: event.Fact, Err: event.Err}
 		if ok && event.State == rebuild.Running {
