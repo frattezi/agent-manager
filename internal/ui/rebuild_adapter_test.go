@@ -323,3 +323,22 @@ func TestRebuildWBuildsTheWorkingTreeAndSaysSo(t *testing.T) {
 		t.Fatalf("target holds %q", data)
 	}
 }
+
+func TestRebuildChipSitsRightAndOutlastsTheVersion(t *testing.T) {
+	m, _, _ := rebuildModel(t, t.TempDir())
+	header := strings.SplitN(frameText(m), "\n", 2)[0]
+	chip := strings.Index(header, " b rebuild ")
+	if chip < 0 || chip < len(header)/2 {
+		t.Fatalf("the chip is not on the right: %q", header)
+	}
+	if !strings.Contains(header[chip:], "agent") {
+		t.Fatalf("the agent count does not follow the chip: %q", header)
+	}
+	for width := 120; width >= 30; width-- {
+		m.layout.width = width
+		row := strings.SplitN(frameText(m), "\n", 2)[0]
+		if !strings.Contains(row, "rebuild") && strings.Contains(row, displayVersion(m.release.Version)) {
+			t.Fatalf("at %d the chip went before the version: %q", width, row)
+		}
+	}
+}
