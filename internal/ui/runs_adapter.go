@@ -111,14 +111,27 @@ func (m *Model) runTickets() []runs.Ticket {
 	return runs.Tickets(m.workspace.runs.list, m.workspace.runs.requested, m.workspace.runs.solved)
 }
 
-// selectedTicket is the Ticket the rail's cursor is on.
-func (m *Model) selectedTicket() (runs.Ticket, bool) {
+// selectedRunID is the Run the keys act on: the one the Overview's cursor
+// names while it is inside, else the one the rail's cursor is on.
+func (m *Model) selectedRunID() (string, bool) {
+	if m.overviewInside() {
+		return m.cursorRun()
+	}
 	selection, ok := m.rail.Selected()
 	if !ok || selection.Kind != uirail.RunRow {
+		return "", false
+	}
+	return selection.Run, true
+}
+
+// selectedTicket is the Ticket the cursor is on.
+func (m *Model) selectedTicket() (runs.Ticket, bool) {
+	id, ok := m.selectedRunID()
+	if !ok {
 		return runs.Ticket{}, false
 	}
 	for _, ticket := range m.runTickets() {
-		if ticket.Latest().ID == selection.Run {
+		if ticket.Latest().ID == id {
 			return ticket, true
 		}
 	}
@@ -192,14 +205,14 @@ func (m *Model) toggleSolved() {
 	m.rebuildRows()
 }
 
-// selectedRun is the Run the rail's cursor is on.
+// selectedRun is the Run the cursor is on.
 func (m *Model) selectedRun() (runs.Record, bool) {
-	selection, ok := m.rail.Selected()
-	if !ok || selection.Kind != uirail.RunRow {
+	id, ok := m.selectedRunID()
+	if !ok {
 		return runs.Record{}, false
 	}
 	for _, run := range m.workspace.runs.list {
-		if run.ID == selection.Run {
+		if run.ID == id {
 			return run, true
 		}
 	}
@@ -298,6 +311,9 @@ func (m *Model) openLogTab(name, logPath string) tea.Cmd {
 }
 
 func (m *Model) runLegend() (legendSection, bool) {
+	if legend, ok := m.overviewLegend(); ok {
+		return legend, true
+	}
 	selection, ok := m.rail.Selected()
 	if !ok || (selection.Kind != uirail.RunRow && selection.Kind != uirail.RunsRow) {
 		return legendSection{}, false
@@ -311,7 +327,15 @@ func (m *Model) runLegend() (legendSection, bool) {
 		if m.rail.SelectionCollapsed(selection) {
 			fold, mark = "unfold", m.glyphs().GroupClosedGlyph
 		}
+		// With work to stand on, ↵ moves into the Overview and the arrows fold.
+		enter := len(m.workspace.overview.cursor.stops) > 0
 		pairs := [][2]string{{m.listGlyph(keybind.Open), fold}}
+		switch {
+		case enter && m.prefs.arrowStep:
+			pairs = [][2]string{{m.listGlyph(keybind.Open), "enter Overview"}, {m.listGlyph(keybind.StepIn, keybind.StepOut), fold}}
+		case enter:
+			pairs = [][2]string{{m.listGlyph(keybind.Open), "enter Overview"}}
+		}
 		if !m.prefs.mouseDisabled {
 			pairs = append(pairs, [2]string{"click " + mark, fold})
 		}
