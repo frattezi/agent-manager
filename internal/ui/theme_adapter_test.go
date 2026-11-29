@@ -212,6 +212,14 @@ func TestGlyphModesCoverEveryBuiltinTool(t *testing.T) {
 				}
 			}
 			for _, mark := range marks {
+				// The babysit bottle is an emoji, two cells wide by design; the
+				// rail's babysit row test asserts it keeps the rail's width.
+				if mark == g.BabysitGlyph && mode == presentation.GlyphModeAdvanced {
+					if ansi.StringWidth(mark) != 2 {
+						t.Errorf("babysit mark %q must occupy two cells", mark)
+					}
+					continue
+				}
 				if ansi.StringWidth(mark) != 1 {
 					t.Errorf("mark %q must occupy one cell", mark)
 				}

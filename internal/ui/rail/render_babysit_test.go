@@ -8,6 +8,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	"github.com/YoanWai/agent-manager/internal/ui/rail"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func babysitFrame(t *testing.T, mode presentation.GlyphMode, sessions ...rail.Session) rail.Frame {
@@ -59,5 +60,17 @@ func TestTheRowLegendNamesTheBottleOnlyWhileBabysitting(t *testing.T) {
 	ctx.Session.Babysitting = false
 	if legendNames(model.RowLegend(ctx), "🍼", "babysitting Tickets to merged") {
 		t.Fatal("the legend names a babysit the session is not running")
+	}
+}
+
+func TestABabysittingRowKeepsTheRailsWidth(t *testing.T) {
+	now := time.Now()
+	frame := babysitFrame(t, presentation.GlyphModeAdvanced,
+		rail.Session{ID: "sitter", Name: "sitter", Status: "idle", Babysitting: true, CreatedAt: now},
+		rail.Session{ID: "plain", Name: "plain", Status: "idle", CreatedAt: now.Add(-time.Second)},
+	)
+	sitter, plain := paintedRow(t, frame, "sitter"), paintedRow(t, frame, "plain")
+	if a, b := ansi.StringWidth(sitter), ansi.StringWidth(plain); a != b {
+		t.Fatalf("babysitting row is %d cells, plain row %d:\n%q\n%q", a, b, sitter, plain)
 	}
 }
