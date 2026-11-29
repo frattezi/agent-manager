@@ -7,9 +7,10 @@ to try the whole thing in one sitting; the behaviour behind each command is desc
 
 ## A note on names
 
-The product is **Fractory Manager** — that is the wordmark in the header. The binary and
-every command are still `agent-manager`, and so is the config directory. Renaming them is
-not done, so every command below is written as it actually runs.
+The product is **Fractory Manager** — that is the wordmark in the header. The commands,
+the config directory and a freshly built binary are still `agent-manager`; an installed
+copy may carry another name. [Names](names.md) says which is which, and every command
+below is written as `agent-manager` runs.
 
 Each capability has two fronts onto the same code: an **MCP tool**, which is what a CLI
 with an MCP client calls, and an **`agent-manager …` subcommand** for one without. They

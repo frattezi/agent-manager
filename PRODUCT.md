@@ -10,7 +10,7 @@ Developers who run several AI coding agents at once, often inside a dense termin
 
 ## Product Purpose
 
-agent-manager makes many independent agent sessions feel like one dependable workspace. It should reveal which sessions need attention, preserve each agent's context, and make common actions immediate without obscuring the underlying CLIs.
+agent-manager (this fork: Fractory Manager; see [docs/names.md](docs/names.md) for the names and the binary) makes many independent agent sessions feel like one dependable workspace. It should reveal which sessions need attention, preserve each agent's context, and make common actions immediate without obscuring the underlying CLIs.
 
 ## Thin Wrapper Principle
 

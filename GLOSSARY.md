@@ -1,5 +1,8 @@
 # Agent Manager
 
+The product is Fractory Manager in this fork; Fractory is the separate factory that raises
+Runs. [docs/names.md](docs/names.md) holds the names and the binary.
+
 The workspace a person runs their AI coding CLIs in: it owns the sessions, shows
 what each agent is doing, and hands the terminal over when they want to drive one
 directly. This glossary fixes the vocabulary for those concepts; it holds no

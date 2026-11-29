@@ -17,6 +17,11 @@ Fork-only features are not expected to be contributed upstream unless the owner
 says so; still keep them inside the Product boundary below, because the fork
 takes upstream's changes continuously.
 
+Names: Fractory is the factory, Fractory Manager is this product, and the installed
+binary's name depends on how it was installed. [docs/names.md](docs/names.md) holds the
+naming and how to tell which installed binary is current; check it before telling
+anyone to run a subcommand.
+
 ## Product boundary
 
 Keep agent-manager a thin wrapper around the supported TUIs. Preserve upstream
