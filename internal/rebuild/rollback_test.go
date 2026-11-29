@@ -60,7 +60,11 @@ func TestRestoreCopiesTheBuildOverTheTargetAndLeavesTheArchive(t *testing.T) {
 	versions := t.TempDir()
 	archiveBuilds(t, versions, "a", "b")
 	entries, _ := Entries(versions)
-	target := filepath.Join(t.TempDir(), "launcher")
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "launcher")
 	writeBinary(t, target, "current", time.Now())
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(target, link); err != nil {
