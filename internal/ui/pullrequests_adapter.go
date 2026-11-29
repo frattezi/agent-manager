@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/ui/pullrequests"
@@ -31,6 +32,8 @@ type pullRequestsLoadedMsg struct{ state pullRequestsState }
 
 type pullRequestsTickMsg struct{}
 
+type pullRequestCopiedMsg struct{ number int }
+
 // pullRequestsLoadCmd reads the snapshots off the update path.
 func pullRequestsLoadCmd() tea.Cmd {
 	return func() tea.Msg {
@@ -50,6 +53,9 @@ func (m *Model) routePullRequestsMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			m.rebuildRows()
 		}
 		return routed(m, tea.Tick(pullRequestsPollInterval, func(time.Time) tea.Msg { return pullRequestsTickMsg{} }))
+	case pullRequestCopiedMsg:
+		m.reportDone("copied the URL of pull request #" + strconv.Itoa(msg.number))
+		return routed(m, nil)
 	case pullRequestsTickMsg:
 		return routed(m, pullRequestsLoadCmd())
 	}
@@ -141,6 +147,23 @@ func (m *Model) pullRequestIntent(intent *uirail.Intent) (tea.Cmd, bool) {
 	switch intent.Kind {
 	case uirail.Quit, uirail.OpenSettings, uirail.Resize, uirail.OpenMessages, uirail.OpenHelp, uirail.NewSession, uirail.NewGroup, uirail.NewConnection:
 		return nil, false
+	case uirail.OpenEditor, uirail.CopyReply:
+		if intent.Target.Kind != uirail.PullRequestRow {
+			break
+		}
+		_, pr, ok := m.pullRequestSelection()
+		if !ok {
+			return nil, true
+		}
+		if intent.Kind == uirail.OpenEditor {
+			return openLink(pr.URL), true
+		}
+		return func() tea.Msg {
+			if err := copyBrowserURL(pr.URL); err != nil {
+				return errMsg{err}
+			}
+			return pullRequestCopiedMsg{number: pr.Number}
+		}, true
 	case uirail.Focus, uirail.Attach:
 		if intent.Target.Kind == uirail.PRChildRow && m.focusPullRequestChild(intent) {
 			return nil, false

@@ -66,7 +66,9 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 	switch row.kind {
 	case PullRequestsRow, PRProjectRow:
 		return pullRequestsHeaderMenuItems(m.rowFolded(row))
-	case PullRequestRow, PRChildRow:
+	case PullRequestRow:
+		return pullRequestMenuItems()
+	case PRChildRow:
 		return nil
 	case AutomationsRow:
 		return automationsHeaderMenuItems(m.rowFolded(row))

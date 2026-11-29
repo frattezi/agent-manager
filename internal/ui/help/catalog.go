@@ -147,6 +147,14 @@ func pullRequestMarkHelpRows(mode presentation.GlyphMode) [][2]string {
 	return append(rows, [2]string{"", "a row shows the first mark that holds, in this order"})
 }
 
+func pullRequestRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
+	h := helpRows{list: list, mode: mode}
+	h.action("open its URL in the browser", keybind.Editor)
+	h.action("copy its URL to the clipboard", keybind.CopyReply)
+	h.fixed("", "each is in the row menu too")
+	return h.rows
+}
+
 func groupRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
 	h := helpRows{list: list, mode: mode}
 	h.action("fold / unfold", keybind.Open)
@@ -228,6 +236,7 @@ func helpSections(ctx Context) []helpSection {
 		{title: "session under the cursor", rows: sessionRowHelpRows(list, mode)},
 		{title: "the mark on a session row", rows: markHelpRows(list, ctx.Glyphs)},
 		{title: "the mark on a Pull Requests row", rows: pullRequestMarkHelpRows(mode)},
+		{title: "Pull Request under the cursor", rows: pullRequestRowHelpRows(list, mode)},
 		{title: "group under the cursor", rows: groupRowHelpRows(list, mode)},
 		{title: "SSH connection under the cursor", rows: connectionRowHelpRows(list, mode)},
 		{title: "Automation under the cursor", rows: automationRowHelpRows(list, mode)},
