@@ -195,6 +195,14 @@ func computerRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]s
 	return h.rows
 }
 
+func usageRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
+	h := helpRows{list: list, mode: mode}
+	h.action("fold or unfold the AI usage header at the rail's foot", keybind.Open)
+	h.fixed("click "+presentation.GlyphsFor(mode).GroupOpenGlyph, "on the header, fold or unfold it; folded it names the fullest Login")
+	h.fixed("", "the usage meters setting hides the section")
+	return h.rows
+}
+
 func botRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
 	h := helpRows{list: list, mode: mode}
 	h.action("fold the Bots header, show or hide a Profile's live Bots", keybind.Open)
@@ -220,6 +228,7 @@ func helpSections(ctx Context) []helpSection {
 		{title: "SSH connection under the cursor", rows: connectionRowHelpRows(list, mode)},
 		{title: "Automation under the cursor", rows: automationRowHelpRows(list, mode)},
 		{title: "Bot Profile under the cursor", rows: botRowHelpRows(list, mode)},
+		{title: "AI usage under the cursor", rows: usageRowHelpRows(list, mode)},
 		{title: "Computer usage under the cursor", rows: computerRowHelpRows(list, mode)},
 		{title: titledWith("quick prompt mode", list, mode, keybind.Prompt), rows: [][2]string{
 			{"↵", "send"},

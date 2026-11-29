@@ -166,6 +166,8 @@ type preferences struct {
 	// read them every frame.
 	hideHeader bool
 	hideStats  bool
+	// hideUsage is the usage meters setting in its off polarity.
+	hideUsage bool
 	// mouseDisabled mirrors the persisted mouse-reporting setting: true gives
 	// the rail and content column back to the terminal's own click-drag text
 	// selection. Read on every Update via syncMouseCapture. Named for its off

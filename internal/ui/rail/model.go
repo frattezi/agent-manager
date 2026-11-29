@@ -80,6 +80,9 @@ type Snapshot struct {
 	PullRequests []PRProject
 	// Computer is whether the rail foot carries the Computer usage section.
 	Computer bool
+	// Usage is each Login's Usage Windows, shown in the AI usage section
+	// above Computer usage. Empty hides the section.
+	Usage []UsageLogin
 }
 
 type RowKind uint8
@@ -110,6 +113,9 @@ const (
 	// ComputerRow is the Computer usage header; it is the last row and is
 	// drawn at the rail's foot, over the meters it folds.
 	ComputerRow
+	// UsageRow is the AI usage header; it sits over the Computer usage
+	// header at the foot and folds the Logins' Usage Windows.
+	UsageRow
 )
 
 // Selection names a row without exposing Rail's cursor or row storage.
@@ -154,6 +160,8 @@ func (s Selection) key() string {
 		return "bots"
 	case ComputerRow:
 		return "computer"
+	case UsageRow:
+		return "usage"
 	case BotProfileRow:
 		return "p:" + s.Profile
 	case PullRequestsRow:
@@ -252,6 +260,8 @@ func (r treeRow) selection() Selection {
 		return Selection{Kind: BotsRow}
 	case ComputerRow:
 		return Selection{Kind: ComputerRow}
+	case UsageRow:
+		return Selection{Kind: UsageRow}
 	case BotProfileRow:
 		return Selection{Kind: BotProfileRow, Profile: r.bot.ID}
 	case PullRequestsRow:
@@ -272,6 +282,9 @@ func (r treeRow) selection() Selection {
 
 func (r treeRow) key() string { return r.selection().key() }
 
+// isFoot is a header drawn at the rail's foot rather than in the list.
+func (r treeRow) isFoot() bool { return r.kind == ComputerRow || r.kind == UsageRow }
+
 func (r treeRow) isRoot() bool { return r.kind == GroupRow && r.group == "" && r.host == "" }
 
 // folds reports whether the row opens and closes: a group, a connection,
@@ -279,7 +292,7 @@ func (r treeRow) isRoot() bool { return r.kind == GroupRow && r.group == "" && r
 // a Bot Profile over its live Bots.
 func (r treeRow) folds() bool {
 	switch r.kind {
-	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, PullRequestsRow, PRProjectRow, ComputerRow:
+	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, PullRequestsRow, PRProjectRow, ComputerRow, UsageRow:
 		return true
 	}
 	return false
@@ -336,6 +349,7 @@ func cloneSnapshot(snapshot Snapshot) Snapshot {
 		Bots:           append([]BotProfile(nil), snapshot.Bots...),
 		PullRequests:   make([]PRProject, len(snapshot.PullRequests)),
 		Computer:       snapshot.Computer,
+		Usage:          append([]UsageLogin(nil), snapshot.Usage...),
 
 		RunsFinished:     snapshot.RunsFinished,
 		RunsShowFinished: snapshot.RunsShowFinished,
@@ -427,6 +441,8 @@ func (m Model) Rows() []Row {
 			rows[i].Name = "bots"
 		case row.kind == ComputerRow:
 			rows[i].Name = "computer"
+		case row.kind == UsageRow:
+			rows[i].Name = "usage"
 		case row.kind == BotProfileRow:
 			rows[i].Name = row.bot.Name
 			rows[i].Tool = row.bot.Tool
@@ -561,6 +577,9 @@ func (m *Model) rebuildRows() {
 		}
 		rows = append(rows, m.treeRows(host.Name, host.Sessions, host.Groups, host.ArchivedGroups, 1)...)
 	}
+	if len(m.snapshot.Usage) > 0 {
+		rows = append(rows, treeRow{kind: UsageRow})
+	}
 	if m.snapshot.Computer {
 		rows = append(rows, treeRow{kind: ComputerRow})
 	}
@@ -579,7 +598,7 @@ func (m *Model) rebuildRows() {
 		if !found && m.nothingListed() {
 			m.cursor = 0
 		}
-	} else if m.cursor == 0 && len(rows) > 1 && rows[0].isRoot() && rows[1].kind != BotsRow && rows[1].kind != ComputerRow {
+	} else if m.cursor == 0 && len(rows) > 1 && rows[0].isRoot() && rows[1].kind != BotsRow && !rows[1].isFoot() {
 		m.cursor = 1
 	}
 	if m.cursor >= len(rows) {

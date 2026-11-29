@@ -21,6 +21,8 @@ const builtinTools = `# Rules are matched top-down against the visible pane text
 
 [tools.claude]
 command = "claude"
+# 2.1.80 is the first claude whose statusline input carries rate_limits.
+minimum_version = "2.1.80"
 session_report = "claude"
 # revive (v) launches a new session with this id, so it can later resume
 # that exact conversation regardless of what else ran in the directory

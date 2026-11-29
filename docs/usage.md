@@ -77,6 +77,14 @@ Every other screen answers the mouse the same way. A click on a key in a footer,
 
 ![Mouse demo with the geometric marks used by Advanced mode: the wheel moves the cursor, clicks focus and leave sessions, the ⠿ handle drags rows, and […] opens row actions](demo-mouse.gif)
 
+## Usage and limits
+
+The rail's foot holds a foldable **AI usage** section above Computer usage. It shows one block per Claude Login, which is the tool plus the session's environment profile (`claude@work`; `claude` under no profile), with one gauge per Usage Window Claude reports: its length (`5h`, `7d`), the share used and when it resets (`↻14:20`, or `↻Thu` more than a day away). The fill is normal under 80%, the waiting colour from 80% and the errored colour at 100%. A Reading taken while no session of that Login runs stays where it was, muted, with its age (`20% · 40m ago`). Folded, the header names the Login closest to its limit. `↵` or a click on the header folds it.
+
+Claude reports the windows to the manager through the `statusLine` of the settings file the manager generates for every Claude launch. That command is `agent-manager statusline`: it records each `rate_limits` window the input carries, then runs your own `statusLine` command (from the project's `.claude/settings.local.json` and `settings.json`, then the user's `settings.json` under `CLAUDE_CONFIG_DIR`) with the same input and prints what it prints. With no statusline of yours it prints nothing. Claude sends `rate_limits` only for subscription plans and after the first response, so a Login shows nothing until then. The section is drawn in the split layout; the full-screen layout's one-line foot has no room for it.
+
+The **usage meters** row in Settings (`s`) hides the section; `agent-manager settings set usage_meters off` does the same from a shell. `agent-manager usage` prints each Login's latest Readings and `agent-manager usage --json` prints them as JSON.
+
 ## Quick prompt mode
 
 Press `space` to enter quick prompt mode, which takes over the footer: the target and the prompt on a band across the whole width with an accent edge on the left, and the mode's keys on the row under it. The footer offers it first on every agent and group row, on a fill of its own. A prompt that wraps takes its extra rows from the body, and the sessions' panes keep their size while it does, so the preview crops instead of every agent redrawing. The target follows the cursor while the bar is open: `↑↓` still navigate the list from a one-row prompt, and in a taller one `↑` navigates from the top row and `↓` from the bottom row. Anywhere else they move the caret, so a prompt that wrapped or was pasted with line breaks edits like a multi-line editor.

@@ -305,7 +305,7 @@ func Environment(manager *hooks.Manager, toolName string, tool config.Tool, base
 	if tracksConversations && tool.SessionReport == sessionreport.StyleClaude {
 		trackCommand = sessionreport.HookCommand(Executable(), sessionreport.StyleClaude, "session_id")
 	}
-	settingsPath, err := manager.WriteSettings(id, launch, trackCommand)
+	settingsPath, err := manager.WriteSettings(id, launch, trackCommand, "exec "+tmux.ShellQuote(Executable())+" statusline")
 	if err != nil {
 		return "", nil, "", err
 	}

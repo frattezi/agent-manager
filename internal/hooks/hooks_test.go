@@ -51,7 +51,7 @@ func stateWrite(state string) string {
 
 func TestWriteSettingsWritesValidHookJSON(t *testing.T) {
 	manager := NewManager(t.TempDir())
-	path, err := manager.WriteSettings("abcd1234", "0", "")
+	path, err := manager.WriteSettings("abcd1234", "0", "", "")
 	if err != nil {
 		t.Fatalf("WriteSettings: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestWriteSettingsWritesValidHookJSON(t *testing.T) {
 func TestWriteSettingsCarriesTheSessionIdentity(t *testing.T) {
 	manager := NewManager(t.TempDir())
 	for _, id := range []string{"aaaa1111", "bbbb2222"} {
-		path, err := manager.WriteSettings(id, "1700000000000000000", "")
+		path, err := manager.WriteSettings(id, "1700000000000000000", "", "")
 		if err != nil {
 			t.Fatalf("WriteSettings %s: %v", id, err)
 		}
@@ -159,7 +159,7 @@ func TestWriteSettingsCarriesTheSessionIdentity(t *testing.T) {
 // while the status write keeps its narrower matcher.
 func TestWriteSettingsReportsEveryConversationStart(t *testing.T) {
 	manager := NewManager(t.TempDir())
-	path, err := manager.WriteSettings("abcd1234", "0", "'/bin/am' track-conversation --tool claude --key session_id")
+	path, err := manager.WriteSettings("abcd1234", "0", "'/bin/am' track-conversation --tool claude --key session_id", "")
 	if err != nil {
 		t.Fatalf("WriteSettings: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestWriteSettingsReportsEveryConversationStart(t *testing.T) {
 
 func TestWriteSettingsIdempotent(t *testing.T) {
 	manager := NewManager(t.TempDir())
-	first, err := manager.WriteSettings("abcd1234", "0", "track")
+	first, err := manager.WriteSettings("abcd1234", "0", "track", "")
 	if err != nil {
 		t.Fatalf("first WriteSettings: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestWriteSettingsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
-	second, err := manager.WriteSettings("abcd1234", "0", "track")
+	second, err := manager.WriteSettings("abcd1234", "0", "track", "")
 	if err != nil {
 		t.Fatalf("second WriteSettings: %v", err)
 	}
@@ -745,7 +745,7 @@ func TestClaimedRequestReportsWhatWasClaimed(t *testing.T) {
 // to leave errored behind or the session stays working.
 func TestStopFailureWritesErroredForEveryErrorType(t *testing.T) {
 	manager := NewManager(t.TempDir())
-	path, err := manager.WriteSettings("fail1234", "0", "")
+	path, err := manager.WriteSettings("fail1234", "0", "", "")
 	if err != nil {
 		t.Fatalf("WriteSettings: %v", err)
 	}
@@ -792,5 +792,24 @@ func TestStopFailureWritesErroredForEveryErrorType(t *testing.T) {
 				t.Fatalf("status after StopFailure %s = %q, %v, want %s", errorType, got, ok, status.Errored)
 			}
 		})
+	}
+}
+
+func TestWriteSettingsCarriesTheStatusLine(t *testing.T) {
+	manager := NewManager(t.TempDir())
+	path, err := manager.WriteSettings("abcd1234", "0", "", "exec '/bin/am' statusline")
+	if err != nil {
+		t.Fatalf("WriteSettings: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed settingsFile
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if parsed.StatusLine == nil || parsed.StatusLine.Type != "command" || parsed.StatusLine.Command != "exec '/bin/am' statusline" {
+		t.Fatalf("statusLine = %+v", parsed.StatusLine)
 	}
 }

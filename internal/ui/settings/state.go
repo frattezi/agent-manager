@@ -26,6 +26,8 @@ const (
 	ListDensitySetting   = "list_density"
 	HideHeaderSetting    = "hide_header"
 	HideStatsSetting     = "hide_stats"
+	// UsageMetersSetting is the AI usage section of the rail foot: "off" hides it.
+	UsageMetersSetting = "usage_meters"
 	// BackgroundSetting is what fills the backdrop's cells: "terminal"
 	// leaves the terminal's own colors, anything else paints the theme's.
 	BackgroundSetting = "background"
@@ -72,6 +74,7 @@ const (
 	FieldSessionLayout
 	FieldHeader
 	FieldStats
+	FieldUsage
 	FieldLayout
 	FieldReviewScope
 	FieldFocusKey
@@ -111,6 +114,7 @@ type State struct {
 	FullLayout      bool
 	HideHeader      bool
 	HideStats       bool
+	HideUsage       bool
 	MouseDisabled   bool
 	WorktreeDefault bool
 	BaseFetch       bool
