@@ -7,6 +7,8 @@
 
 <p align="center"><b>The fastest developer workflow for every AI coding agent.</b></p>
 
+<p align="center">This fork is called Fractory Manager; see <a href="docs/names.md">Names</a> for what that means and which binary to run.</p>
+
 <p align="center">agent manager is a local terminal app that connects to your existing subscriptions and tools.</p>
 
 <p align="center">
