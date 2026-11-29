@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -233,5 +234,92 @@ func TestRebuildFailureDismissLeavesANotice(t *testing.T) {
 	}
 	if !strings.Contains(m.errBar.text, "rebuild failed at build") || !strings.Contains(m.errBar.text, "rebuild-") {
 		t.Fatalf("notice %q", m.errBar.text)
+	}
+}
+
+func TestRebuildOfflineOffersTheLastFetchedCommitAndBuildsIt(t *testing.T) {
+	m, stubs, target := rebuildModel(t, t.TempDir())
+	stubs.fetchErr = errors.New("could not resolve host")
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	card := frameText(m)
+	for _, want := range []string{"Fetching origin/main failed", "could not resolve host", "fetched 5m ago", "def5678", "↵ rebuild last fetched", "w build working tree"} {
+		if !strings.Contains(card, want) {
+			t.Errorf("the card lacks %q:\n%s", want, card)
+		}
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.drainEffects(t)
+	if got := strings.Join(stubs.calls, ","); got != "fetch,export,build,version,install" {
+		t.Fatalf("steps ran as %s", got)
+	}
+	if data, _ := os.ReadFile(target); string(data) != "new build 0.40.0-3-gdef5678" {
+		t.Fatalf("target holds %q", data)
+	}
+}
+
+func TestRebuildOfflineWithNothingFetchedOffersOnlyTheWorkingTree(t *testing.T) {
+	m, stubs, _ := rebuildModel(t, t.TempDir())
+	stubs.fetchErr, stubs.noRemote = errors.New("could not resolve host"), true
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	card := frameText(m)
+	if !strings.Contains(card, "no origin/main has been fetched") || strings.Contains(card, "↵") {
+		t.Fatalf("the card:\n%s", card)
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.drainEffects(t)
+	if strings.Contains(strings.Join(stubs.calls, ","), "build") {
+		t.Fatalf("enter built with nothing to build: %v", stubs.calls)
+	}
+}
+
+func TestRebuildNamesABinaryItDidNotBuildAndStillProceeds(t *testing.T) {
+	m, stubs, _ := rebuildModel(t, t.TempDir())
+	stubs.foreign = true
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	if card := frameText(m); !strings.Contains(card, "not built from") || !strings.Contains(card, "overwrites it") {
+		t.Fatalf("the card:\n%s", card)
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.drainEffects(t)
+	if m.RestartPath() == "" {
+		t.Fatalf("enter did not install: %v", stubs.calls)
+	}
+	m, stubs, _ = rebuildModel(t, t.TempDir())
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	if strings.Contains(frameText(m), "not built from") {
+		t.Fatal("a binary built from the checkout was called foreign")
+	}
+}
+
+func TestRebuildWBuildsTheWorkingTreeAndSaysSo(t *testing.T) {
+	m, stubs, target := rebuildModel(t, t.TempDir())
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	x, y := -1, -1
+	for row, line := range strings.Split(frameText(m), "\n") {
+		if i := strings.Index(line, "w build working tree"); i >= 0 {
+			x, y = i, row
+		}
+	}
+	if x < 0 {
+		t.Fatalf("the footer does not name w:\n%s", frameText(m))
+	}
+	if hit, ok := m.layout.keyHits.At(x, y); !ok || hit.Key.String() != "w" {
+		t.Fatalf("w is not a painted key: %+v %v", hit, ok)
+	}
+	m.handleKey(key("w"))
+	if card := frameText(m); !strings.Contains(card, "working tree of") || strings.Contains(card, "fetch ") || strings.Contains(card, "export") {
+		t.Fatalf("the card:\n%s", card)
+	}
+	m.drainEffects(t)
+	if got := strings.Join(stubs.calls, ","); got != "fetch,inspect,build,version,install" {
+		t.Fatalf("steps ran as %s", got)
+	}
+	if data, _ := os.ReadFile(target); string(data) != "new build 0.40.0-2-gabc1234-dirty" {
+		t.Fatalf("target holds %q", data)
 	}
 }

@@ -26,7 +26,7 @@ func (m *Model) openRebuild() tea.Cmd {
 	}
 	m.gens.rebuild++
 	m.push(uirebuild.New(rebuildRoot{m}, m.gens.rebuild, m.workspace.rebuildCheckout, m.release.Version))
-	m.enqueueEffect(uirebuild.PrepareRequest{Gen: m.gens.rebuild, Checkout: m.workspace.rebuildCheckout}, 0, false)
+	m.enqueueEffect(uirebuild.PrepareRequest{Gen: m.gens.rebuild, Checkout: m.workspace.rebuildCheckout, Outgoing: m.release.Version}, 0, false)
 	return m.nextEffectCmd()
 }
 

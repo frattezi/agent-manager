@@ -53,6 +53,7 @@ type Surface struct {
 	// outgoing is the version running now, which the build archives.
 	outgoing string
 	stage    stage
+	source   Source
 	preview  Preview
 	err      error
 	journal  *Journal
@@ -126,6 +127,17 @@ func (s *Surface) Key(h surface.Host, msg tea.KeyMsg) (bool, tea.Cmd) {
 		}
 	case "enter":
 		if s.stage == ready {
+			s.source = Fetched
+			if s.preview.FetchErr != nil {
+				s.source = LastFetched
+			}
+			return true, s.start()
+		}
+	case "w":
+		// The working tree needs no origin/main, so a card with none to
+		// offer still builds it.
+		if s.stage == ready || s.stage == fetchFailed {
+			s.source = WorkingTree
 			return true, s.start()
 		}
 	case "r":
@@ -143,8 +155,8 @@ func (s *Surface) Key(h surface.Host, msg tea.KeyMsg) (bool, tea.Cmd) {
 // start runs the Rebuild with a journal of its own, so a retry begins clean.
 func (s *Surface) start() tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
-	s.cancel, s.journal, s.stage, s.err = cancel, &Journal{}, running, nil
-	cmd := s.root.Start(RunRequest{Gen: s.gen, Checkout: s.checkout, Context: ctx, Journal: s.journal})
+	s.cancel, s.journal, s.stage, s.err = cancel, &Journal{Source: s.source}, running, nil
+	cmd := s.root.Start(RunRequest{Gen: s.gen, Checkout: s.checkout, Source: s.source, Context: ctx, Journal: s.journal})
 	return tea.Batch(cmd, Tick(s.gen))
 }
 

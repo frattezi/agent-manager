@@ -25,13 +25,27 @@ type Preview = rebuild.Checkout
 type PrepareRequest struct {
 	Gen      uint64
 	Checkout string
+	// Outgoing is the version running now.
+	Outgoing string
 }
 
 func (PrepareRequest) EffectName() string { return "Rebuild fetch" }
 
 func (r PrepareRequest) Run(s Services) (any, error) {
-	return rebuild.FetchMain(context.Background(), s.Steps, r.Checkout)
+	return rebuild.Prepare(context.Background(), s.Steps, r.Checkout, r.Outgoing)
 }
+
+// Source is what a Rebuild builds.
+type Source uint8
+
+const (
+	// Fetched is a fresh fetch of origin/main.
+	Fetched Source = iota
+	// LastFetched is the origin/main already in the checkout.
+	LastFetched
+	// WorkingTree is the checkout as it stands.
+	WorkingTree
+)
 
 // RunRequest builds the fetched origin/main and installs it. The journal is
 // the card's: the build reports its phases and writes its output there, and
@@ -39,6 +53,7 @@ func (r PrepareRequest) Run(s Services) (any, error) {
 type RunRequest struct {
 	Gen      uint64
 	Checkout string
+	Source   Source
 	Context  context.Context
 	Journal  *Journal
 }
@@ -53,7 +68,7 @@ func (r RunRequest) Run(s Services) (any, error) {
 		defer r.Journal.closeLog()
 	}
 	return rebuild.Run(s.Steps, rebuild.Request{
-		Checkout: r.Checkout, Main: true, Context: r.Context, Target: s.Target,
+		Checkout: r.Checkout, Main: r.Source != WorkingTree, Cached: r.Source == LastFetched, Context: r.Context, Target: s.Target,
 		Outgoing: s.Outgoing, VersionsDir: s.VersionsDir,
 		Out: r.Journal, Errs: r.Journal, Progress: r.Journal.Report,
 	})

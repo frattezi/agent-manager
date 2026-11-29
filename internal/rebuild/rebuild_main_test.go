@@ -210,3 +210,55 @@ func TestMainExportsOriginMainWithoutTouchingTheCheckout(t *testing.T) {
 		t.Fatal("the checkout changed")
 	}
 }
+
+func TestPrepareKeepsTheLastFetchedCommitWhenTheFetchFails(t *testing.T) {
+	steps, _, _ := mainSteps(nil)
+	fetched := time.Now().Add(-2 * time.Hour)
+	steps.Remote = func(dir string) (Checkout, error) {
+		return Checkout{Repo: dir, Commit: "def5678", Fetched: fetched}, nil
+	}
+	steps.Fetch = func(context.Context, string) error { return errors.New("no route to host") }
+	steps.Produced = func(string, string) bool { return false }
+	got, err := Prepare(context.Background(), steps, t.TempDir(), "0.30.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Commit != "def5678" || got.Fetched != fetched || got.FetchErr == nil || !got.Foreign {
+		t.Fatalf("prepared %+v", got)
+	}
+	steps.Remote = func(string) (Checkout, error) { return Checkout{}, errors.New("unknown revision") }
+	if _, err := Prepare(context.Background(), steps, t.TempDir(), "0.30.0"); err == nil || !strings.Contains(err.Error(), "no origin/main has been fetched") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestCachedBuildsTheLastFetchedCommitWithoutFetching(t *testing.T) {
+	var out bytes.Buffer
+	steps, calls, _ := mainSteps(nil)
+	req := request(t, &out)
+	req.Main, req.Cached = true, true
+	if _, err := Run(steps, req); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(*calls, ","); got != "export def5678,build,version,install" {
+		t.Fatalf("steps ran as %s", got)
+	}
+}
+
+func TestProducedReadsTheCommitOutOfTheStamp(t *testing.T) {
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	sha, err := git(dir, "rev-parse", "--short", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for stamp, want := range map[string]bool{"0.40.0-3-g" + sha: true, "0.40.0-3-g" + sha + "-dirty": true, sha: true, "0.40.0-3-gdeadbee": false, "0.30.0": false, "dev": false} {
+		if got := produced(dir, stamp); got != want {
+			t.Errorf("produced(%q) = %v", stamp, got)
+		}
+	}
+}
