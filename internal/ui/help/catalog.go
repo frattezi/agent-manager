@@ -71,6 +71,7 @@ func listHelpRows(list keybind.Table, arrowStep, arrowAttach bool, glyphs Glyphs
 	h.action("hide / show empty groups", keybind.EmptyGroups)
 	h.action("Runs: show / hide the finished Tickets (merged, or marked solved)", keybind.FinishedRuns)
 	h.action("Runs and Automations Overviews: step the window (click it too)", keybind.OverviewWindow)
+	h.action("Runs Overview: metrics card for a Project (charts, funnel, Run time, rules); ↑/↓ step Projects", keybind.Move)
 	h.action("Overviews: scroll a page up / down (the wheel too)", keybind.OverviewUp, keybind.OverviewDown)
 	h.action("Runs: mark the Ticket solved (hidden as finished) / unmark it", keybind.MarkIdle)
 	h.action("Runs: answer a needs-human Run's question, or edit the answer", keybind.Prompt)
