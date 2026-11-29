@@ -51,18 +51,18 @@ func (g GlyphSet) StatusGlyph(s string) string {
 }
 
 type GlyphSet struct {
-	PromptGlyph, ReplyGlyph, SearchGlyph, SelectionGlyph                                          string
-	SettingsGlyph, NewSessionGlyph, NewGlyph, ArchiveGlyph, RestoreGlyph                          string
-	RestartGlyph, DeleteGlyph, MoveGlyph, ResetGlyph, ReviewGlyph, SetupGlyph                     string
-	FeedGlyph, UpdateGlyph, DownloadGlyph, RefreshGlyph                                           string
-	WarningGlyph, CardErrorGlyph, DiffErrorGlyph, DiffCleanGlyph, DiffDoneGlyph, DiffPendingGlyph string
-	WorktreeGlyph, AfterTurnArchiveGlyph, AfterTurnKillGlyph, AskingGlyph, BabysitGlyph           string
-	WorkingGlyph, StartingGlyph, WaitingGlyph, FinishedGlyph, DeadGlyph, CrossGlyph, IdleGlyph    string
-	ReorderGrip, InboxGlyph, BranchGlyph, GroupOpenGlyph, GroupClosedGlyph                        string
-	ShellGlyph, LoaderHead, LoaderTail, LoaderRest                                                string
-	HeadsUpGlyph, TipGlyph, FeatureGlyph, FixGlyph, OtherGlyph, StartedGlyph, PeopleGlyph         string
-	SectionBarGlyph, UnreadGlyph, HighlightGlyph                                                  string
-	StartupFrames                                                                                 []string
+	PromptGlyph, ReplyGlyph, SearchGlyph, SelectionGlyph                                            string
+	SettingsGlyph, NewSessionGlyph, NewGlyph, ArchiveGlyph, RestoreGlyph                            string
+	RestartGlyph, DeleteGlyph, MoveGlyph, ResetGlyph, ReviewGlyph, SetupGlyph                       string
+	FeedGlyph, UpdateGlyph, DownloadGlyph, RefreshGlyph                                             string
+	WarningGlyph, CardErrorGlyph, DiffErrorGlyph, DiffCleanGlyph, DiffDoneGlyph, DiffPendingGlyph   string
+	WorktreeGlyph, AfterTurnArchiveGlyph, AfterTurnKillGlyph, AskingGlyph, BabysitGlyph, LimitGlyph string
+	WorkingGlyph, StartingGlyph, WaitingGlyph, FinishedGlyph, DeadGlyph, CrossGlyph, IdleGlyph      string
+	ReorderGrip, InboxGlyph, BranchGlyph, GroupOpenGlyph, GroupClosedGlyph                          string
+	ShellGlyph, LoaderHead, LoaderTail, LoaderRest                                                  string
+	HeadsUpGlyph, TipGlyph, FeatureGlyph, FixGlyph, OtherGlyph, StartedGlyph, PeopleGlyph           string
+	SectionBarGlyph, UnreadGlyph, HighlightGlyph                                                    string
+	StartupFrames                                                                                   []string
 }
 
 func GlyphsFor(mode GlyphMode) GlyphSet {
@@ -76,7 +76,7 @@ func GlyphsFor(mode GlyphMode) GlyphSet {
 			RestartGlyph: "↻", DeleteGlyph: "⚠", MoveGlyph: "⇄", ResetGlyph: "↺", ReviewGlyph: "⌥", SetupGlyph: "◈",
 			FeedGlyph: "◆", UpdateGlyph: "↑", DownloadGlyph: "↓", RefreshGlyph: "↻",
 			WarningGlyph: "▲", CardErrorGlyph: "⚠", DiffErrorGlyph: "✖", DiffCleanGlyph: "✓", DiffDoneGlyph: "✔", DiffPendingGlyph: "○",
-			WorktreeGlyph: "⎇", AfterTurnArchiveGlyph: "↓", AfterTurnKillGlyph: "■", AskingGlyph: "?", BabysitGlyph: "🍼",
+			WorktreeGlyph: "⎇", AfterTurnArchiveGlyph: "↓", AfterTurnKillGlyph: "■", AskingGlyph: "?", BabysitGlyph: "🍼", LimitGlyph: "⚑",
 			HeadsUpGlyph: "▲", TipGlyph: "✧", FeatureGlyph: "✚", FixGlyph: "●", OtherGlyph: "◌", StartedGlyph: "◇", PeopleGlyph: "♥",
 			SectionBarGlyph: "▍", UnreadGlyph: "●", HighlightGlyph: "◆",
 			StartupFrames: advancedStartupFrames[:],
@@ -92,7 +92,7 @@ func GlyphsFor(mode GlyphMode) GlyphSet {
 		RestartGlyph: "R", DeleteGlyph: "!", MoveGlyph: "M", ResetGlyph: "R", ReviewGlyph: "D", SetupGlyph: "!",
 		FeedGlyph: "i", UpdateGlyph: "^", DownloadGlyph: "v", RefreshGlyph: "R",
 		WarningGlyph: "!", CardErrorGlyph: "x", DiffErrorGlyph: "x", DiffCleanGlyph: "+", DiffDoneGlyph: "+", DiffPendingGlyph: ".",
-		WorktreeGlyph: branchGlyph, AfterTurnArchiveGlyph: "A", AfterTurnKillGlyph: "K", AskingGlyph: "?", BabysitGlyph: "b",
+		WorktreeGlyph: branchGlyph, AfterTurnArchiveGlyph: "A", AfterTurnKillGlyph: "K", AskingGlyph: "?", BabysitGlyph: "b", LimitGlyph: "!",
 		ShellGlyph: ">", LoaderHead: "*", LoaderTail: ":", LoaderRest: ".", StartupFrames: startupFrames[:],
 		HeadsUpGlyph: "!", TipGlyph: "?", FeatureGlyph: "+", FixGlyph: "*", OtherGlyph: "-", StartedGlyph: "o", PeopleGlyph: "&",
 		SectionBarGlyph: "|", UnreadGlyph: "*", HighlightGlyph: ">",

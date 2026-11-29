@@ -559,11 +559,27 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 	if !activity.IsZero() {
 		meta += metaStyle.Render(" · " + relSince(activity) + elsewhere)
 	}
+	if mark := r.limitMark(session); mark != "" && ansi.StringWidth(head)+2+ansi.StringWidth(meta)+1+ansi.StringWidth(mark) <= width-railGutter {
+		meta += " " + mark
+	}
 	if r.ctx.ComfortableRows {
 		indent := pad + trail + "  " + strings.Repeat(" ", ansi.StringWidth(handle))
 		return withRowHandle(r.tallRow(session, head, meta, indent, selected, width, background), lead, handle)
 	}
 	return withRowHandle(r.compactRow(session, head, meta, selected, width, background), lead, handle)
+}
+
+// limitMark is the trailing fact of a row whose Login is near its limit. It
+// is added only where the whole of it fits beside the state.
+func (r renderer) limitMark(session Session) string {
+	if session.LimitPercent < UsageWaitingFrom {
+		return ""
+	}
+	color := r.ctx.Theme.Waiting
+	if session.LimitPercent >= UsageErroredAt {
+		color = r.ctx.Theme.Errored
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(fmt.Sprintf("%s %d%%", session.LimitGlyph, int(session.LimitPercent)))
 }
 
 func (r renderer) compactRow(session Session, head, meta string, selected bool, width int, background string) string {
