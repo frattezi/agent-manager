@@ -1,6 +1,7 @@
 package overview
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,9 +30,11 @@ func WithBoards(o Runs, snapshots []tickets.Snapshot, now time.Time) Runs {
 	for _, s := range snapshots {
 		byName[s.Name()] = s
 	}
+	o.Projects = slices.Clone(o.Projects)
 	for i := range o.Projects {
 		if s, ok := byName[o.Projects[i].Name]; ok {
 			o.Projects[i].Board = &Board{Counts: s.Counts(), Age: tickets.Age(s, now), Stale: tickets.Stale(s, now)}
+			o.Projects[i].Topics = topics(o.Projects[i], &s)
 		}
 	}
 	return o
@@ -48,9 +51,9 @@ func (p painter) stages(project Project) string {
 	for i, label := range stageLabels {
 		parts[i] = strconv.Itoa(b.Counts[i]) + " " + label
 	}
-	line := p.label(strings.Join(parts, " · "))
+	line := p.label(strings.Join(parts, p.sep()))
 	if b.Stale {
-		line += " " + p.fg(p.palette.Waiting).Render("· old: read "+b.Age+" ago")
+		line += " " + p.fg(p.palette.Waiting).Render("old: read "+b.Age+" ago")
 	}
 	return line
 }

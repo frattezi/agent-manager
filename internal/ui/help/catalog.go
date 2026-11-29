@@ -75,7 +75,7 @@ func listHelpRows(list keybind.Table, arrowStep, arrowAttach bool, glyphs Glyphs
 	h.action("Overviews: scroll a page up / down (the wheel too)", keybind.OverviewUp, keybind.OverviewDown)
 	h.action("Runs: mark the Ticket solved (hidden as finished) / unmark it", keybind.MarkIdle)
 	h.action("Runs: answer a needs-human Run's question, or edit the answer", keybind.Prompt)
-	h.action("fold / unfold every group and Runs (active view)", keybind.FoldAll)
+	h.action("fold / unfold every group, Runs and Overview topic", keybind.FoldAll)
 	h.action(resizeHelp(mode), keybind.Resize)
 	h.action("settings (also in the root row menu)", keybind.Settings)
 	h.action("messages", keybind.Messages)

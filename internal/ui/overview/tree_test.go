@@ -121,14 +121,12 @@ func TestDrawBlockerTreeAtNarrowAndWideWidths(t *testing.T) {
 	for _, width := range []int{34, 100} {
 		d := Draw(treeSample(), width, "W", presentation.GlyphModeAdvanced, testPalette)
 		text := ansi.Strip(strings.Join(d.Lines, "\n"))
-		flat := strings.Join(strings.Fields(strings.NewReplacer("│", " ", "└─", " ", "├─", " ").Replace(text)), " ")
-		for _, want := range []string{"Blocker Tree", "Add the schema #1", "Add the endpoint #2", "Wire the client #3", "(join)", "#9 no Run yet"} {
-			if !strings.Contains(flat, want) && width == 100 {
-				t.Errorf("width %d: lacks %q:\n%s", width, want, text)
+		if width == 100 {
+			for _, want := range []string{"Add the schema", "Add the endpoint", "Wire the client", "(join)", "held by #1", "no Run yet"} {
+				if !strings.Contains(text, want) {
+					t.Errorf("width %d: lacks %q:\n%s", width, want, text)
+				}
 			}
-		}
-		if width == 100 && !strings.Contains(flat, "not done: its latest Run failed") {
-			t.Errorf("hold reason missing:\n%s", text)
 		}
 		if !strings.Contains(text, "├─") || !strings.Contains(text, "└─") {
 			t.Errorf("width %d: no box-drawing edges:\n%s", width, text)
@@ -147,13 +145,9 @@ func TestDrawBlockerTreeUsesASCIIUnderTheCompatibleGlyphMode(t *testing.T) {
 	if !strings.Contains(text, "`- ") || !strings.Contains(text, "|- ") {
 		t.Errorf("no ASCII edges:\n%s", text)
 	}
-	tree := text[strings.Index(text, "Blocker Tree"):]
-	if end := strings.Index(tree, "╰"); end > 0 {
-		tree = tree[:end]
-	}
 	for _, r := range "├└┬" {
-		if strings.ContainsRune(tree, r) {
-			t.Errorf("box-drawing %q in the tree under Compatible mode:\n%s", r, tree)
+		if strings.ContainsRune(text, r) {
+			t.Errorf("box-drawing %q under Compatible mode:\n%s", r, text)
 		}
 	}
 }
@@ -188,7 +182,7 @@ func TestDrawRunningTicketShowsProgressAndLogLine(t *testing.T) {
 			text := ansi.Strip(strings.Join(Draw(progressSample(), width, "W", mode, testPalette).Lines, "\n"))
 			flat := strings.Join(strings.Fields(strings.ReplaceAll(text, "│", " ")), " ")
 			if width == 100 {
-				for _, want := range []string{"11m of a usual 22m", "writing seed.sql", "Postgres or SQLite?"} {
+				for _, want := range []string{"11m of 22m", "writing seed.sql", "Postgres or SQLite?"} {
 					if !strings.Contains(flat, want) {
 						t.Errorf("mode %v width %d: lacks %q:\n%s", mode, width, want, text)
 					}
@@ -197,10 +191,7 @@ func TestDrawRunningTicketShowsProgressAndLogLine(t *testing.T) {
 					t.Errorf("question is more than its first line:\n%s", text)
 				}
 			}
-			if tree, charts := strings.Index(text, "Blocker Tree"), strings.Index(text, "Finished per day"); tree < 0 || charts >= 0 && tree > charts {
-				t.Errorf("mode %v width %d: tree is not before the charts:\n%s", mode, width, text)
-			}
-			if mode == presentation.GlyphModeBasic && strings.ContainsAny(text[strings.Index(text, "Blocker Tree"):strings.Index(text, "Finished per day")], "█░├└") {
+			if mode == presentation.GlyphModeBasic && strings.ContainsAny(text, "█░├└▰▱▾") {
 				t.Errorf("non-ASCII glyph under Compatible mode:\n%s", text)
 			}
 			for _, line := range strings.Split(text, "\n") {
@@ -215,7 +206,7 @@ func TestDrawRunningTicketShowsProgressAndLogLine(t *testing.T) {
 func TestDrawRunningTicketWithNoFinishedRunsShowsOnlyItsTime(t *testing.T) {
 	list := []runs.Record{run("3", "o/api#3", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) { r.CreatedAt = now.Add(-13 * time.Minute) })}
 	text := ansi.Strip(strings.Join(Draw(Compute(list, WindowAll, now, nil, nil), 100, "W", presentation.GlyphModeAdvanced, testPalette).Lines, "\n"))
-	if !strings.Contains(text, "13m") || strings.Contains(text, "usual") {
+	if !strings.Contains(text, "13m") || strings.Contains(text, " of ") {
 		t.Errorf("want the elapsed time alone:\n%s", text)
 	}
 }

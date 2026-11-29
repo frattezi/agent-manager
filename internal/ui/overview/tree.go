@@ -2,6 +2,7 @@ package overview
 
 import (
 	"cmp"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -24,7 +25,14 @@ type Node struct {
 	// Cycle marks a Ticket whose blockers lead back to it.
 	Cycle bool
 	// Elapsed is how long a running Ticket's Run has run.
-	Elapsed  time.Duration
+	Elapsed time.Duration
+	// Blockers are the Tickets it waits on, by number.
+	Blockers []string
+	// Title is the Ticket's title from its Ticket Snapshot, for a Ticket with
+	// no Run to name it.
+	Title string
+	// Stage is how far it has got through tickets.Statuses, as an index.
+	Stage    int
 	Children []*Node
 }
 
@@ -63,7 +71,7 @@ func blockerTree(project string, all []runs.Record, held []runs.HeldTicket, wind
 		}
 	}
 	newNode := func(ref, reason string) *Node {
-		node := &Node{Ref: ref, Run: latest[ref], Reason: reason}
+		node := &Node{Ref: ref, Run: latest[ref], Reason: reason, Blockers: slices.SortedFunc(maps.Keys(blockers[ref]), compareRefs)}
 		if node.Run != nil && node.Run.Status == runs.StatusRunning {
 			node.Elapsed = max(now.Sub(created(*node.Run)), 0)
 		}

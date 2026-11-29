@@ -51,6 +51,9 @@ type Project struct {
 	Merge      string
 	// Board is its Ticket Snapshot's stage counts; nil when none was written.
 	Board *Board
+	// Topics group the Tree's Tickets by their Ticket Snapshot parent; one
+	// Ungrouped topic when none is recorded. Set by WithBoards.
+	Topics []Topic
 
 	Queued, Running, NeedsHuman int
 
@@ -72,6 +75,8 @@ type Project struct {
 type Runs struct {
 	Window   Window
 	Projects []Project
+	// Folded holds the Keys of the topics drawn as one line.
+	Folded map[string]bool
 }
 
 // NoProject names the Runs whose record carries no checkout path.
@@ -187,6 +192,7 @@ func computeProject(name string, all []runs.Record, window Window, now time.Time
 		project.Latest = append(project.Latest, Finished{Title: cmp.Or(run.RunTitle(), run.TicketRef), Summary: summary, Status: run.Status})
 	}
 	project.Funnel = funnel(inside)
+	project.Topics = topics(project, nil)
 	return project, true
 }
 

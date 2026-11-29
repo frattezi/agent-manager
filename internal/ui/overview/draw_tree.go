@@ -1,28 +1,109 @@
 package overview
 
 import (
-	"github.com/YoanWai/agent-manager/internal/ui/runs"
-
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/YoanWai/agent-manager/internal/ui/runs"
 )
 
-// tree draws the Blocker Tree: roots flush left, each Ticket under the Tickets
-// it waits on. Lines longer than width are cut with an ellipsis; the Overview
-// scrolls vertically only.
-func (p painter) tree(project Project, width int) []string {
-	roots := project.Tree
-	if len(roots) == 0 {
-		return nil
+// The three right-hand columns of a work row, in display cells. They are the
+// same on every row of every Project, so values line up down the screen.
+const (
+	stageCells  = 5
+	detailCells = 22
+	numberCells = 6
+	// minTreeCells is the least the tree keeps before a column goes: the
+	// detail first, then the stage track. The state glyph and the Ticket
+	// number never go.
+	minTreeCells = 18
+)
+
+// columns is which of the optional right-hand columns fit at width, and what
+// the tree keeps.
+func columns(width int) (tree int, stage, detail bool) {
+	stage, detail = true, true
+	for {
+		tree = width - numberCells - 1
+		if stage {
+			tree -= stageCells + 1
+		}
+		if detail {
+			tree -= detailCells + 1
+		}
+		switch {
+		case tree >= minTreeCells || (!stage && !detail):
+			return tree, stage, detail
+		case detail:
+			detail = false
+		default:
+			stage = false
+		}
 	}
-	rows := []string{"", p.label("Blocker Tree")}
-	for _, root := range roots {
-		rows = append(rows, p.node(root, "", "", project.Usual, width)...)
+}
+
+// project draws one Project: its header, its stage counts and its topics. d
+// collects the topic lines, at their row in d.
+func (p painter) project(project Project, folded map[string]bool, width int, d *Drawing) []string {
+	header := p.fg(p.palette.Bright).Bold(true).Render(project.Name) + "  " + p.badge(project.Mode)
+	var facts []string
+	if project.Base != "" {
+		facts = append(facts, "base "+project.Base)
 	}
-	rows = append(rows, "")
+	if project.Running > 0 {
+		facts = append(facts, fmt.Sprintf("%d running", project.Running))
+	}
+	if project.NeedsHuman > 0 {
+		facts = append(facts, fmt.Sprintf("%d needs-human", project.NeedsHuman))
+	}
+	if len(facts) > 0 {
+		header += "  " + p.label(strings.Join(facts, p.sep()))
+	}
+	rows := []string{fit(header, width), fit(p.stages(project), width)}
+	if len(project.Topics) == 0 {
+		return append(rows, p.label("  no unfinished work"))
+	}
+	for _, topic := range project.Topics {
+		d.Topics = append(d.Topics, TopicLine{Row: len(d.Lines) + len(rows), Key: topic.Key})
+		rows = append(rows, p.topicLine(topic, folded[topic.Key], width))
+		if folded[topic.Key] {
+			continue
+		}
+		for _, root := range topic.Roots {
+			rows = append(rows, p.node(root, "    ", "    ", "", project.Usual, width)...)
+		}
+	}
 	return rows
+}
+
+func (p painter) topicLine(topic Topic, folded bool, width int) string {
+	mark := p.glyphs.GroupOpenGlyph
+	if folded {
+		mark = p.glyphs.GroupClosedGlyph
+	}
+	title := "Ungrouped"
+	note := "topic not recorded"
+	if topic.Ref != "" {
+		title = number(topic.Ref)
+		if topic.Title != "" {
+			title += " " + topic.Title
+		}
+		note = ""
+	}
+	var counts []string
+	for i, n := range topic.Counts {
+		if n > 0 {
+			counts = append(counts, fmt.Sprintf("%d %s", n, stageLabels[i]))
+		}
+	}
+	line := "  " + mark + " " + p.fg(p.palette.Bright).Render(title)
+	if note != "" {
+		line += "  " + p.label(note)
+	}
+	return fit(line+"  "+p.label(strings.Join(counts, p.sep())), width)
 }
 
 // edges are the branch, last branch, pass-through and blank pieces.
@@ -33,93 +114,125 @@ func (p painter) edges() (branch, last, pass, blank string) {
 	return "├─ ", "└─ ", "│  ", "   "
 }
 
-// node draws n on a line led by lead, its reason and children indented by rest.
-func (p painter) node(n *Node, lead, rest string, usual time.Duration, width int) []string {
+// node draws n as one work row led by lead, then the lines of what it is
+// doing, indented by rest. parent is the Ticket the tree draws it under.
+func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, width int) []string {
 	branch, last, pass, blank := p.edges()
+	treeW, withStage, withDetail := columns(width)
+	var color, title string
 	dim := n.Run == nil || n.Join
-	var color string
-	text := n.Ref
 	if n.Run == nil {
 		color = p.palette.Dim
-		if number := refNumber(n.Ref); number > 0 {
-			text = "#" + strconv.Itoa(number)
+		title = n.Title
+		if title == "" {
+			title = number(n.Ref)
 		}
-		text += " no Run yet"
 	} else {
 		color = p.status(n.Run.Status)
-		title := n.Run.RunTitle()
+		title = n.Run.RunTitle()
 		if title == "" {
 			title = n.Run.TicketRef
 		}
-		text = strings.TrimSpace(title + " " + n.Run.Number().String())
 	}
 	textStyle := p.fg(p.palette.Bright)
 	if dim {
 		textStyle = p.fg(p.palette.Dim)
 	}
-	line := lead + p.fg(color).Render(p.cell()) + " " + textStyle.Render(text)
+	left := lead + p.fg(color).Render(p.cell()) + " " + textStyle.Render(title)
 	if n.Join {
-		line += p.label(" (join)")
+		left += p.label(" (join)")
 	}
 	if n.Cycle {
-		line += p.fg(p.palette.Errored).Render(" (cycle)")
+		left += p.fg(p.palette.Errored).Render(" (cycle)")
 	}
-	rows := []string{fit(line, width)}
+	line := pad(left, treeW)
+	if withStage {
+		line += " " + p.track(n.Stage)
+	}
+	if withDetail {
+		line += " " + pad(p.detail(n, parent, usual), detailCells)
+	}
+	line += " " + strings.Repeat(" ", max(numberCells-ansi.StringWidth(number(n.Ref)), 0)) + p.label(ansi.Truncate(number(n.Ref), numberCells, ""))
+	rows := []string{line}
 	more := pass
 	if len(n.Children) == 0 {
 		more = blank
 	}
-	for _, detail := range p.details(n, usual) {
-		rows = append(rows, fit(rest+more+detail, width))
+	for _, text := range p.lines(n) {
+		rows = append(rows, fit(rest+more+text, width))
 	}
 	for i, child := range n.Children {
 		piece, next := branch, pass
 		if i == len(n.Children)-1 {
 			piece, next = last, blank
 		}
-		rows = append(rows, p.node(child, rest+piece, rest+next, usual, width)...)
+		rows = append(rows, p.node(child, rest+piece, rest+next, n.Ref, usual, width)...)
 	}
 	return rows
 }
 
-// details are the lines under a node: why it is held, how far a running Run has
-// got and what it is doing, or what a needs-human Run asks.
-func (p painter) details(n *Node, usual time.Duration) []string {
-	var out []string
-	if n.Reason != "" {
-		out = append(out, p.label(n.Reason))
+// pad cuts s to width cells with an ellipsis and fills what is left with spaces.
+func pad(s string, width int) string {
+	s = ansi.Truncate(s, width, "…")
+	return s + strings.Repeat(" ", max(width-ansi.StringWidth(s), 0))
+}
+
+// track is the stage track: stage+1 of five pips filled.
+func (p painter) track(stage int) string {
+	on, off := "▰", "▱"
+	if p.basic {
+		on, off = "#", "-"
+	}
+	color := p.palette.Working
+	if stage >= 4 {
+		color = p.palette.Finished
+	}
+	return p.fg(color).Render(strings.Repeat(on, stage+1)) + p.label(strings.Repeat(off, stageCells-stage-1))
+}
+
+// detail is the row's detail column: how far a running Run has got, or what a
+// Ticket waits on or has become. A blocker the tree draws above is not named;
+// the Ticket says its status instead.
+func (p painter) detail(n *Node, parent string, usual time.Duration) string {
+	if n.Run != nil && n.Run.Status == runs.StatusRunning {
+		text := span(n.Elapsed)
+		if usual > 0 {
+			text += " of " + span(usual)
+		}
+		return p.fg(p.palette.Working).Render(text)
+	}
+	if n.Join || parent == "" {
+		var others []string
+		for _, b := range n.Blockers {
+			if b != parent {
+				others = append(others, number(b))
+			}
+		}
+		if len(others) > 0 {
+			return p.fg(p.palette.Waiting).Render("held by " + strings.Join(others, ", "))
+		}
 	}
 	if n.Run == nil {
-		return out
+		return p.label("no Run yet")
+	}
+	return p.fg(p.status(n.Run.Status)).Render(n.Run.Status)
+}
+
+// lines are the lines under a row: the last line of a running Run's log, or the
+// question of a needs-human Run.
+func (p painter) lines(n *Node) []string {
+	if n.Run == nil {
+		return nil
 	}
 	switch n.Run.Status {
 	case runs.StatusRunning:
-		out = append(out, p.progress(n.Elapsed, usual))
 		if n.Run.LogTail != "" {
-			out = append(out, p.label(n.Run.LogTail))
+			return []string{p.label(n.Run.LogTail)}
 		}
 	case runs.StatusNeedsHuman:
 		if question, _, _ := strings.Cut(strings.TrimSpace(n.Run.Question()), "\n"); question != "" {
-			out = append(out, p.label(question))
+			return []string{p.fg(p.palette.Waiting).Render(question)}
 		}
 	}
-	return out
-}
-
-// barCells is the width of a progress bar.
-const barCells = 10
-
-// progress is a running Run's time against the Project's usual Run time, as a
-// bar and in words; with no usual time the elapsed time stands alone.
-func (p painter) progress(elapsed, usual time.Duration) string {
-	if usual <= 0 {
-		return p.fg(p.palette.Working).Render(span(elapsed))
-	}
-	filled := min(int(int64(barCells)*int64(elapsed)/int64(usual)), barCells)
-	empty := "░"
-	if p.basic {
-		empty = "-"
-	}
-	bar := p.fg(p.palette.Working).Render(strings.Repeat(p.cell(), filled)) + p.label(strings.Repeat(empty, barCells-filled))
-	return bar + " " + fmt.Sprintf("%s of a usual %s", span(elapsed), span(usual))
+	return nil
 }

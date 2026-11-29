@@ -10,7 +10,7 @@ import (
 // finished-per-period chart, the pull-request funnel, the Run-time
 // distribution and the Project's rules. Every line is at most width cells wide.
 func DrawMetrics(project Project, width int, mode presentation.GlyphMode, palette Palette) []string {
-	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic}
+	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic, glyphs: presentation.GlyphsFor(mode)}
 	color := palette.Bright
 	if len(palette.Swatches) > 0 {
 		color = palette.Swatches[ColorIndex(project.Name, len(palette.Swatches))]

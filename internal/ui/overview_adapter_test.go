@@ -52,7 +52,7 @@ func TestRunsHeaderShowsTheOverviewAtNarrowAndWideWidths(t *testing.T) {
 	selectRunsHeader(t, m)
 	for _, width := range []int{40, 110} {
 		text := overviewText(m, width, 60)
-		for _, want := range []string{"proj0", "proj1", "Window all", "Shipped proj0 end to end."} {
+		for _, want := range []string{"proj0", "proj1", "Window all", "no unfinished work"} {
 			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(text, "│", " ")), " "), want) {
 				t.Errorf("width %d lacks %q:\n%s", width, want, text)
 			}
@@ -80,19 +80,19 @@ func TestOverviewWindowStepsByKeyAndByClick(t *testing.T) {
 func TestTallOverviewScrollsByKeysAndWheel(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
-	loadRuns(t, m, overviewRuns(6))
+	loadRuns(t, m, overviewRuns(30))
 	selectRunsHeader(t, m)
 	y0, y1 := m.bodyYRange()
 	h := y1 - y0
 	first := overviewText(m, 100, h)
-	if strings.Contains(first, "proj5") || !strings.Contains(first, "below") {
+	if strings.Contains(first, "proj29") || !strings.Contains(first, "below") {
 		t.Fatalf("the pane shows everything:\n%s", first)
 	}
 	for range 10 {
 		m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
 		overviewText(m, 100, h)
 	}
-	if last := overviewText(m, 100, h); !strings.Contains(last, "proj5") || !strings.Contains(last, "0 below") {
+	if last := overviewText(m, 100, h); !strings.Contains(last, "proj29") || !strings.Contains(last, "0 below") {
 		t.Fatalf("paging down never reaches the last Project:\n%s", last)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
@@ -126,8 +126,9 @@ func TestOverviewHeldLineStaysAtTheTop(t *testing.T) {
 	host := &runs.HostState{Held: true, Reason: "Docker memory low", HeldSince: time.Now().Add(-time.Minute)}
 	m.applyTestMsg(t, runsLoadedMsg{dir: "/registry", list: overviewRuns(1), host: host})
 	selectRunsHeader(t, m)
-	if text := overviewText(m, 100, 40); !strings.HasPrefix(strings.TrimSpace(text), "Held") {
-		t.Fatalf("Held line is not first:\n%s", text)
+	lines := strings.Split(overviewText(m, 100, 40), "\n")
+	if !strings.Contains(lines[0], "Window") || !strings.HasPrefix(strings.TrimSpace(lines[1]), "Held") {
+		t.Fatalf("Held line is not under the pulse:\n%s", strings.Join(lines, "\n"))
 	}
 }
 
@@ -270,5 +271,37 @@ func TestBotsOverviewDrawsNoBrailleUnderCompatibleGlyphs(t *testing.T) {
 		if r >= 0x2800 && r <= 0x28FF {
 			t.Fatal("Compatible glyph mode drew braille")
 		}
+	}
+}
+
+func runningOverviewRuns() []runs.Record {
+	now := time.Now()
+	return []runs.Record{
+		{Version: 1, ID: "r1", TicketRef: "o/proj#1", Status: runs.StatusRunning, RepoPath: "/src/proj", Title: "Alpha work", LogPath: "/tmp/o.log", CreatedAt: now.Add(-5 * time.Minute), UpdatedAt: now, Mode: runs.ModeWork},
+		{Version: 1, ID: "r2", TicketRef: "o/proj#2", Status: runs.StatusQueued, RepoPath: "/src/proj", Title: "Beta work", LogPath: "/tmp/o.log", CreatedAt: now.Add(-4 * time.Minute), UpdatedAt: now, Mode: runs.ModeWork},
+	}
+}
+
+func TestOverviewTopicFoldsByKeyAndClickAndSurvivesARestart(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	loadRuns(t, m, runningOverviewRuns())
+	selectRunsHeader(t, m)
+	if text := overviewText(m, 100, 40); !strings.Contains(text, "Alpha work") || !strings.Contains(text, "Ungrouped") || !strings.Contains(text, "topic not recorded") {
+		t.Fatalf("work body:\n%s", text)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("F")})
+	if text := overviewText(m, 100, 40); strings.Contains(text, "Alpha work") || !strings.Contains(text, "Ungrouped") {
+		t.Fatalf("F did not fold the topic:\n%s", text)
+	}
+	m.saveOverviewFoldsCmd()()
+	if restored := loadOverviewFolds(m.services.store); len(restored) != 1 {
+		t.Fatalf("fold not stored: %v", restored)
+	}
+	y0, _ := m.bodyYRange()
+	row := m.workspace.overview.topics[0].Row
+	m.handleMouse(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: m.layout.width - 3, Y: y0 + row})
+	if text := overviewText(m, 100, 40); !strings.Contains(text, "Alpha work") {
+		t.Fatalf("click did not unfold the topic:\n%s", text)
 	}
 }
