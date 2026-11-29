@@ -20,14 +20,12 @@ func focusPullRequest(t *testing.T, m *Model, url string) {
 	}
 }
 
-// pressAndRun sends a key and runs the command it returns, so the store
-// write the key asks for has happened when it returns.
-func pressAndRun(t *testing.T, m *Model, key string) {
+func (m *Model) pressAndRun(t *testing.T, key string) {
 	t.Helper()
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
 	*m = *updated.(*Model)
-	for i := 0; i < 4 && cmd != nil; i++ {
-		cmd = m.stepCmd(t, cmd)
+	if cmd != nil {
+		m.applyTestMsg(t, cmd())
 	}
 }
 
@@ -37,7 +35,7 @@ func TestPullRequestHideByKeyShowByKeyAndTheHiddenView(t *testing.T) {
 	loadPullRequests(t, m, nil, prFixture(t))
 	focusPullRequest(t, m, redURL)
 
-	pressAndRun(t, m, "a")
+	m.pressAndRun(t, "a")
 	if names := prNames(m); slices.Contains(names, "Red build") {
 		t.Fatalf("hidden row still listed: %v", names)
 	}
@@ -56,7 +54,7 @@ func TestPullRequestHideByKeyShowByKeyAndTheHiddenView(t *testing.T) {
 	}
 
 	focusPullRequest(t, m, redURL)
-	pressAndRun(t, m, "u")
+	m.pressAndRun(t, "u")
 	if hidden, _ := m.services.store.HiddenPullRequests(); len(hidden) != 0 {
 		t.Fatalf("still stored: %v", hidden)
 	}
