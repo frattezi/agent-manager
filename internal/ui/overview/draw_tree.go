@@ -47,7 +47,7 @@ func columns(width int) (tree int, stage, detail bool) {
 
 // project draws one Project: its header, its stage counts and its topics. d
 // collects the topic lines, at their row in d.
-func (p painter) project(project Project, folded map[string]bool, width int, d *Drawing) []string {
+func (p painter) project(project Project, folded map[string]bool, showFinished bool, width int, d *Drawing) []string {
 	header := p.fg(p.palette.Bright).Bold(true).Render(project.Name) + "  " + p.badge(project.Mode)
 	var facts []string
 	if project.Base != "" {
@@ -73,7 +73,10 @@ func (p painter) project(project Project, folded map[string]bool, width int, d *
 			continue
 		}
 		for _, root := range topic.Roots {
-			rows = append(rows, p.node(root, "    ", "    ", "", project.Usual, width)...)
+			if root.Finished && !showFinished {
+				continue
+			}
+			rows = append(rows, p.node(root, "    ", "    ", "", project.Usual, showFinished, width)...)
 		}
 	}
 	return rows
@@ -94,6 +97,9 @@ func (p painter) topicLine(topic Topic, folded bool, width int) string {
 		note = ""
 	}
 	var counts []string
+	if topic.Critical {
+		counts = append(counts, "critical path")
+	}
 	for i, n := range topic.Counts {
 		if n > 0 {
 			counts = append(counts, fmt.Sprintf("%d %s", n, stageLabels[i]))
@@ -114,10 +120,22 @@ func (p painter) edges() (branch, last, pass, blank string) {
 	return "├─ ", "└─ ", "│  ", "   "
 }
 
+// heavyEdges are the critical path's pieces, in the accent: the plain set has
+// no heavy glyph, so there the path's pieces are written with =.
+func (p painter) heavyEdges() (branch, last string) {
+	if p.basic {
+		branch, last = "|= ", "`= "
+	} else {
+		branch, last = "┣━ ", "┗━ "
+	}
+	return p.fg(p.palette.Accent).Render(branch), p.fg(p.palette.Accent).Render(last)
+}
+
 // node draws n as one work row led by lead, then the lines of what it is
 // doing, indented by rest. parent is the Ticket the tree draws it under.
-func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, width int) []string {
+func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, showFinished bool, width int) []string {
 	branch, last, pass, blank := p.edges()
+	heavyBranch, heavyLast := p.heavyEdges()
 	treeW, withStage, withDetail := columns(width)
 	var color, title string
 	dim := n.Run == nil || n.Join
@@ -139,6 +157,9 @@ func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, w
 		textStyle = p.fg(p.palette.Dim)
 	}
 	left := lead + p.fg(color).Render(p.cell()) + " " + textStyle.Render(title)
+	if n.Blocks > 0 {
+		left += p.label(fmt.Sprintf(" blocks %d", n.Blocks))
+	}
 	if n.Join {
 		left += p.label(" (join)")
 	}
@@ -161,12 +182,21 @@ func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, w
 	for _, text := range p.lines(n) {
 		rows = append(rows, fit(rest+more+text, width))
 	}
-	for i, child := range n.Children {
-		piece, next := branch, pass
-		if i == len(n.Children)-1 {
-			piece, next = last, blank
+	var shown []*Node
+	for _, child := range n.Children {
+		if !child.Finished || showFinished {
+			shown = append(shown, child)
 		}
-		rows = append(rows, p.node(child, rest+piece, rest+next, n.Ref, usual, width)...)
+	}
+	for i, child := range shown {
+		piece, heavy, next := branch, heavyBranch, pass
+		if i == len(shown)-1 {
+			piece, heavy, next = last, heavyLast, blank
+		}
+		if child.Critical {
+			piece = heavy
+		}
+		rows = append(rows, p.node(child, rest+piece, rest+next, n.Ref, usual, showFinished, width)...)
 	}
 	return rows
 }

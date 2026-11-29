@@ -19,7 +19,7 @@ import (
 type Palette struct {
 	Swatches                                  []string
 	Working, Waiting, Finished, Errored, Idle string
-	Bright, Text, Dim                         string
+	Bright, Text, Dim, Accent                 string
 }
 
 // Drawing is what an Overview draws to: its lines, and which one is the window
@@ -87,7 +87,7 @@ func Draw(o Runs, width int, windowKey string, mode presentation.GlyphMode, pale
 		return d
 	}
 	for _, project := range o.Projects {
-		d.Lines = append(d.Lines, p.project(project, o.Folded, inner, &d)...)
+		d.Lines = append(d.Lines, p.project(project, o.Folded, o.ShowFinished, inner, &d)...)
 		d.Lines = append(d.Lines, "")
 	}
 	return d
