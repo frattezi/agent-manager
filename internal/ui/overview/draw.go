@@ -29,6 +29,20 @@ type Drawing struct {
 	WindowRow int
 	// Topics are every topic line drawn, folded or not.
 	Topics []TopicLine
+	// Rows are the work rows drawn, the places the cursor can stand.
+	Rows []WorkRow
+}
+
+// WorkRow is a Ticket's work row in a Drawing. Key names it across redraws.
+type WorkRow struct {
+	Row   int
+	Key   string
+	Topic string
+	Ref   string
+	RunID string
+	// Number and Stage are how the row writes the Ticket and its stage.
+	Number string
+	Stage  string
 }
 
 // ColorIndex is the swatch a Project name picks; stable across restarts and
