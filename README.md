@@ -140,7 +140,7 @@ A session can also launch under an environment profile, a named set of environme
 
 ![review, side by side, with the changed lines tinted in full file context](docs/screenshot-review.png)
 
-Configuration (Settings, the editor `o` opens, and the key tables) is in [docs/configuration.md](docs/configuration.md).
+Configuration (Settings, the editor `o` opens, and the key tables) is in [docs/configuration.md](docs/configuration.md). The tokens, glyph sets and view rules the TUI is drawn with are in [docs/design-system.md](docs/design-system.md).
 
 ## Development
 
