@@ -134,6 +134,9 @@ func (r renderer) filterBadgeLines() []string {
 	if r.model.showArchived {
 		badge("ARCHIVED", keybind.Archived, "back to active")
 	}
+	if r.model.showHidden && !r.model.showArchived {
+		badge("HIDDEN", keybind.Archived, "back to followed")
+	}
 	if r.model.filter != statusFilterAll {
 		badge("ATTENTION", keybind.Filter, "show all")
 	}

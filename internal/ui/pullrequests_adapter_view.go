@@ -50,6 +50,20 @@ func (m *Model) pullRequestsLegend() (legendSection, bool) {
 			pairs = append(pairs, [2]string{"double click", "go to it"})
 		}
 	}
+	if selection.Kind != uirail.PRChildRow {
+		hiddenAction := "hidden"
+		if m.rail.ShowHidden() {
+			hiddenAction = "back to followed"
+		}
+		if selection.Kind == uirail.PullRequestRow {
+			if m.rail.ShowHidden() {
+				pairs = append(pairs, [2]string{m.listGlyph(keybind.Restore), "show"})
+			} else {
+				pairs = append(pairs, [2]string{m.listGlyph(keybind.Archive), "hide"})
+			}
+		}
+		pairs = append(pairs, [2]string{m.listGlyph(keybind.Archived), hiddenAction})
+	}
 	return legendSection{Title: title, Pairs: pairs}, true
 }
 
