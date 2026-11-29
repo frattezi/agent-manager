@@ -26,8 +26,8 @@ type Header struct {
 	// row drops.
 	Version string
 	Tag     string
-	// Chip is an optional action beside the version, such as the Rebuild;
-	// it drops with the version when the row is narrow.
+	// Chip is an optional action leading the right-hand reading, such as
+	// the Rebuild; it outlasts the version and drops before the scope.
 	Chip   string
 	Scope  string
 	Agents string
@@ -40,29 +40,49 @@ type Header struct {
 
 // Row is the band as one painted line. The readings run richest first, so
 // the band drops the version, then the fleet cost, then the rollup, then
-// the scope, and keeps the scope alone before it gives up the room.
+// the scope, and keeps the scope alone before it gives up the room. The
+// chip leads the right-hand reading, outlasts the version, and goes last,
+// once no reading fits beside it.
 func (h Header) Row() string {
 	left, readings, _ := h.layout()
 	return HeaderRow(left, readings, h.Width, h.Gutter)
 }
 
-// layout picks the left side and the readings that fit: the version and the
-// chip beside the richest reading, else the chip without the version beside
-// whatever reading still fits, else neither. chipAt is the column the chip
-// starts at, -1 when it was dropped.
+// layout picks the left side and the readings that fit: the version beside
+// the richest reading, else the wordmark beside the richest chipped reading
+// that fits, else the wordmark beside the plain readings. chipAt is the
+// column the chip starts at, -1 when it is not drawn.
 func (h Header) layout() (left string, readings []string, chipAt int) {
 	readings = h.readings()
-	if h.fitsWide(readings) {
-		return h.wide(), readings[:1], ansi.StringWidth(h.Left + h.Version + h.Tag)
+	short := h.Left + h.Tag
+	if h.Chip == "" {
+		if h.fits(h.wide(), readings[0]) {
+			return h.wide(), readings[:1], -1
+		}
+		return short, readings, -1
 	}
-	if h.Chip != "" {
-		withChip := h.Left + h.Tag + h.Chip
-		scope := readings[len(readings)-2]
-		if h.Width-h.Gutter-ansi.StringWidth(withChip)-ansi.StringWidth(scope) >= 2 {
-			return withChip, readings, ansi.StringWidth(h.Left + h.Tag)
+	if reading := h.withChip(readings[0]); h.fits(h.wide(), reading) {
+		return h.wide(), []string{reading}, h.chipColumn(reading)
+	}
+	for _, reading := range readings {
+		if reading == "" {
+			continue
+		}
+		if chipped := h.withChip(reading); h.fits(short, chipped) {
+			return short, []string{chipped}, h.chipColumn(chipped)
 		}
 	}
-	return h.Left + h.Tag, readings, -1
+	return short, readings, -1
+}
+
+func (h Header) withChip(reading string) string { return h.Chip + " " + reading }
+
+func (h Header) chipColumn(reading string) int {
+	return h.Width - h.Gutter - ansi.StringWidth(reading)
+}
+
+func (h Header) fits(left, right string) bool {
+	return h.Width-h.Gutter-ansi.StringWidth(left)-ansi.StringWidth(right) >= 2
 }
 
 func (h Header) readings() []string {
@@ -76,13 +96,7 @@ func (h Header) readings() []string {
 	return append(readings, h.Scope, "")
 }
 
-// fitsWide reports whether the version and the chip fit beside the richest
-// reading.
-func (h Header) fitsWide(readings []string) bool {
-	return h.Width-h.Gutter-ansi.StringWidth(h.wide())-ansi.StringWidth(readings[0]) >= 2
-}
-
-func (h Header) wide() string { return h.Left + h.Version + h.Tag + h.Chip }
+func (h Header) wide() string { return h.Left + h.Version + h.Tag }
 
 // ChipColumn is the column the chip starts at, false when the row is too
 // narrow to carry it.

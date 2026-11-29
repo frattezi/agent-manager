@@ -12,6 +12,7 @@ import (
 	uirebuild "github.com/YoanWai/agent-manager/internal/ui/rebuild"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 // openRebuild opens the Rebuild card over the list and asks for the
@@ -37,7 +38,11 @@ func (m *Model) rebuildChip() (chip, label string) {
 	if m.workspace.rebuildCheckout == "" || label == "" {
 		return "", ""
 	}
-	return "  " + uitheme.KeyStyle().Render(label) + uitheme.SubtleStyle().Render(" rebuild"), label
+	fill := uitheme.ChipStyle().GetBackground()
+	pad := lipgloss.NewStyle().Background(fill).Render(" ")
+	key := uitheme.KeyStyle().Background(fill).Render(label)
+	word := uitheme.MutedStyle().Background(fill).Render(" rebuild")
+	return pad + key + word + pad, label
 }
 
 // rebuildRoot is the root as the Rebuild card reaches it.

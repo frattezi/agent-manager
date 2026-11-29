@@ -39,11 +39,13 @@ and `RebuildFailed` on the
 ## Solution
 
 **The chip.** When `rebuild_checkout` names a directory, the header carries a chip reading the
-Rebuild key and the word `rebuild`, at a fixed width. The chip is clickable and the key, `b` by
+Rebuild key and the word `rebuild`, filled with the surface colour and padded one cell either side,
+the key in accent, set against the right edge immediately before the agent count and the rollup. The chip is clickable and the key, `b` by
 default, does the same thing from the list; both are named in the `?` key map, and the key is
 rebindable like every other. With no checkout set there is no chip and the key does nothing: the
 feature is invisible to an install that cannot use it. On a terminal narrow enough that the header
-elides its optional parts, the chip drops with them and the key still works.
+elides its optional parts, the version drops first and the chip stays, the chip being the action and
+the version a fact; at the narrowest the chip goes too and the key still works.
 
 **The confirm.** The chip opens a card over the list. It fetches `origin/main` in the configured
 checkout and then states what it is about to build: the remote branch and repository, how long ago
@@ -172,8 +174,8 @@ exec without claiming a Rebuild that did not happen.
 **The logs are files under the config directory**, timestamped, the newest five kept. The card
 names the newest; the CLI's output is unchanged.
 
-**The chip is part of the header's optional pieces**, so the existing elision decides when it
-drops. The key is an action in the list key table with a default of `b` — `R` is `Restart` and `B`
+**The chip is part of the header's optional pieces**, and the last of them to drop: the header's
+elision takes the version before it. The key is an action in the list key table with a default of `b` — `R` is `Restart` and `B`
 is `SpawnBot` — and is therefore rebindable and present in the `?` map without special handling.
 
 ## Testing decisions
