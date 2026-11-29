@@ -69,7 +69,7 @@ func TestWithPromptComposesPerToolStyle(t *testing.T) {
 
 func TestAssembleRoutesPromptAndDirective(t *testing.T) {
 	flagged := config.Tool{Command: "claude", PromptFlag: "-p", SessionIDFlag: "--session-id"}
-	plan := Assemble("claude", flagged, "build the api", true, true)
+	plan := Assemble("claude", flagged, "build the api", "", true, true)
 	if !strings.HasPrefix(plan.Command, "claude -p '"+RenameDirective) {
 		t.Fatalf("auto-named flagged command = %q", plan.Command)
 	}
@@ -80,13 +80,13 @@ func TestAssembleRoutesPromptAndDirective(t *testing.T) {
 		t.Fatalf("an embeddable directive needs no pending input, got %v", plan.PendingInputs)
 	}
 
-	deferred := Assemble("claude", flagged, "/compact the notes", true, true)
+	deferred := Assemble("claude", flagged, "/compact the notes", "", true, true)
 	if len(deferred.PendingInputs) != 1 || deferred.PendingInputs[0] != DeferredRenameDirective {
 		t.Fatalf("slash-command launch should defer the directive, got %v", deferred.PendingInputs)
 	}
 
 	sent := config.Tool{Command: "hermes", PromptMode: "send"}
-	typed := Assemble("hermes", sent, "build the api", false, true)
+	typed := Assemble("hermes", sent, "build the api", "", false, true)
 	if typed.Command != "hermes" {
 		t.Fatalf("send-mode command = %q", typed.Command)
 	}
@@ -107,7 +107,7 @@ func TestAssembleNotesCoordinationOnlyForToolsWithoutMCP(t *testing.T) {
 		{proactive: false, note: OnRequestCoordinationNote},
 	} {
 		noClient := config.Tool{Command: "pi", PromptFlag: "-p"}
-		carried := Assemble("pi", noClient, "build the api", false, mode.proactive)
+		carried := Assemble("pi", noClient, "build the api", "", false, mode.proactive)
 		if !strings.Contains(carried.Command, mode.note) {
 			t.Fatalf("a tool with no MCP client should be pointed at the subcommands, got %q", carried.Command)
 		}
@@ -116,22 +116,22 @@ func TestAssembleNotesCoordinationOnlyForToolsWithoutMCP(t *testing.T) {
 		}
 
 		withClient := config.Tool{Command: "claude", PromptFlag: "-p"}
-		if plan := Assemble("claude", withClient, "build the api", false, mode.proactive); strings.Contains(plan.Command, mode.note) {
+		if plan := Assemble("claude", withClient, "build the api", "", false, mode.proactive); strings.Contains(plan.Command, mode.note) {
 			t.Fatalf("a tool whose MCP tool descriptions say this already must not repeat it, got %q", plan.Command)
 		}
 
-		commandCode := Assemble("command-code", config.Tool{Command: "cmd"}, "build the api", false, mode.proactive)
+		commandCode := Assemble("command-code", config.Tool{Command: "cmd"}, "build the api", "", false, mode.proactive)
 		if strings.Contains(commandCode.Command, mode.note) {
 			t.Fatalf("command-code registers MCP on spawn, so it must not get the subcommand note, got %q", commandCode.Command)
 		}
 
-		deferred := Assemble("pi", noClient, "/compact the notes", true, mode.proactive)
+		deferred := Assemble("pi", noClient, "/compact the notes", "", true, mode.proactive)
 		if len(deferred.PendingInputs) != 2 ||
 			deferred.PendingInputs[0] != DeferredRenameDirective || deferred.PendingInputs[1] != mode.note {
 			t.Fatalf("a launch needing both should queue them in reading order, got %v", deferred.PendingInputs)
 		}
 
-		promptless := Assemble("pi", noClient, "", false, mode.proactive)
+		promptless := Assemble("pi", noClient, "", "", false, mode.proactive)
 		if promptless.Command != noClient.Command {
 			t.Fatalf("a promptless launch command should stay clean, got %q", promptless.Command)
 		}
@@ -513,7 +513,7 @@ func TestEnvironmentKeepsGrokOffTheSharedLeader(t *testing.T) {
 func TestAssembleCarriesTheDirectiveOverAPastedImagePath(t *testing.T) {
 	flagged := config.Tool{Command: "claude", PromptFlag: "-p"}
 	prompt := "/var/folders/_b/T/agent-manager-pastes/paste-268.png why is this session working?"
-	plan := Assemble("claude", flagged, prompt, true, true)
+	plan := Assemble("claude", flagged, prompt, "", true, true)
 	if len(plan.PendingInputs) != 0 {
 		t.Fatalf("a prompt led by an image path is no slash command, got %v", plan.PendingInputs)
 	}
@@ -531,7 +531,7 @@ func TestMuseLaunchAndRevive(t *testing.T) {
 		t.Fatal(err)
 	}
 	tool := cfg.Tools["muse"]
-	plan := Assemble("muse", tool, "fix the bug", false, true)
+	plan := Assemble("muse", tool, "fix the bug", "", false, true)
 	// Muse carries the MCP tools, whose descriptions stand in for the note.
 	if !strings.HasPrefix(plan.Command, "muse '") || strings.Contains(plan.Command, ProactiveCoordinationNote) || !strings.Contains(plan.Command, "fix the bug") {
 		t.Fatalf("launch = %+v", plan)
@@ -553,7 +553,7 @@ func TestAntigravityLaunchAndRevive(t *testing.T) {
 		t.Fatal(err)
 	}
 	tool := cfg.Tools["antigravity"]
-	plan := Assemble("antigravity", tool, "fix the bug", false, true)
+	plan := Assemble("antigravity", tool, "fix the bug", "", false, true)
 	// agy carries the MCP tools, whose descriptions stand in for the note.
 	if !strings.HasPrefix(plan.Command, "agy -i '") || !strings.Contains(plan.Command, "fix the bug") || strings.Contains(plan.Command, ProactiveCoordinationNote) {
 		t.Fatalf("launch = %+v", plan)
@@ -688,5 +688,51 @@ func TestAssembleResumeQueuesTheNotesASlashCommandCannotCarry(t *testing.T) {
 	want := []string{"/compact the notes", DeferredRenameDirective, ProactiveCoordinationNote}
 	if !slices.Equal(slash.PendingInputs, want) {
 		t.Fatalf("a slash-command resume = %q, want %q", slash.PendingInputs, want)
+	}
+}
+
+func TestAssembleInitPromptComesFirst(t *testing.T) {
+	flagged := config.Tool{Command: "claude", PromptFlag: "-p"}
+	bare := Assemble("claude", flagged, "", "/caveman", false, true)
+	if bare.Command != "claude -p '/caveman'" || bare.LaunchPrompt != "/caveman" || len(bare.PendingInputs) != 0 {
+		t.Fatalf("unprompted launch = %+v", bare)
+	}
+
+	prompted := Assemble("claude", flagged, "build the api", "/caveman", true, true)
+	if prompted.Command != "claude -p '/caveman'" || prompted.LaunchPrompt != "/caveman" {
+		t.Fatalf("the init prompt should open the command line, got %+v", prompted)
+	}
+	if len(prompted.PendingInputs) != 1 || prompted.PendingInputs[0] != RenameDirective+"\n\nbuild the api" {
+		t.Fatalf("the owner's prompt should follow carrying the directive, got %v", prompted.PendingInputs)
+	}
+
+	both := Assemble("pi", config.Tool{Command: "pi", PromptFlag: "-p"}, "/review", "/caveman", true, false)
+	want := []string{"/review", DeferredRenameDirective, OnRequestCoordinationNote}
+	if !slices.Equal(both.PendingInputs, want) {
+		t.Fatalf("notes should follow prompts that cannot carry them, got %v", both.PendingInputs)
+	}
+
+	sent := Assemble("hermes", config.Tool{Command: "hermes", PromptMode: "send"}, "build the api", "/caveman", false, true)
+	if sent.Command != "hermes" || sent.LaunchPrompt != "" || len(sent.PendingInputs) != 2 ||
+		sent.PendingInputs[0] != "/caveman" || !strings.HasSuffix(sent.PendingInputs[1], "build the api") {
+		t.Fatalf("send mode should type the init prompt first, got %+v", sent)
+	}
+}
+
+func TestAssembleEmptyInitPromptChangesNothing(t *testing.T) {
+	flagged := config.Tool{Command: "claude", PromptFlag: "-p"}
+	for _, prompt := range []string{"", "build the api", "/compact x"} {
+		got := Assemble("claude", flagged, prompt, "", true, true)
+		wantCommand := WithPrompt(flagged, flagged.Command, Prompt("", prompt, true))
+		if got.Command != wantCommand {
+			t.Fatalf("prompt %q: command = %q, want %q", prompt, got.Command, wantCommand)
+		}
+	}
+}
+
+func TestAssembleResumeIgnoresInitPrompt(t *testing.T) {
+	plan := AssembleResume("claude", config.Tool{Command: "claude", ReviveCommand: "claude --continue"}, "", "abc", false, true)
+	if len(plan.PendingInputs) != 0 || strings.Contains(plan.Command, "caveman") {
+		t.Fatalf("resume sent more than it was given: %+v", plan)
 	}
 }

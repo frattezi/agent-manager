@@ -124,23 +124,44 @@ type Plan struct {
 	LaunchPrompt string
 }
 
-// Assemble resolves a session's first prompt into a launch plan. A prompt
-// rides the command line when the tool takes one, and is typed into the
-// pane when the tool's prompt mode is "send". Tools that accept a chosen
-// session id launch with one, so a later revive resumes this exact
-// conversation rather than the directory's most recent one; tools without
-// the flag mint their own id, captured after launch by the poller.
-func Assemble(toolName string, tool config.Tool, rawPrompt string, autoNamed, proactive bool) Plan {
+// Assemble resolves a session's first prompts into a launch plan. The init
+// prompt, when set, is the first message and the session's own prompt the
+// next. The first rides the command line when the tool takes one, and is typed
+// into the pane when the tool's prompt mode is "send"; the rest are typed in.
+// The notes ride the first message that can carry them, and follow the last
+// otherwise. Tools that accept a chosen session id launch with one, so a
+// later revive resumes this exact conversation rather than the directory's
+// most recent one; tools without the flag mint their own id, captured after
+// launch by the poller.
+func Assemble(toolName string, tool config.Tool, rawPrompt, initPrompt string, autoNamed, proactive bool) Plan {
 	note := coordinationNote(toolName, tool, proactive)
-	prompt := Prompt(note, rawPrompt, autoNamed)
-	plan := Plan{Command: WithPrompt(tool, tool.Command, prompt)}
+	var messages []string
+	for _, text := range []string{initPrompt, rawPrompt} {
+		if text != "" {
+			messages = append(messages, text)
+		}
+	}
+	carried := false
+	for i, text := range messages {
+		if !carried && DirectiveEmbeddable(text) {
+			messages[i], carried = Prompt(note, text, autoNamed), true
+		}
+	}
+	var plan Plan
+	first := ""
+	if len(messages) > 0 {
+		first, messages = messages[0], messages[1:]
+	}
+	plan.Command = WithPrompt(tool, tool.Command, first)
 	if tool.PromptMode != "send" {
-		plan.LaunchPrompt = prompt
+		plan.LaunchPrompt = first
+	} else if first != "" {
+		plan.PendingInputs = append(plan.PendingInputs, first)
 	}
-	if tool.PromptMode == "send" && prompt != "" {
-		plan.PendingInputs = append(plan.PendingInputs, prompt)
+	plan.PendingInputs = append(plan.PendingInputs, messages...)
+	if !carried {
+		plan.PendingInputs = append(plan.PendingInputs, notes(note, autoNamed)...)
 	}
-	plan.PendingInputs = append(plan.PendingInputs, notesAfter(rawPrompt, note, autoNamed)...)
 	if tool.SessionIDFlag != "" {
 		plan.AgentSessionID = uuid.NewString()
 		plan.Command += " " + tool.SessionIDFlag + " " + plan.AgentSessionID
@@ -155,23 +176,23 @@ func AssembleResume(toolName string, tool config.Tool, rawPrompt, resumeID strin
 		return plan
 	}
 	note := coordinationNote(toolName, tool, proactive)
-	plan.PendingInputs = append([]string{Prompt(note, rawPrompt, autoNamed)}, notesAfter(rawPrompt, note, autoNamed)...)
+	plan.PendingInputs = []string{Prompt(note, rawPrompt, autoNamed)}
+	if !DirectiveEmbeddable(rawPrompt) {
+		plan.PendingInputs = append(plan.PendingInputs, notes(note, autoNamed)...)
+	}
 	return plan
 }
 
-// notesAfter queues the notes a prompt led by a slash command cannot carry.
-func notesAfter(rawPrompt, note string, autoNamed bool) []string {
-	if DirectiveEmbeddable(rawPrompt) {
-		return nil
-	}
-	var notes []string
+// notes are what a prompt led by a slash command cannot carry, queued after it.
+func notes(note string, autoNamed bool) []string {
+	var out []string
 	if autoNamed {
-		notes = append(notes, DeferredRenameDirective)
+		out = append(out, DeferredRenameDirective)
 	}
 	if note != "" {
-		notes = append(notes, note)
+		out = append(out, note)
 	}
-	return notes
+	return out
 }
 
 // ReviveCommand is the base command a dead session comes back on. When
