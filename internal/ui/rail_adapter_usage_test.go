@@ -53,3 +53,31 @@ func TestAIUsageHasNoSectionWithoutReadings(t *testing.T) {
 		t.Fatal("section shown with no Readings")
 	}
 }
+
+func TestOnlyClaudeRowsOfALoginNearItsLimitCarryTheMark(t *testing.T) {
+	m := footModel(t)
+	m.rail = uirail.New(nil)
+	m.layout.width, m.layout.height = 120, 34
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.Local)
+	m.services.now = func() time.Time { return now }
+	m.workspace.sessions = []store.Session{
+		{ID: "w", Name: "work", Tool: "claude", Environment: "work", Status: "idle"},
+		{ID: "p", Name: "personal", Tool: "claude", Status: "idle"},
+		{ID: "o", Name: "other", Tool: "codex", Environment: "work", Status: "idle"},
+	}
+	m.workspace.usageReadings = []store.UsageReading{
+		{Login: "claude@work", Window: "five_hour", UsedPercent: 64, ReadAt: now},
+		{Login: "claude@work", Window: "seven_day", UsedPercent: 92, ReadAt: now},
+		{Login: "claude", Window: "five_hour", UsedPercent: 20, ReadAt: now},
+	}
+	m.rebuildRows()
+	frame := usageFrame(m)
+	if strings.Count(frame, "⚑ 92%") != 1 {
+		t.Fatalf("want one mark on the work Claude row:\n%s", frame)
+	}
+	m.prefs.hideUsage = true
+	m.rebuildRows()
+	if strings.Contains(usageFrame(m), "⚑") {
+		t.Fatal("usage meters off still marks the row")
+	}
+}
