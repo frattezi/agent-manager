@@ -1,0 +1,180 @@
+package ui
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/YoanWai/agent-manager/internal/keybind"
+	uirebuild "github.com/YoanWai/agent-manager/internal/ui/rebuild"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+)
+
+func frameText(m *Model) string { return ansi.Strip(preparedView(m)) }
+
+func TestRebuildKeyDoesNothingWithoutACheckout(t *testing.T) {
+	m, stubs, _ := rebuildModel(t, "")
+	m.handleKey(key("b"))
+	if _, open := surfaceOf[*uirebuild.Surface](m); open {
+		t.Fatal("the key opened a card with no checkout set")
+	}
+	m.drainEffects(t)
+	if len(stubs.calls) != 0 {
+		t.Fatalf("steps ran: %v", stubs.calls)
+	}
+	if strings.Contains(strings.SplitN(frameText(m), "\n", 2)[0], "rebuild") {
+		t.Fatal("the header carries a chip with no checkout set")
+	}
+}
+
+func TestRebuildChipShowsOnlyWithACheckoutAndIsClickable(t *testing.T) {
+	m, _, _ := rebuildModel(t, t.TempDir())
+	header := strings.SplitN(frameText(m), "\n", 2)[0]
+	if !strings.Contains(header, "b rebuild") {
+		t.Fatalf("header = %q", header)
+	}
+	x := strings.Index(header, "b rebuild")
+	hit, ok := m.layout.keyHits.At(x, 0)
+	if !ok || hit.Key.String() != "b" {
+		t.Fatalf("the chip is not a painted key: %+v %v", hit, ok)
+	}
+	m.Update(tea.MouseMsg{X: x, Y: 0, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	m.Update(tea.MouseMsg{X: x, Y: 0, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
+	if _, open := surfaceOf[*uirebuild.Surface](m); !open {
+		t.Fatal("clicking the chip did not open the card")
+	}
+}
+
+func TestRebuildChipDropsOnANarrowHeaderAndTheKeyStillWorks(t *testing.T) {
+	m, _, _ := rebuildModel(t, t.TempDir())
+	m.layout.width = 40
+	header := strings.SplitN(frameText(m), "\n", 2)[0]
+	if strings.Contains(header, "rebuild") {
+		t.Fatalf("header = %q", header)
+	}
+	m.handleKey(key("b"))
+	if _, open := surfaceOf[*uirebuild.Surface](m); !open {
+		t.Fatal("the key does nothing on a narrow terminal")
+	}
+}
+
+func TestRebuildKeyIsRebindableAndNamedInTheKeyMap(t *testing.T) {
+	m, _, _ := rebuildModel(t, t.TempDir())
+	table, err := keybind.ListTable(map[string]keybind.Binding{keybind.Rebuild: bindingOf(t, "ctrl+b")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.services.listKeys = table
+	if header := strings.SplitN(frameText(m), "\n", 2)[0]; !strings.Contains(header, "ctrl+b rebuild") {
+		t.Fatalf("header = %q", header)
+	}
+	m.openHelp()
+	if help := frameText(m); !strings.Contains(help, "rebuild from origin/main") {
+		t.Fatalf("the key map does not name the Rebuild:\n%s", help)
+	}
+}
+
+func TestRebuildConfirmStatesWhatItWillBuildAndEscChangesNothing(t *testing.T) {
+	checkout := t.TempDir()
+	m, stubs, target := rebuildModel(t, checkout)
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	card := frameText(m)
+	for _, want := range []string{"origin/main of git@example.com:owner/fork.git", "fetched 5m ago", "def5678  fix the thing", "0.40.0-3-gdef5678", "0.39.0", "archived first", "throwaway export", checkout, "untouched"} {
+		if !strings.Contains(card, want) {
+			t.Errorf("the card lacks %q:\n%s", want, card)
+		}
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if _, open := surfaceOf[*uirebuild.Surface](m); open {
+		t.Fatal("esc left the card open")
+	}
+	m.drainEffects(t)
+	if got := strings.Join(stubs.calls, ","); got != "fetch" {
+		t.Fatalf("steps ran as %s", got)
+	}
+	if data, _ := os.ReadFile(target); string(data) != "old build" || m.RestartPath() != "" {
+		t.Fatalf("esc changed something: %q, restart %q", data, m.RestartPath())
+	}
+}
+
+func TestRebuildEnterInstallsSetsTheRestartPathAndQuits(t *testing.T) {
+	m, stubs, target := rebuildModel(t, t.TempDir())
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("enter queued nothing")
+	}
+	m.drainEffects(t)
+	if got := strings.Join(stubs.calls, ","); got != "fetch,fetch,export,build,version,install" {
+		t.Fatalf("steps ran as %s", got)
+	}
+	if data, _ := os.ReadFile(target); string(data) != "new build 0.40.0-3-gdef5678" {
+		t.Fatalf("target holds %q", data)
+	}
+	if m.RestartPath() == "" || !m.effects.Quitting {
+		t.Fatalf("restart %q, quitting %v", m.RestartPath(), m.effects.Quitting)
+	}
+}
+
+func TestRebuildCardDrawsEveryPhaseFromTheReport(t *testing.T) {
+	m, stubs, _ := rebuildModel(t, t.TempDir())
+	stubs.buildErr = errBuild
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.drainEffects(t)
+	card := frameText(m)
+	for _, want := range []string{"fetch", "export", "build", "check", "archive", "install", "restart", "def5678", "compiling the world", "the build failed: exit status 1"} {
+		if !strings.Contains(card, want) {
+			t.Errorf("the card lacks %q:\n%s", want, card)
+		}
+	}
+	if m.RestartPath() != "" {
+		t.Fatal("a failed build set the restart path")
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if _, open := surfaceOf[*uirebuild.Surface](m); open {
+		t.Fatal("esc did not close the failure")
+	}
+}
+
+func TestRebuildKeepsPaintingWhileTheBuildRuns(t *testing.T) {
+	m, stubs, target := rebuildModel(t, t.TempDir())
+	stubs.building, stubs.release = make(chan struct{}), make(chan struct{})
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	_, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.nextEffectCmd()
+	job := m.effects.Build.Active
+	if job == nil {
+		t.Fatal("the build is not on its own lane")
+	}
+	done := make(chan tea.Msg)
+	go func() { done <- job.Command() }()
+	<-stubs.building
+	// The main lane is free while the build holds the Build lane.
+	if m.effects.Main.Active != nil {
+		t.Fatal("the build holds the main lane")
+	}
+	_, tick := m.Update(uirebuild.TickMsg{Gen: m.gens.rebuild})
+	if tick == nil {
+		t.Fatal("a running card stopped repainting")
+	}
+	if card := frameText(m); !strings.Contains(card, "compiling the world") {
+		t.Fatalf("the output is not on the card:\n%s", card)
+	}
+	// esc cancels before the install.
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	msg := <-done
+	m.applyTestMsg(t, msg)
+	if _, open := surfaceOf[*uirebuild.Surface](m); open {
+		t.Fatal("a cancel left the card open")
+	}
+	if data, _ := os.ReadFile(target); string(data) != "old build" || m.RestartPath() != "" {
+		t.Fatalf("a cancel changed something: %q", data)
+	}
+	_ = cmd
+}

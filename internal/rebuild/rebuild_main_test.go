@@ -18,8 +18,12 @@ import (
 func mainSteps(buildErr error) (Steps, *[]string, *string) {
 	steps, calls := stubSteps(buildErr)
 	var exported string
-	steps.Inspect = func(string) (Checkout, error) { t := Checkout{}; *calls = append(*calls, "inspect"); return t, errors.New("inspected the tree") }
-	steps.Fetch = func(string) error { *calls = append(*calls, "fetch"); return nil }
+	steps.Inspect = func(string) (Checkout, error) {
+		t := Checkout{}
+		*calls = append(*calls, "inspect")
+		return t, errors.New("inspected the tree")
+	}
+	steps.Fetch = func(context.Context, string) error { *calls = append(*calls, "fetch"); return nil }
 	steps.Remote = func(dir string) (Checkout, error) {
 		return Checkout{Repo: dir, Branch: "origin/main", Commit: "def5678", Stamp: "0.40.0-3-gdef5678"}, nil
 	}
@@ -29,11 +33,11 @@ func mainSteps(buildErr error) (Steps, *[]string, *string) {
 		return os.WriteFile(filepath.Join(dest, "main.go"), nil, 0o644)
 	}
 	inner := steps.Build
-	steps.Build = func(repo, stamp, output string, stdout, stderr io.Writer) error {
+	steps.Build = func(ctx context.Context, repo, stamp, output string, stdout, stderr io.Writer) error {
 		if repo != exported {
 			return errors.New("built " + repo + ", not the export")
 		}
-		return inner(repo, stamp, output, stdout, stderr)
+		return inner(ctx, repo, stamp, output, stdout, stderr)
 	}
 	return steps, calls, &exported
 }
@@ -113,7 +117,7 @@ func TestMainRemovesTheExportOnFailureAndCancel(t *testing.T) {
 func TestMainNamesTheLastFetchedCommitWhenTheFetchFails(t *testing.T) {
 	var out bytes.Buffer
 	steps, calls, _ := mainSteps(nil)
-	steps.Fetch = func(string) error { return errors.New("could not resolve host") }
+	steps.Fetch = func(context.Context, string) error { return errors.New("could not resolve host") }
 	remote := steps.Remote
 	steps.Remote = func(dir string) (Checkout, error) {
 		c, _ := remote(dir)
@@ -139,7 +143,7 @@ func TestMainNamesTheLastFetchedCommitWhenTheFetchFails(t *testing.T) {
 func TestBareRunNeverFetchesOrExports(t *testing.T) {
 	var out bytes.Buffer
 	steps, _ := stubSteps(nil)
-	steps.Fetch = func(string) error { t.Fatal("fetched"); return nil }
+	steps.Fetch = func(context.Context, string) error { t.Fatal("fetched"); return nil }
 	steps.Export = func(_, _, _ string) error { t.Fatal("exported"); return nil }
 	if _, err := Run(steps, request(t, &out)); err != nil {
 		t.Fatal(err)
@@ -182,7 +186,7 @@ func TestMainExportsOriginMainWithoutTouchingTheCheckout(t *testing.T) {
 	os.WriteFile(filepath.Join(clone, "a.txt"), []byte("local work"), 0o644)
 	before := run(clone, "status", "--porcelain")
 
-	if err := fetch(clone); err != nil {
+	if err := fetch(context.Background(), clone); err != nil {
 		t.Fatal(err)
 	}
 	got, err := remote(clone)

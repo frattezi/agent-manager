@@ -325,6 +325,9 @@ func (m *Model) drainEffects(t *testing.T) {
 			job = m.effects.Remote.Active
 		}
 		if job == nil {
+			job = m.effects.Build.Active
+		}
+		if job == nil {
 			return
 		}
 		m.applyTestMsg(t, job.Command())

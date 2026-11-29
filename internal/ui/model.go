@@ -72,6 +72,7 @@ type generations struct {
 	foreground    uint64
 	dialog        uint64
 	worktreeProbe uint64
+	rebuild       uint64
 }
 
 type layoutState struct {

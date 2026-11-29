@@ -138,21 +138,22 @@ func Command(id uint64, lifetime *Lifetime, work func() (Result, error)) tea.Cmd
 	}
 }
 
-// Queue runs effects on three FIFO lanes. Input forwarded to a pane has its
+// Queue runs effects on four FIFO lanes. Input forwarded to a pane has its
 // own lane so a keystroke never waits behind a spawn, fork or poll-locked
-// reflow, and calls to SSH connections have the third, so a slow host holds
-// up only its own kind of work.
+// reflow, calls to SSH connections have the third, so a slow host holds up
+// only its own kind of work, and a Rebuild has the fourth, so a build that
+// takes minutes holds up nothing else.
 type Queue struct {
-	NextID, NextChain   uint64
-	Main, Input, Remote Lane
-	Lifetime            *Lifetime
+	NextID, NextChain          uint64
+	Main, Input, Remote, Build Lane
+	Lifetime                   *Lifetime
 	// Quitting refuses new work while the accepted work drains.
 	Quitting  bool
 	Abandoned []string
 }
 
 // Lanes is every lane, in the order a quit drain waits on them.
-func (q *Queue) Lanes() []*Lane { return []*Lane{&q.Main, &q.Input, &q.Remote} }
+func (q *Queue) Lanes() []*Lane { return []*Lane{&q.Main, &q.Input, &q.Remote, &q.Build} }
 
 // Push queues work on lane, at the front when first is set: a follow-up
 // runs before what was queued after the job that asked for it.
@@ -185,6 +186,10 @@ func (q *Queue) Next(conflict func(main, input *Job) bool) tea.Cmd {
 		remote.Active, remote.Pending = remote.Pending[0], remote.Pending[1:]
 		commands = append(commands, remote.Active.Command)
 	}
+	if build := &q.Build; build.Active == nil && len(build.Pending) > 0 {
+		build.Active, build.Pending = build.Pending[0], build.Pending[1:]
+		commands = append(commands, build.Active.Command)
+	}
 	if input.Active == nil {
 		for i, job := range input.Pending {
 			if main.Active != nil && conflict(main.Active, job) {
@@ -196,7 +201,7 @@ func (q *Queue) Next(conflict func(main, input *Job) bool) tea.Cmd {
 			break
 		}
 	}
-	if main.Active == nil && input.Active == nil && remote.Active == nil && q.Quitting {
+	if main.Active == nil && input.Active == nil && remote.Active == nil && q.Build.Active == nil && q.Quitting {
 		return tea.Quit
 	}
 	return tea.Batch(commands...)

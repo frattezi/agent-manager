@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,7 +35,7 @@ func stubRebuild(t *testing.T, target string) *bool {
 			Inspect: func(dir string) (rebuild.Checkout, error) {
 				return rebuild.Checkout{Repo: dir, Branch: "main", Commit: "abc1234", Stamp: "1.0.0-1-gabc1234"}, nil
 			},
-			Build: func(_, _, output string, _, _ io.Writer) error {
+			Build: func(_ context.Context, _, _, output string, _, _ io.Writer) error {
 				built = true
 				return os.WriteFile(output, []byte("new"), 0o755)
 			},

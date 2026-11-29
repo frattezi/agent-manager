@@ -118,6 +118,12 @@ func (m *Model) viewHeaderRows() []string {
 	if tag := m.updateTag(); tag != "" {
 		header.Tag = uitheme.SubtleStyle().Render("  ") + tag
 	}
+	if chip, label := m.rebuildChip(); chip != "" {
+		header.Chip = chip
+		if col, ok := header.ChipColumn(); ok {
+			m.placeKeys(keyHits{}.Add(0, ansi.StringWidth(chip), 0, label), col, 0)
+		}
+	}
 	return []string{header.Row()}
 }
 
