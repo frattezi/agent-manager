@@ -97,6 +97,7 @@ func (m *Model) applyRebuildRun(request uirebuild.RunRequest, result rebuild.Res
 		if open {
 			s.Installed()
 		}
+		m.recordRebuildHandover(request.Source, result)
 		m.release.RestartPath = result.Target
 		_, cmd := m.requestQuit()
 		return cmd

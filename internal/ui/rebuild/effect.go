@@ -73,3 +73,14 @@ func (r RunRequest) Run(s Services) (any, error) {
 		Out: r.Journal, Errs: r.Journal, Progress: r.Journal.Report,
 	})
 }
+
+// String is how the source reads in the hand-over toast.
+func (s Source) String() string {
+	switch s {
+	case LastFetched:
+		return "the last fetched origin/main"
+	case WorkingTree:
+		return "the working tree"
+	}
+	return "origin/main"
+}

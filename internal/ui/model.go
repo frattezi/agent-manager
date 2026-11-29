@@ -252,6 +252,7 @@ func newView(deps Dependencies, version string) (*Model, error) {
 		model.prefs.glyphMode = presentation.GlyphMode(glyph.Value)
 	}
 	model.openStartupGreeting()
+	model.announceRebuildHandover()
 	model.release.IndexRanges()
 	model.review = uireview.New(model.defaultSplitLayout())
 	model.prepareFrame()
