@@ -185,3 +185,38 @@ func TestInspectRefusesADirectoryThatIsNoCheckout(t *testing.T) {
 		t.Fatal("a plain directory read as a checkout")
 	}
 }
+
+func TestBehindCountsTheFetchedMainWithoutFetching(t *testing.T) {
+	repo := t.TempDir()
+	run := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	run("init", "-q", "-b", "main")
+	run("commit", "-q", "--allow-empty", "-m", "one")
+	built := run("rev-parse", "--short", "HEAD")
+	stamp := "0.40.0-1-g" + built
+	if _, ok := behind(repo, stamp); ok {
+		t.Fatal("a checkout with no origin/main gave a count")
+	}
+	run("commit", "-q", "--allow-empty", "-m", "two")
+	run("commit", "-q", "--allow-empty", "-m", "three")
+	run("update-ref", "refs/remotes/origin/main", "HEAD")
+	if n, ok := behind(repo, stamp); !ok || n != 2 {
+		t.Fatalf("behind = %d, %v; want 2", n, ok)
+	}
+	if n, ok := behind(repo, stamp+"-dirty"); !ok || n != 2 {
+		t.Fatalf("a dirty stamp gave %d, %v", n, ok)
+	}
+	if _, ok := behind(repo, "0.40.0"); ok {
+		t.Fatal("a stamp naming no commit gave a count")
+	}
+	if _, ok := behind(repo, "0.40.0-1-gdeadbeef"); ok {
+		t.Fatal("an unknown commit gave a count")
+	}
+}

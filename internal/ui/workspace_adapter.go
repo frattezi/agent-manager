@@ -56,10 +56,15 @@ type workspace struct {
 	// rebuildCheckout is the rebuild_checkout setting as the last pass read
 	// it; the Rebuild chip and key act only while it names a directory.
 	rebuildCheckout string
-	snap            sysstat.Snapshot
-	proc            sysstat.ProcStat
-	procFor         string
-	preview         string
+	// behind is how many commits the fetched origin/main is ahead of this
+	// build, zero when level or unknown; behindReading is set while a read
+	// is out so a slow checkout is never asked twice.
+	behind        int
+	behindReading bool
+	snap          sysstat.Snapshot
+	proc          sysstat.ProcStat
+	procFor       string
+	preview       string
 	// capture is what takes the selected pane's preview.
 	capture uicapture.State
 	agents  agentStats
@@ -410,7 +415,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 				focusExit = m.leaveFocus()
 			}
 		}
-		reviewStatuses := m.reviewStatusesCmd()
+		reviewStatuses := tea.Batch(m.reviewStatusesCmd(), m.behindCmd())
 		// A pass that ran with a stale selection (a session created this
 		// tick, or one a notification click just chose) carries the wrong
 		// preview; resync and fetch it directly.
