@@ -35,11 +35,10 @@ func ComputerLines(r Readings, net Net, width int, mode presentation.GlyphMode) 
 		return render(label, percent, extra, uitheme.Gauge(percent, barWidth, false, mode))
 	}
 
-	lines := []string{pad + uitheme.SubtleStyle().Render("computer")}
-	lines = append(lines,
+	lines := []string{
 		meter("cpu", r.CPUPercent, r.CPUOK, ""),
 		meter("mem", r.MemPercent, r.MemOK, uiframe.HumanBytes(r.MemUsed)+"/"+uiframe.HumanBytes(r.MemTotal)),
-	)
+	}
 	if r.SwapOK && r.SwapTotal > 0 {
 		// Percent is used/total of the current swap allocation (macOS
 		// grows the file under pressure; Linux uses the fixed swap size).
@@ -76,6 +75,19 @@ func ComputerLines(r Readings, net Net, width int, mode presentation.GlyphMode) 
 			uitheme.SubtleStyle().Render("  "+nav.UpGlyph+" "+uiframe.HumanBytes(net.Up)+"/s"))
 	}
 	return append(lines, "")
+}
+
+// ComputerRollup is the folded header's one line: the two readings that say
+// whether the machine is under load.
+func ComputerRollup(r Readings) string {
+	var parts []string
+	if r.CPUOK {
+		parts = append(parts, fmt.Sprintf("cpu %.0f%%", r.CPUPercent))
+	}
+	if r.MemOK {
+		parts = append(parts, fmt.Sprintf("mem %.0f%%", r.MemPercent))
+	}
+	return strings.Join(parts, " · ")
 }
 
 func tempReadings(r Readings) string {

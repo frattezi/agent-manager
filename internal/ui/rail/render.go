@@ -39,8 +39,9 @@ func (m Model) Render(ctx RenderContext, previous Frame) Frame {
 func (r *renderer) railLines() []Line {
 	var lines []Line
 	listHeight := r.ctx.Height
-	if len(r.ctx.Foot) > 0 {
-		listHeight -= len(r.ctx.Foot) + 1
+	foot := r.footLines()
+	if len(foot) > 0 {
+		listHeight -= len(foot) + 1
 	}
 	if listHeight < 3 {
 		listHeight = r.ctx.Height
@@ -79,11 +80,11 @@ func (r *renderer) railLines() []Line {
 		lines = append(lines, Line{})
 	}
 	lines = lines[:listHeight]
-	if listHeight != r.ctx.Height && len(r.ctx.Foot) > 0 {
+	if listHeight != r.ctx.Height && len(foot) > 0 {
 		lines = append(lines, Line{Rule: true})
 		r.frame.FootStart = len(lines)
-		r.frame.FootLines = len(r.ctx.Foot)
-		lines = append(lines, append([]Line(nil), r.ctx.Foot...)...)
+		r.frame.FootLines = len(foot)
+		lines = append(lines, foot...)
 	}
 	return lines
 }
@@ -144,6 +145,9 @@ func (r renderer) filterBadgeLines() []string {
 
 func (r *renderer) entryLines(height int) []Line {
 	rows := r.model.rows
+	if r.model.snapshot.Computer && len(rows) > 0 && rows[len(rows)-1].kind == ComputerRow {
+		rows = rows[:len(rows)-1]
+	}
 	if r.model.nothingListed() {
 		r.frame.Window = Range{Start: 0, End: len(rows)}
 		var lines []Line

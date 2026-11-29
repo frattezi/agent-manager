@@ -257,6 +257,9 @@ func (m Model) nothingListed() bool {
 		return false
 	}
 	for _, row := range m.rows[1:] {
+		if row.kind == ComputerRow {
+			continue
+		}
 		if row.kind != BotsRow || len(m.snapshot.Bots) > 0 {
 			return false
 		}

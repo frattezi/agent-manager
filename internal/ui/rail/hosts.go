@@ -82,6 +82,8 @@ func (m Model) rowFolded(row treeRow) bool {
 		return !m.openAutomations[row.auto.ID]
 	case BotsRow:
 		return m.hostFolds[BotsFold]
+	case ComputerRow:
+		return m.hostFolds[ComputerFold]
 	case BotProfileRow:
 		return !m.openProfiles[row.bot.ID]
 	case PullRequestsRow:
@@ -115,6 +117,9 @@ func (m *Model) setRowFolded(row treeRow, folded bool) {
 		return
 	case PRProjectRow:
 		m.hostFolds[projectFold(row.project.Name)] = folded
+		return
+	case ComputerRow:
+		m.hostFolds[ComputerFold] = folded
 		return
 	case BotProfileRow:
 		if folded {
@@ -198,7 +203,7 @@ func (m *Model) ForgetHost(name string) Decision {
 
 func (m *Model) RestoreHostFolds(folds []HostFold) {
 	for _, fold := range folds {
-		if fold.Host != "" || fold == RunsFold || fold == AutomationsFold || fold == BotsFold || isPullRequestFold(fold) {
+		if fold.Host != "" || fold == RunsFold || fold == AutomationsFold || fold == BotsFold || fold == ComputerFold || isPullRequestFold(fold) {
 			m.hostFolds[fold] = true
 		}
 	}
@@ -214,6 +219,8 @@ func (m Model) SelectionCollapsed(selection Selection) bool {
 		return !m.openAutomations[selection.Automation]
 	case BotsRow:
 		return m.hostFolds[BotsFold]
+	case ComputerRow:
+		return m.hostFolds[ComputerFold]
 	case BotProfileRow:
 		return !m.openProfiles[selection.Profile]
 	case PullRequestsRow:

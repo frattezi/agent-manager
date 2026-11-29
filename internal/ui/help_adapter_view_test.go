@@ -419,7 +419,7 @@ func TestHelpModeOwnsKeysBeforeListOverlays(t *testing.T) {
 
 func TestHelpContextForwardsCustomSessionAndListTablesThroughView(t *testing.T) {
 	m := helpModel()
-	m.layout.height = 160
+	m.layout.height = 220
 	m.services.listKeys = m.services.listKeys.With(keybind.NewSession, bindingOf(t, "N"))
 	m.services.keys = sessionOf(t, []string{"f9"}, []string{"ctrl+g"}, []string{"alt+e"})
 	frame := ansi.Strip(preparedView(m))

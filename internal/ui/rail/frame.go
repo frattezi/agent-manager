@@ -66,6 +66,8 @@ type RenderContext struct {
 	CursorMarker    string
 	Rename          Rename
 	Foot            []Line
+	// FootRollup is the Computer usage header's one-line rollup, shown while folded.
+	FootRollup string
 }
 
 // Frame is the immutable geometry and content prepared for one display.
