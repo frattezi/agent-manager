@@ -48,23 +48,32 @@ func liveBots(t *testing.T, m *Model, profile string) []store.Session {
 	return out
 }
 
+func storedGroupCount(t *testing.T, m *Model) int {
+	t.Helper()
+	groups, err := m.services.store.Groups()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(groups)
+}
+
 func TestSpawnBotOpensOneSessionOnTheProfile(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
 	dir := t.TempDir()
-	if err := m.services.store.CreateGroup("ops", dir); err != nil {
-		t.Fatal(err)
-	}
-	m.applyCmd(t, m.refreshCmd())
+	before := storedGroupCount(t, m)
 	m.applyCmd(t, m.spawnBot(testBotProfile(dir)))
 	m.drainEffects(t)
+	if got := storedGroupCount(t, m); got != before {
+		t.Fatalf("groups = %d after the spawn, %d before; want none created", got, before)
+	}
 	spawned := liveBots(t, m, "p1")
 	if len(spawned) != 1 {
 		t.Fatalf("Bots of p1 = %+v; want one", spawned)
 	}
 	bot := spawned[0]
-	if bot.Tool != "claude" || bot.Cwd != dir || bot.Group != "ops" || bot.Name != "operator-1" {
-		t.Fatalf("Bot = %+v; want claude in %s under ops named operator-1", bot, dir)
+	if bot.Tool != "claude" || bot.Cwd != dir || bot.Group != "" || bot.Name != "operator-1" {
+		t.Fatalf("Bot = %+v; want claude in %s in no group named operator-1", bot, dir)
 	}
 	if bot.Choice.Model != "opus" || bot.Choice.Flags != "-u" {
 		t.Fatalf("Bot choice = %+v; want the Profile's model and flags", bot.Choice)
@@ -86,8 +95,12 @@ func TestSpawnBotWithNoDirectoryStartsInItsOwnUnderTheBotsRoot(t *testing.T) {
 	m.env.botsDir = filepath.Join(t.TempDir(), "Work", "Bots")
 	profile := testBotProfile("")
 	profile.Specialization = ""
+	before := storedGroupCount(t, m)
 	m.applyCmd(t, m.spawnBot(profile))
 	m.drainEffects(t)
+	if got := storedGroupCount(t, m); got != before {
+		t.Fatalf("groups = %d after the spawn, %d before; want none created", got, before)
+	}
 	spawned := liveBots(t, m, "p1")
 	want := filepath.Join(m.env.botsDir, "operator")
 	if len(spawned) != 1 || spawned[0].Cwd != want {
@@ -237,8 +250,8 @@ func TestTwoBotsFromOneProfileRunSideBySide(t *testing.T) {
 	if len(spawned) != 2 {
 		t.Fatalf("Bots of p1 = %+v; want two", spawned)
 	}
-	if spawned[0].Name == spawned[1].Name || spawned[0].Group != spawned[1].Group {
-		t.Fatalf("Bots %q in %q and %q in %q; want two names in one group", spawned[0].Name, spawned[0].Group, spawned[1].Name, spawned[1].Group)
+	if spawned[0].Name == spawned[1].Name {
+		t.Fatalf("Bots %q in %q and %q in %q; want two different names", spawned[0].Name, spawned[0].Group, spawned[1].Name, spawned[1].Group)
 	}
 	for _, bot := range spawned {
 		if !botPaneRuns(t, m, bot.ID) {
