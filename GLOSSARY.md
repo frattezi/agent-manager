@@ -227,6 +227,17 @@ The Tickets of one Project that have a blocker or are one, drawn with each Ticke
 Tickets it waits on. A Ticket waiting on two blockers appears under both.
 _Avoid_: Dependency tree, dependency graph, chain
 
+**Followed Pull Request**:
+An open pull request in a Project that the owner either authored, a Run's included, or was asked
+to review. The manager shows it without being told to; the owner can hide one, never add one.
+_Avoid_: Tracked PR, watched PR, my PRs
+
+**Pull Request Snapshot**:
+What the forge said about a Project's Followed Pull Requests at one moment, recorded by the
+factory so the manager can show them without asking the forge. Like a Ticket Snapshot, it is a
+reading, never the truth, and it carries the instant it was taken.
+_Avoid_: PR cache, PR index, PR feed
+
 **Session Mark**:
 A named activity a Session's row shows for exactly as long as the command that set it still runs.
 _Avoid_: Tag, label, flag, badge
