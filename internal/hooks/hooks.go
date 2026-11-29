@@ -66,8 +66,9 @@ type hookMatcher struct {
 }
 
 type settingsFile struct {
-	Env   map[string]string        `json:"env"`
-	Hooks map[string][]hookMatcher `json:"hooks"`
+	Env        map[string]string        `json:"env"`
+	Hooks      map[string][]hookMatcher `json:"hooks"`
+	StatusLine *hookCommand             `json:"statusLine,omitempty"`
 }
 
 // blockingNotifications are the Notification types that leave the turn
@@ -76,7 +77,7 @@ type settingsFile struct {
 // block, so the matcher names the two that do.
 const blockingNotifications = "permission_prompt|elicitation_dialog"
 
-func settingsContent(sessionID, launch, statusFile, trackCommand string) ([]byte, error) {
+func settingsContent(sessionID, launch, statusFile, trackCommand, statusLineCommand string) ([]byte, error) {
 	report := func(matcher, state string) []hookMatcher {
 		return []hookMatcher{{Matcher: matcher, Hooks: []hookCommand{{Type: "command", Command: statusCommand(state)}}}}
 	}
@@ -100,18 +101,22 @@ func settingsContent(sessionID, launch, statusFile, trackCommand string) ([]byte
 		content.Hooks["SessionStart"] = append(content.Hooks["SessionStart"],
 			hookMatcher{Hooks: []hookCommand{{Type: "command", Command: trackCommand}}})
 	}
+	if statusLineCommand != "" {
+		content.StatusLine = &hookCommand{Type: "command", Command: statusLineCommand}
+	}
 	return json.MarshalIndent(content, "", "  ")
 }
 
 // WriteSettings writes a session's hook settings file, refreshing it when
 // the wanted content changed (e.g. after an upgrade or a relaunch), and
 // returns its path. A trackCommand runs on every SessionStart to report the
-// conversation the session moved to.
-func (m *Manager) WriteSettings(id, launch, trackCommand string) (string, error) {
+// conversation the session moved to. A statusLineCommand becomes the
+// session's statusLine.
+func (m *Manager) WriteSettings(id, launch, trackCommand, statusLineCommand string) (string, error) {
 	if err := os.MkdirAll(m.dir, 0o755); err != nil {
 		return "", err
 	}
-	wanted, err := settingsContent(id, launch, m.StatusFile(id), trackCommand)
+	wanted, err := settingsContent(id, launch, m.StatusFile(id), trackCommand, statusLineCommand)
 	if err != nil {
 		return "", err
 	}

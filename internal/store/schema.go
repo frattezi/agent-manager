@@ -220,6 +220,15 @@ CREATE TABLE IF NOT EXISTS settings (
 			set_at     INTEGER NOT NULL,
 			PRIMARY KEY (session_id, name, pid)
 		)`,
+		// A Reading is the latest share of one Usage Window a Login reported.
+		`CREATE TABLE IF NOT EXISTS usage_readings (
+			login        TEXT NOT NULL,
+			window       TEXT NOT NULL,
+			used_percent REAL NOT NULL,
+			resets_at    INTEGER NOT NULL,
+			read_at      INTEGER NOT NULL,
+			PRIMARY KEY (login, window)
+		)`,
 	}
 	for _, migration := range migrations {
 		if _, err := s.db.Exec(migration); err != nil {

@@ -173,11 +173,15 @@ func (m *Model) botsContentLines(width int) ([]contentLine, bool) {
 	return lines, true
 }
 
-// computerLegend is the key legend on the Computer usage header.
+// computerLegend is the key legend on a foot header: Computer usage or AI usage.
 func (m *Model) computerLegend() (legendSection, bool) {
 	selection, ok := m.rail.Selected()
-	if !ok || selection.Kind != uirail.ComputerRow {
+	if !ok || (selection.Kind != uirail.ComputerRow && selection.Kind != uirail.UsageRow) {
 		return legendSection{}, false
+	}
+	title := "Computer usage"
+	if selection.Kind == uirail.UsageRow {
+		title = "AI usage"
 	}
 	action, mark := "fold", m.glyphs().GroupOpenGlyph
 	if m.rail.SelectionCollapsed(selection) {
@@ -187,5 +191,5 @@ func (m *Model) computerLegend() (legendSection, bool) {
 	if !m.prefs.mouseDisabled {
 		pairs = append(pairs, [2]string{"click " + mark, action})
 	}
-	return legendSection{Title: "Computer usage", Pairs: pairs}, true
+	return legendSection{Title: title, Pairs: pairs}, true
 }

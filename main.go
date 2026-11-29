@@ -29,6 +29,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/tmux"
 	"github.com/YoanWai/agent-manager/internal/ui"
 	"github.com/YoanWai/agent-manager/internal/update"
+	"github.com/YoanWai/agent-manager/internal/usage"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
 )
@@ -154,6 +155,10 @@ func subcommands() map[string]func(args []string) error {
 		},
 		"track-conversation": withConfigDir(func(args []string, _ func() string, configDir string) error {
 			return sessioncmd.TrackConversation(configDir, args, os.Stdin)
+		}),
+		// Claude runs this as the session's statusLine, so it prints the owner's own.
+		"statusline": withConfigDir(func(_ []string, _ func() string, configDir string) error {
+			return usage.Statusline(configDir, os.Stdin, os.Stdout, os.Stderr, time.Now())
 		}),
 		"follow-telemetry": withConfigDir(func(args []string, _ func() string, configDir string) error {
 			return sessioncmd.FollowTelemetry(configDir, args)

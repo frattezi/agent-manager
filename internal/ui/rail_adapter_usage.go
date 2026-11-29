@@ -1,0 +1,42 @@
+package ui
+
+import (
+	"time"
+
+	"github.com/YoanWai/agent-manager/internal/status"
+	"github.com/YoanWai/agent-manager/internal/ui/rail"
+	"github.com/YoanWai/agent-manager/internal/usage"
+)
+
+// railUsage is each Login's Usage Windows for the AI usage section. A Login
+// no session of runs shows its last Reading aged in place.
+func (m *Model) railUsage() []rail.UsageLogin {
+	if m.prefs.hideUsage || m.prefs.fullLayout || len(m.workspace.usageReadings) == 0 {
+		return nil
+	}
+	now := time.Now()
+	if m.services.now != nil {
+		now = m.services.now()
+	}
+	running := map[string]bool{}
+	for _, sess := range m.workspace.sessions {
+		if !sess.Archived && sess.Status != status.Dead {
+			running[usage.Login(sess.Tool, sess.Environment)] = true
+		}
+	}
+	var logins []rail.UsageLogin
+	var read time.Time
+	for _, reading := range m.workspace.usageReadings {
+		if len(logins) == 0 || logins[len(logins)-1].Label != reading.Login {
+			logins = append(logins, rail.UsageLogin{Label: reading.Login, Aged: !running[reading.Login]})
+			read = time.Time{}
+		}
+		last := &logins[len(logins)-1]
+		last.Windows = append(last.Windows, rail.UsageWindow{Label: usage.WindowLabel(reading.Window), Percent: reading.UsedPercent, Reset: usage.ResetLabel(reading.ResetsAt, now)})
+		if reading.ReadAt.After(read) {
+			read = reading.ReadAt
+			last.Age = usage.AgeLabel(read, now)
+		}
+	}
+	return logins
+}

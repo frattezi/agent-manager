@@ -59,6 +59,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 	snapshot.Automations = m.workspace.automations.shown
 	snapshot.Bots = railBotProfiles(m.workspace.botProfiles)
 	snapshot.Computer = m.computerSection()
+	snapshot.Usage = m.railUsage()
 	for _, host := range snapshot.Hosts {
 		for i, session := range host.Sessions {
 			if action, busy := m.remoteLifecycleInFlight(host.Name, session.ID); busy {

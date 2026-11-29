@@ -70,6 +70,7 @@ func sections(version string, specs settingSpecs) []section {
 		reportSection(version),
 		settingsSection(specs.settingsTable()),
 		hooksSection(),
+		usageSection(),
 		runsSection(),
 		automationsSection(),
 		botsSection(specs),
@@ -108,7 +109,7 @@ func CommandsWithBackend(version string, specs settingSpecs, backend *sessioncmd
 		groupSection("Agent Surfaces", "surface", surfaceAbout, surfaceVerbsWith(func(string) surfaceCommands { return sessions }, os.Stdin)),
 		markSectionWith(func(string) markCommands { return sessions }),
 		groupSection("Managed terminals", "terminal", "shells the user watches beside the agents, for work they should be able to watch, attach to or take over", terminalVerbsWith(func(string) terminalCommands { return terminals })),
-		reviewSectionWith(func(string) mailboxCommands { return backend }), reportSection(version), settingsSection(specs.settingsTable()), hooksSection(), runsSection(), automationsSection(), botsSection(specs), transferSection(specs.settingsTable()), updateSection(version), rebuildSection(version),
+		reviewSectionWith(func(string) mailboxCommands { return backend }), reportSection(version), settingsSection(specs.settingsTable()), hooksSection(), usageSection(), runsSection(), automationsSection(), botsSection(specs), transferSection(specs.settingsTable()), updateSection(version), rebuildSection(version),
 	})
 }
 

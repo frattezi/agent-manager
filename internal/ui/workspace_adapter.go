@@ -57,6 +57,8 @@ type workspace struct {
 	// botProfiles are the stored Bot Profiles, which the rail lists with the
 	// live Bots each started.
 	botProfiles []store.BotProfile
+	// usageReadings are the stored Usage Window Readings the AI usage section draws.
+	usageReadings []store.UsageReading
 	// rebuildCheckout is the rebuild_checkout setting as the last pass read
 	// it; the Rebuild chip and key act only while it names a directory.
 	rebuildCheckout string
@@ -136,7 +138,7 @@ func pollMessage(result execution.Result) tea.Msg {
 	}
 	s := result.Snapshot
 	return refreshMsg{sessions: s.Sessions, listedAt: s.ListedAt, groups: s.Groups, groupPaths: s.GroupPaths,
-		groupWorktrees: s.GroupWorktrees, groupBases: s.GroupBases, groupEnvs: s.GroupEnvs, envProfiles: s.EnvProfiles, envKeys: s.EnvKeys, botProfiles: s.BotProfiles, rebuildCheckout: s.RebuildCheckout, archivedGroups: s.ArchivedGroups, snap: s.Snap, snapOK: s.SnapOK,
+		groupWorktrees: s.GroupWorktrees, groupBases: s.GroupBases, groupEnvs: s.GroupEnvs, envProfiles: s.EnvProfiles, envKeys: s.EnvKeys, botProfiles: s.BotProfiles, usageReadings: s.UsageReadings, rebuildCheckout: s.RebuildCheckout, archivedGroups: s.ArchivedGroups, snap: s.Snap, snapOK: s.SnapOK,
 		proc: s.Proc, procFor: s.ProcFor, preview: s.Preview, agents: agentStats{count: s.Agents.Count, cpu: s.Agents.CPU, ram: s.Agents.RAM, rss: s.Agents.RSS},
 		queuedMessages: s.QueuedMessages, paneLines: s.PaneLines, panePrompts: s.PanePrompts, panes: s.Panes,
 		tmuxSocket: s.TmuxSocket, leadingManager: s.LeadingManager, focusID: s.FocusID, turnsEnded: s.TurnsEnded, followWarning: s.FollowWarning,
@@ -189,6 +191,7 @@ type refreshMsg struct {
 	envKeys         map[string][]string
 	archivedGroups  map[string]bool
 	botProfiles     []store.BotProfile
+	usageReadings   []store.UsageReading
 	rebuildCheckout string
 	snap            sysstat.Snapshot
 	snapOK          bool
@@ -371,6 +374,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			}
 			m.workspace.archivedGroups = msg.archivedGroups
 			m.workspace.botProfiles = msg.botProfiles
+			m.workspace.usageReadings = msg.usageReadings
 			m.workspace.rebuildCheckout = msg.rebuildCheckout
 		}
 		m.endAfterTurns(msg.turnsEnded)

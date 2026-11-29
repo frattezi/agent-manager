@@ -145,7 +145,7 @@ func (r renderer) filterBadgeLines() []string {
 
 func (r *renderer) entryLines(height int) []Line {
 	rows := r.model.rows
-	if r.model.snapshot.Computer && len(rows) > 0 && rows[len(rows)-1].kind == ComputerRow {
+	for len(rows) > 0 && rows[len(rows)-1].isFoot() {
 		rows = rows[:len(rows)-1]
 	}
 	if r.model.nothingListed() {
