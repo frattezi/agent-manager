@@ -107,13 +107,23 @@ counterpart in the same number of cells; and it is read out of `GlyphsFor` or
 
 ## Views
 
+Two base screens — the list and Review — plus the agent's own pane when a
+session is focused. Everything else is a section inside the rail or a surface
+over one of them.
+
 | view | what it owes the owner |
 | --- | --- |
 | Sessions (the list) | the state of every session at a glance, and the attention filter that strips it to waiting, finished and errored |
+| Group | a table of the agents it holds, a chip that rolls its children up, and `space` to spawn into it — a group has no pane of its own |
 | Runs (Fractory's Overview) | whether the factory is moving, and which Ticket holds the stack up |
-| Review | the session's diff wide enough to read, and comments that go back as a round |
+| Automations | what fires next, what fired before and how it ended, with the firing's log one key away |
+| Bots | which Profiles exist and what is live from each; a Bot is an ordinary session row, so every session key already works on it |
+| SSH connections | another machine's sessions in this same rail, drawn in `Remote` under a name the owner gave |
+| Review | the session's diff wide enough to read, and comments that go back as one round |
+| Focus (the conversation) | the CLI's own screen, with the manager keeping only the three facts above it and the strip that says how to get back |
 | Cards | one decision each, with the list still visible under them |
-| Focus | the CLI's own screen, with the manager out of the way |
+| Agent Surfaces and the Run answer | the place an agent asks something richer than prose, rendered by us from A2UI the agent wrote, and the field a needs-human Run is answered in |
+| States of the list | search, archived, the attention filter, the quick prompt bar and resize — each a surface that prints its own exit key |
 
 ## Laws
 
