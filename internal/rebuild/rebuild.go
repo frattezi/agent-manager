@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -61,11 +62,15 @@ type Steps struct {
 	// Produced reports whether the version stamp names a commit of the
 	// checkout, which a binary built there does and a download does not.
 	Produced func(dir, version string) bool
+	// Behind counts the commits of the checkout's origin/main that the
+	// version stamp's commit lacks, from refs already there; false when
+	// it cannot tell.
+	Behind func(dir, version string) (int, bool)
 }
 
 // Default crosses the real boundaries.
 func Default() Steps {
-	return Steps{Inspect: inspect, Fetch: fetch, Remote: remote, Export: export, Build: build, Version: builtVersion, Install: install, Produced: produced}
+	return Steps{Inspect: inspect, Fetch: fetch, Remote: remote, Export: export, Build: build, Version: builtVersion, Install: install, Produced: produced, Behind: behind}
 }
 
 // Request names one rebuild.
@@ -325,6 +330,21 @@ func produced(dir, version string) bool {
 	commit := m[1] + m[3]
 	_, err := git(dir, "cat-file", "-e", commit+"^{commit}")
 	return err == nil
+}
+
+// behind is a local read: it never fetches, so it counts what the last
+// fetch left in origin/main.
+func behind(dir, version string) (int, bool) {
+	m := stampCommit.FindStringSubmatch(version)
+	if m == nil {
+		return 0, false
+	}
+	out, err := git(dir, "rev-list", "--count", m[1]+m[3]+"..origin/main")
+	if err != nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(out)
+	return n, err == nil
 }
 
 func fetch(ctx context.Context, dir string) error {

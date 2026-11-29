@@ -21,6 +21,8 @@ type rebuildStubs struct {
 	fetchErr error
 	noRemote bool
 	foreign  bool
+	// behind is what the local read of origin/main answers.
+	behind int
 	// building, when set, is entered by the build, which then waits for
 	// release or for its context to end.
 	building chan struct{}
@@ -31,6 +33,7 @@ func (s *rebuildStubs) steps() rebuild.Steps {
 	return rebuild.Steps{
 		Fetch:    func(context.Context, string) error { s.calls = append(s.calls, "fetch"); return s.fetchErr },
 		Produced: func(string, string) bool { return !s.foreign },
+		Behind:   func(string, string) (int, bool) { return s.behind, true },
 		Inspect: func(dir string) (rebuild.Checkout, error) {
 			s.calls = append(s.calls, "inspect")
 			return rebuild.Checkout{Repo: dir, Branch: "feature", Commit: "abc1234", Dirty: true, Stamp: "0.40.0-2-gabc1234-dirty"}, nil

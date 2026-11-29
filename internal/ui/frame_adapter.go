@@ -5,6 +5,7 @@ import (
 	uinotices "github.com/YoanWai/agent-manager/internal/ui/notices"
 	"io"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -127,13 +128,17 @@ func (m *Model) viewHeaderRows() []string {
 	return []string{header.Row()}
 }
 
+// stampSuffix is what git describe appends past a tag: the commits since
+// it, the commit and a dirty mark.
+var stampSuffix = regexp.MustCompile(`-\d+-g[0-9a-f]+(-dirty)?$`)
+
 // displayVersion tags a release build's bare version the way release tags
-// read; a dev build stays "dev".
+// read, without the commit stamp; a dev build stays "dev".
 func displayVersion(version string) string {
 	if version == "dev" {
 		return version
 	}
-	return "v" + version
+	return "v" + stampSuffix.ReplaceAllString(version, "")
 }
 
 func (m *Model) updateTag() string {

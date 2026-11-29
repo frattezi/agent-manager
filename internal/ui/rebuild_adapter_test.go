@@ -324,21 +324,47 @@ func TestRebuildWBuildsTheWorkingTreeAndSaysSo(t *testing.T) {
 	}
 }
 
-func TestRebuildChipSitsRightAndOutlastsTheVersion(t *testing.T) {
+func TestRebuildChipFollowsTheVersionAndOutlastsIt(t *testing.T) {
 	m, _, _ := rebuildModel(t, t.TempDir())
 	header := strings.SplitN(frameText(m), "\n", 2)[0]
-	chip := strings.Index(header, " b rebuild ")
-	if chip < 0 || chip < len(header)/2 {
-		t.Fatalf("the chip is not on the right: %q", header)
-	}
-	if !strings.Contains(header[chip:], "agent") {
-		t.Fatalf("the agent count does not follow the chip: %q", header)
+	version, chip := strings.Index(header, "v0.39.0"), strings.Index(header, " b rebuild ")
+	if version < 0 || chip < version || chip > len(header)/2 {
+		t.Fatalf("the chip does not follow the version on the left: %q", header)
 	}
 	for width := 120; width >= 30; width-- {
 		m.layout.width = width
 		row := strings.SplitN(frameText(m), "\n", 2)[0]
 		if !strings.Contains(row, "rebuild") && strings.Contains(row, displayVersion(m.release.Version)) {
 			t.Fatalf("at %d the chip went before the version: %q", width, row)
+		}
+	}
+}
+
+func TestRebuildChipCarriesTheBehindCountFromTheLocalRead(t *testing.T) {
+	m, stubs, _ := rebuildModel(t, t.TempDir())
+	stubs.behind = 3
+	cmd := m.behindCmd()
+	if cmd == nil {
+		t.Fatal("the poll did not read the count")
+	}
+	m.Update(cmd())
+	if header := strings.SplitN(frameText(m), "\n", 2)[0]; !strings.Contains(header, "b rebuild · 3 behind") {
+		t.Fatalf("the chip lacks the count: %q", header)
+	}
+	if len(stubs.calls) != 0 {
+		t.Fatalf("the count touched git: %v", stubs.calls)
+	}
+	stubs.behind = 0
+	m.Update(m.behindCmd()())
+	if header := strings.SplitN(frameText(m), "\n", 2)[0]; strings.Contains(header, "behind") {
+		t.Fatalf("a level checkout shows a count: %q", header)
+	}
+}
+
+func TestHeaderShowsTheReleaseAlone(t *testing.T) {
+	for version, want := range map[string]string{"0.50.0-12-g2d1d5a4e": "v0.50.0", "0.50.0-12-g2d1d5a4e-dirty": "v0.50.0", "0.50.0": "v0.50.0", "dev": "dev"} {
+		if got := displayVersion(version); got != want {
+			t.Fatalf("%s shows as %q, want %q", version, got, want)
 		}
 	}
 }

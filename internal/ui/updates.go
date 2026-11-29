@@ -40,6 +40,7 @@ var messageRoutes = []func(*Model, tea.Msg) (tea.Model, tea.Cmd, bool){
 	(*Model).routeStartupMsg,
 	(*Model).routePreviewMsg,
 	(*Model).routeRefreshMsg,
+	(*Model).routeBehindMsg,
 	(*Model).routeNoticesMsg,
 	(*Model).routePasteMsg,
 	(*Model).routeFocusMsg,

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -41,7 +42,11 @@ func (m *Model) rebuildChip() (chip, label string) {
 	fill := uitheme.ChipStyle().GetBackground()
 	pad := lipgloss.NewStyle().Background(fill).Render(" ")
 	key := uitheme.KeyStyle().Background(fill).Render(label)
-	word := uitheme.MutedStyle().Background(fill).Render(" rebuild")
+	text := " rebuild"
+	if m.workspace.behind > 0 {
+		text += fmt.Sprintf(" · %d behind", m.workspace.behind)
+	}
+	word := uitheme.MutedStyle().Background(fill).Render(text)
 	return pad + key + word + pad, label
 }
 
@@ -125,6 +130,44 @@ func (m *Model) routeRebuildMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	}
 	if s, open := surfaceOf[*uirebuild.Surface](m); open && s.Gen() == tick.Gen && s.Running() {
 		return routed(m, uirebuild.Tick(tick.Gen))
+	}
+	return routed(m, nil)
+}
+
+// behindMsg carries how far the fetched origin/main of a checkout is ahead
+// of this build.
+type behindMsg struct {
+	checkout string
+	count    int
+}
+
+// behindCmd reads the count on the poll, from refs already in the checkout.
+func (m *Model) behindCmd() tea.Cmd {
+	checkout := m.workspace.rebuildCheckout
+	if checkout == "" {
+		m.workspace.behind = 0
+		return nil
+	}
+	steps := m.rebuildServices().Steps
+	if m.workspace.behindReading || steps.Behind == nil {
+		return nil
+	}
+	m.workspace.behindReading = true
+	version := m.release.Version
+	return func() tea.Msg {
+		n, _ := steps.Behind(checkout, version)
+		return behindMsg{checkout: checkout, count: n}
+	}
+}
+
+func (m *Model) routeBehindMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
+	got, ok := msg.(behindMsg)
+	if !ok {
+		return nil, nil, false
+	}
+	m.workspace.behindReading = false
+	if got.checkout == m.workspace.rebuildCheckout {
+		m.workspace.behind = got.count
 	}
 	return routed(m, nil)
 }

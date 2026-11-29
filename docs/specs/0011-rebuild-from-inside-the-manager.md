@@ -31,8 +31,8 @@ and `RebuildFailed` on the
   binary starts is the whole check.
 - **A second entry point.** The Settings screen gains no action row; the `rebuild_checkout` row
   stays what it is, a setting.
-- **Watching for new commits.** Nothing fetches on a timer, and the header never says how far
-  behind the running build is.
+- **Fetching on a timer.** Nothing fetches on a timer; the chip's count reads only what other
+  fetches left in the checkout.
 - **Replacing the Update.** An Update installs a published release from GitHub; a Rebuild builds
   the owner's own code. Both end in the same restart, and that is all they share.
 
@@ -40,7 +40,12 @@ and `RebuildFailed` on the
 
 **The chip.** When `rebuild_checkout` names a directory, the header carries a chip reading the
 Rebuild key and the word `rebuild`, filled with the surface colour and padded one cell either side,
-the key in accent, set against the right edge immediately before the agent count and the rollup. The chip is clickable and the key, `b` by
+the key in accent, set on the left after the wordmark and the version, because the count says how far behind
+that version is. When the `origin/main` already in the checkout is ahead of the commit the running binary
+was built from, it reads `b rebuild · 3 behind`; the count is a local `git rev-list` on the poll the manager
+already runs, never a fetch, and it is absent when level, when there is no `origin/main`, or when the stamp
+names no commit. The header shows the release alone (`v0.50.0`, not `v0.50.0-12-g2d1d5a4e`); the confirm card and
+the toast keep the full stamp, and `--version` is unchanged. The chip is clickable and the key, `b` by
 default, does the same thing from the list; both are named in the `?` key map, and the key is
 rebindable like every other. With no checkout set there is no chip and the key does nothing: the
 feature is invisible to an install that cannot use it. On a terminal narrow enough that the header
