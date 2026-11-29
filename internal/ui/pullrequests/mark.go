@@ -24,7 +24,7 @@ var Marks = []Mark{Failing, Conflict, NeedsYou, Running, Ready, Quiet}
 var markInfo = [...]struct{ label, advanced, basic, meaning string }{
 	Failing:  {"failing", "✗", "X", "a check failed"},
 	Conflict: {"conflict", "≠", "~", "the branch conflicts with its base"},
-	NeedsYou: {"needs you", "◆", "*", "a review waits on you, changes were requested, or your draft review is pending"},
+	NeedsYou: {"needs you", "◆", "*", "a review waits on you, changes requested, or draft review pending"},
 	Running:  {"running", "◐", "o", "checks are still running"},
 	Ready:    {"ready", "✓", "+", "checks pass and nothing waits"},
 	Quiet:    {"quiet", "○", "-", "nothing to do yet: a draft, or no checks"},
