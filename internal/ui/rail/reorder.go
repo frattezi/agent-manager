@@ -27,6 +27,9 @@ func (m *Model) requestReorder(delta int) Decision {
 	if row.isBots() {
 		return Decision{Consumed: true, Error: "Bots keep their own order"}
 	}
+	if row.isPullRequests() {
+		return Decision{Consumed: true, Error: "Pull Requests are read-only"}
+	}
 	request, ok := m.swapRequest(row, delta)
 	if !ok {
 		edge, what := "top", "group"
@@ -301,7 +304,7 @@ func (m Model) resolveDrop(target Selection) (dropTarget, bool) {
 		return dropTarget{}, false
 	}
 	lifted, targetRow := m.rows[liftedIndex], m.rows[targetIndex]
-	if lifted.host != "" || targetRow.host != "" || targetRow.isRun() || targetRow.isAutomation() || lifted.isBots() || targetRow.isBots() {
+	if lifted.host != "" || targetRow.host != "" || targetRow.isRun() || targetRow.isAutomation() || lifted.isBots() || targetRow.isBots() || lifted.isPullRequests() || targetRow.isPullRequests() {
 		return dropTarget{}, false
 	}
 	if lifted.kind == GroupRow {
