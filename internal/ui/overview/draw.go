@@ -112,6 +112,7 @@ func (p painter) block(project Project, width int) []string {
 	}
 	facts = append(facts, "Ticket Gate "+project.TicketGate, gate(project.Merge))
 	rows = append(rows, wrap(p.fg(p.palette.Dim).Render(strings.Join(facts, " · ")), body)...)
+	rows = append(rows, wrap(p.stages(project), body)...)
 	rows = append(rows, "")
 	rows = append(rows, p.inFlight(project, body))
 	rows = append(rows, p.tree(project, body)...)

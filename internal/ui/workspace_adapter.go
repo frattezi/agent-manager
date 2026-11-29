@@ -29,6 +29,8 @@ type workspace struct {
 	runs runsState
 	// prs is Fractory's Pull Request Snapshots, listed read-only after the Runs.
 	prs pullRequestsState
+	// tickets is Fractory's Ticket Snapshots, whose stage counts the Runs Overview draws.
+	tickets ticketsState
 	// overview is the Runs Overview's window and scroll, which the poll keeps.
 	overview overviewState
 	// automations is the clock that fires due Automations.
