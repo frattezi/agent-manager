@@ -194,6 +194,11 @@ func (m *Model) overviewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	}
 	action, _ := m.services.listKeys.ActionFor(keybind.Normalize(msg.String()))
 	switch action {
+	case keybind.Move:
+		if !m.runsHeaderSelected() {
+			return nil, false
+		}
+		m.openMetrics()
 	case keybind.OverviewWindow:
 		if !m.overviewHeaderSelected() {
 			return nil, false

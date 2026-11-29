@@ -317,6 +317,7 @@ func (m *Model) runLegend() (legendSection, bool) {
 		}
 		pairs = append(pairs,
 			[2]string{m.listGlyph(keybind.OverviewWindow), "window " + m.workspace.overview.window.Next().Label()},
+			[2]string{m.listGlyph(keybind.Move), "metrics"},
 			[2]string{m.listGlyph(keybind.OverviewUp, keybind.OverviewDown), "scroll"})
 		return legendSection{Title: "Runs", Pairs: append(pairs, finished...)}, true
 	}
