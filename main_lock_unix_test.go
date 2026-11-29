@@ -28,8 +28,14 @@ func TestSecondManagerRefusesWhileTheFirstRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The host's socket dir is pinned on each command rather than with
+	// t.Setenv: that restore runs before the kill-server cleanup, which then
+	// misses the server and leaves both managers running for good.
+	hostEnv := append(os.Environ(), "TMUX_TMPDIR="+filepath.Join(root, "host"))
 	host := func(args ...string) *exec.Cmd {
-		return exec.Command("tmux", append([]string{"-L", "amlockhost", "-f", os.DevNull}, args...)...)
+		c := exec.Command("tmux", append([]string{"-L", "amlockhost", "-f", os.DevNull}, args...)...)
+		c.Env = hostEnv
+		return c
 	}
 	cmd := func(name string) string {
 		c := mainTestCommand(t)
@@ -44,7 +50,6 @@ func TestSecondManagerRefusesWhileTheFirstRuns(t *testing.T) {
 			strings.Join(c.Args, " ") + " ; echo exited-" + name + " ; sleep 30"
 	}
 	t.Cleanup(func() { host("kill-server").Run() })
-	t.Setenv("TMUX_TMPDIR", filepath.Join(root, "host"))
 	if out, err := host("new-session", "-d", "-s", "first", "-x", "100", "-y", "30", cmd("first")).CombinedOutput(); err != nil {
 		t.Fatalf("start first manager: %v\n%s", err, out)
 	}
