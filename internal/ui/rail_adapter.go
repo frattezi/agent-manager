@@ -500,6 +500,9 @@ func (m *Model) swapGroupInventory(path, targetPath string) {
 }
 
 func (m *Model) runRailIntent(intent uirail.Intent) (tea.Model, tea.Cmd) {
+	if intent.Kind == uirail.Rebuild {
+		return m, m.openRebuild()
+	}
 	if cmd, taken := m.automationIntent(intent); taken {
 		return m, cmd
 	}

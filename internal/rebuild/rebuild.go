@@ -26,7 +26,11 @@ type Checkout struct {
 	Repo   string
 	Branch string
 	Commit string
-	Dirty  bool
+	// Subject and Origin describe a fetched origin/main: the commit's
+	// subject line and the URL of the remote it came from.
+	Subject string
+	Origin  string
+	Dirty   bool
 	// Stamp is the version the build is stamped with. It carries the
 	// commit, so two builds of one release stay apart.
 	Stamp string
@@ -39,12 +43,12 @@ type Checkout struct {
 type Steps struct {
 	Inspect func(dir string) (Checkout, error)
 	// Fetch is the only step that writes into the configured checkout.
-	Fetch func(dir string) error
+	Fetch func(ctx context.Context, dir string) error
 	// Remote reads the last fetched origin/main of the checkout.
 	Remote func(dir string) (Checkout, error)
 	// Export writes the tree of a commit into the empty directory dest.
-	Export func(repo, commit, dest string) error
-	Build   func(repo, stamp, output string, stdout, stderr io.Writer) error
+	Export  func(repo, commit, dest string) error
+	Build   func(ctx context.Context, repo, stamp, output string, stdout, stderr io.Writer) error
 	Version func(binary string) (string, error)
 	Install func(staged, target string) error
 }
@@ -69,6 +73,57 @@ type Request struct {
 	Outgoing    string
 	VersionsDir string
 	Out, Errs   io.Writer
+	// Progress receives one event as each phase starts and one as it ends;
+	// nil reports nothing. Phases a request does not need are never reported.
+	Progress func(Event)
+}
+
+// Phase is one step of a rebuild, in the order they run.
+type Phase string
+
+const (
+	PhaseFetch   Phase = "fetch"
+	PhaseExport  Phase = "export"
+	PhaseBuild   Phase = "build"
+	PhaseCheck   Phase = "check"
+	PhaseArchive Phase = "archive"
+	PhaseInstall Phase = "install"
+)
+
+// State is where a phase stands in an Event.
+type State string
+
+const (
+	Running State = "running"
+	Done    State = "done"
+	Failed  State = "failed"
+)
+
+// Event reports a phase. Elapsed and Fact are set once the phase has ended:
+// Fact is what it produced, Err why a failed phase failed.
+type Event struct {
+	Phase   Phase
+	State   State
+	Elapsed time.Duration
+	Fact    string
+	Err     error
+}
+
+// phase runs work as the named phase and reports its start and its end.
+func (r Request) phase(p Phase, work func() (string, error)) error {
+	if r.Progress != nil {
+		r.Progress(Event{Phase: p, State: Running})
+	}
+	start := time.Now()
+	fact, err := work()
+	if r.Progress != nil {
+		event := Event{Phase: p, State: Done, Elapsed: time.Since(start), Fact: fact}
+		if err != nil {
+			event.State, event.Err = Failed, err
+		}
+		r.Progress(event)
+	}
+	return err
 }
 
 // Result is what a rebuild installed and what it archived.
@@ -92,7 +147,11 @@ func Run(steps Steps, req Request) (Result, error) {
 	}
 	var checkout Checkout
 	if req.Main {
-		checkout, err = fetchMain(steps, req.Checkout)
+		err = req.phase(PhaseFetch, func() (string, error) {
+			var ferr error
+			checkout, ferr = FetchMain(ctx, steps, req.Checkout)
+			return checkout.Commit, ferr
+		})
 	} else {
 		checkout, err = steps.Inspect(req.Checkout)
 		if err != nil {
@@ -121,49 +180,86 @@ func Run(steps Steps, req Request) (Result, error) {
 	buildDir := checkout.Repo
 	if req.Main {
 		buildDir = filepath.Join(staging, "export")
-		if err := os.Mkdir(buildDir, 0o755); err != nil {
+		err := req.phase(PhaseExport, func() (string, error) {
+			if err := os.Mkdir(buildDir, 0o755); err != nil {
+				return "", err
+			}
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			if err := steps.Export(checkout.Repo, checkout.Commit, buildDir); err != nil {
+				return "", fmt.Errorf("exporting %s: %w", checkout.Commit, err)
+			}
+			return buildDir, nil
+		})
+		if err != nil {
 			return Result{}, err
-		}
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
-		}
-		if err := steps.Export(checkout.Repo, checkout.Commit, buildDir); err != nil {
-			return Result{}, fmt.Errorf("exporting %s: %w", checkout.Commit, err)
 		}
 		fmt.Fprintf(req.Out, "exported %s\n", buildDir)
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if err := steps.Build(buildDir, checkout.Stamp, staged, req.Out, req.Errs); err != nil {
-		return Result{}, fmt.Errorf("the build failed: %w", err)
-	}
-	version, err := steps.Version(staged)
+	err = req.phase(PhaseBuild, func() (string, error) {
+		if err := steps.Build(ctx, buildDir, checkout.Stamp, staged, req.Out, req.Errs); err != nil {
+			return "", fmt.Errorf("the build failed: %w", err)
+		}
+		return checkout.Stamp, nil
+	})
 	if err != nil {
-		return Result{}, fmt.Errorf("the new build does not run: %w", err)
+		return Result{}, err
+	}
+	var version string
+	err = req.phase(PhaseCheck, func() (string, error) {
+		var verr error
+		version, verr = steps.Version(staged)
+		if verr != nil {
+			return "", fmt.Errorf("the new build does not run: %w", verr)
+		}
+		return version, nil
+	})
+	if err != nil {
+		return Result{}, err
 	}
 
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	entry, err := Archive(req.VersionsDir, target, req.Outgoing)
+	var entry Entry
+	err = req.phase(PhaseArchive, func() (string, error) {
+		var aerr error
+		entry, aerr = Archive(req.VersionsDir, target, req.Outgoing)
+		if aerr != nil {
+			return "", fmt.Errorf("archiving the installed build: %w", aerr)
+		}
+		fmt.Fprintf(req.Out, "archived %s in %s\n", entry.Version, entry.Dir)
+		if perr := Prune(req.VersionsDir, Kept); perr != nil {
+			return "", fmt.Errorf("pruning old builds: %w", perr)
+		}
+		return entry.Version, nil
+	})
 	if err != nil {
-		return Result{}, fmt.Errorf("archiving the installed build: %w", err)
+		return Result{}, err
 	}
-	fmt.Fprintf(req.Out, "archived %s in %s\n", entry.Version, entry.Dir)
-	if err := Prune(req.VersionsDir, Kept); err != nil {
-		return Result{}, fmt.Errorf("pruning old builds: %w", err)
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
 	}
-	if err := steps.Install(staged, target); err != nil {
-		return Result{}, fmt.Errorf("installing over %s: %w", target, err)
+	err = req.phase(PhaseInstall, func() (string, error) {
+		if err := steps.Install(staged, target); err != nil {
+			return "", fmt.Errorf("installing over %s: %w", target, err)
+		}
+		return version, nil
+	})
+	if err != nil {
+		return Result{}, err
 	}
 	return Result{Version: version, Target: target, Archived: entry}, nil
 }
 
-// fetchMain fetches origin/main and reads it. A failed fetch reports the last
+// FetchMain fetches origin/main and reads it. A failed fetch reports the last
 // fetched origin/main, so the failure never hides what was already local.
-func fetchMain(steps Steps, dir string) (Checkout, error) {
-	if err := steps.Fetch(dir); err != nil {
+func FetchMain(ctx context.Context, steps Steps, dir string) (Checkout, error) {
+	if err := steps.Fetch(ctx, dir); err != nil {
 		last, rerr := steps.Remote(dir)
 		if rerr != nil {
 			return Checkout{}, fmt.Errorf("fetching origin/main failed: %w; no origin/main has been fetched", err)
@@ -181,8 +277,8 @@ func fetchMain(steps Steps, dir string) (Checkout, error) {
 	return checkout, nil
 }
 
-func fetch(dir string) error {
-	_, err := git(dir, "fetch", "origin", "main")
+func fetch(ctx context.Context, dir string) error {
+	_, err := gitContext(ctx, dir, "fetch", "origin", "main")
 	return err
 }
 
@@ -200,13 +296,19 @@ func remote(dir string) (Checkout, error) {
 	if err != nil {
 		return Checkout{}, err
 	}
+	subject, err := git(repo, "log", "-1", "--format=%s", commit)
+	if err != nil {
+		return Checkout{}, err
+	}
+	// A remote with no URL to read still has a commit to build.
+	origin, _ := git(repo, "remote", "get-url", "origin")
 	var fetched time.Time
 	if path, err := git(repo, "rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD"); err == nil {
 		if info, err := os.Stat(path); err == nil {
 			fetched = info.ModTime()
 		}
 	}
-	return Checkout{Repo: filepath.FromSlash(repo), Branch: "origin/main", Commit: commit, Stamp: stamp, Fetched: fetched}, nil
+	return Checkout{Repo: filepath.FromSlash(repo), Branch: "origin/main", Commit: commit, Subject: subject, Origin: origin, Stamp: stamp, Fetched: fetched}, nil
 }
 
 // export reads git archive with the tar reader of the standard library, so
@@ -309,7 +411,11 @@ func inspect(dir string) (Checkout, error) {
 // git reads the checkout. --no-optional-locks keeps status and describe
 // from refreshing the index, so the read writes nothing to the repository.
 func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"--no-optional-locks", "-C", dir}, args...)...)
+	return gitContext(context.Background(), dir, args...)
+}
+
+func gitContext(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "-C", dir}, args...)...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -322,10 +428,10 @@ func git(dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-func build(repo, stamp, output string, stdout, stderr io.Writer) error {
+func build(ctx context.Context, repo, stamp, output string, stdout, stderr io.Writer) error {
 	args := []string{"build", "-o", output, "-ldflags=-X=main.version=" + stamp, "."}
 	fmt.Fprintf(stdout, "go %s\n", strings.Join(args, " "))
-	cmd := exec.Command("go", args...)
+	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = repo
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr

@@ -288,6 +288,7 @@ const (
 	RunNow        = "run_now"
 	DebugSession  = "debug_session"
 	SpawnBot      = "spawn_bot"
+	Rebuild       = "rebuild"
 )
 
 const (
@@ -323,6 +324,7 @@ var listActions = []Action{
 	{RunNow, "Automation: run it now, outside its schedule", keys("!")},
 	{DebugSession, "Automation firing: open a Debug Session on it", keys("D")},
 	{SpawnBot, "Bot Profile: spawn a Bot from it", keys("B")},
+	{Rebuild, "rebuild the manager from origin/main and restart into it; needs the rebuild_checkout setting", keys("b")},
 	{Fork, "fork the session", keys("f")},
 	{Prompt, "quick prompt mode; needs-human Run: answer its question", keys("space")},
 	{AgentSurface, "session asking: open what it asks", keys("i")},

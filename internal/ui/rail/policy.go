@@ -230,6 +230,8 @@ func (m *Model) action(action string, ctx KeyContext) Decision {
 		return m.automationIntent(RunNow)
 	case keybind.DebugSession:
 		return m.firingIntent(DebugSession)
+	case keybind.Rebuild:
+		return m.intent(Rebuild)
 	case keybind.SpawnBot:
 		return m.botProfileIntent(SpawnBot)
 	case keybind.Fork:

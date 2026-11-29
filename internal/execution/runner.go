@@ -58,7 +58,10 @@ type Snapshot struct {
 	EnvKeys     map[string][]string
 	// BotProfiles are the stored Bot Profiles, read on every pass so a
 	// Profile made from a shell shows without a restart.
-	BotProfiles            []store.BotProfile
+	BotProfiles []store.BotProfile
+	// RebuildCheckout is the stored rebuild_checkout setting, read on every
+	// pass so one set from a shell shows the Rebuild chip without a restart.
+	RebuildCheckout        string
 	ArchivedGroups         map[string]bool
 	Snap                   sysstat.Snapshot
 	SnapOK                 bool

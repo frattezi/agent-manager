@@ -53,10 +53,13 @@ type workspace struct {
 	// botProfiles are the stored Bot Profiles, which the rail lists with the
 	// live Bots each started.
 	botProfiles []store.BotProfile
-	snap        sysstat.Snapshot
-	proc        sysstat.ProcStat
-	procFor     string
-	preview     string
+	// rebuildCheckout is the rebuild_checkout setting as the last pass read
+	// it; the Rebuild chip and key act only while it names a directory.
+	rebuildCheckout string
+	snap            sysstat.Snapshot
+	proc            sysstat.ProcStat
+	procFor         string
+	preview         string
 	// capture is what takes the selected pane's preview.
 	capture uicapture.State
 	agents  agentStats
@@ -118,7 +121,7 @@ func pollMessage(result execution.Result) tea.Msg {
 	}
 	s := result.Snapshot
 	return refreshMsg{sessions: s.Sessions, listedAt: s.ListedAt, groups: s.Groups, groupPaths: s.GroupPaths,
-		groupWorktrees: s.GroupWorktrees, groupBases: s.GroupBases, groupEnvs: s.GroupEnvs, envProfiles: s.EnvProfiles, envKeys: s.EnvKeys, botProfiles: s.BotProfiles, archivedGroups: s.ArchivedGroups, snap: s.Snap, snapOK: s.SnapOK,
+		groupWorktrees: s.GroupWorktrees, groupBases: s.GroupBases, groupEnvs: s.GroupEnvs, envProfiles: s.EnvProfiles, envKeys: s.EnvKeys, botProfiles: s.BotProfiles, rebuildCheckout: s.RebuildCheckout, archivedGroups: s.ArchivedGroups, snap: s.Snap, snapOK: s.SnapOK,
 		proc: s.Proc, procFor: s.ProcFor, preview: s.Preview, agents: agentStats{count: s.Agents.Count, cpu: s.Agents.CPU, ram: s.Agents.RAM, rss: s.Agents.RSS},
 		queuedMessages: s.QueuedMessages, paneLines: s.PaneLines, panePrompts: s.PanePrompts, panes: s.Panes,
 		tmuxSocket: s.TmuxSocket, leadingManager: s.LeadingManager, focusID: s.FocusID, turnsEnded: s.TurnsEnded, followWarning: s.FollowWarning,
@@ -161,25 +164,26 @@ type refreshMsg struct {
 	sessions []store.Session
 	// listedAt is when the pass read that list, which is a whole pass of
 	// tmux and ps calls before the UI sees it.
-	listedAt       time.Time
-	groups         []string
-	groupPaths     map[string]string
-	groupWorktrees map[string]string
-	groupBases     map[string]string
-	groupEnvs      map[string]string
-	envProfiles    []string
-	envKeys        map[string][]string
-	archivedGroups map[string]bool
-	botProfiles    []store.BotProfile
-	snap           sysstat.Snapshot
-	snapOK         bool
-	proc           sysstat.ProcStat
-	procFor        string
-	preview        string
-	agents         agentStats
-	queuedMessages map[string]int
-	paneLines      map[string]string
-	panePrompts    map[string]string
+	listedAt        time.Time
+	groups          []string
+	groupPaths      map[string]string
+	groupWorktrees  map[string]string
+	groupBases      map[string]string
+	groupEnvs       map[string]string
+	envProfiles     []string
+	envKeys         map[string][]string
+	archivedGroups  map[string]bool
+	botProfiles     []store.BotProfile
+	rebuildCheckout string
+	snap            sysstat.Snapshot
+	snapOK          bool
+	proc            sysstat.ProcStat
+	procFor         string
+	preview         string
+	agents          agentStats
+	queuedMessages  map[string]int
+	paneLines       map[string]string
+	panePrompts     map[string]string
 	// panes is the pass's agent pane geometry, read off the UI loop with
 	// the liveness listing the poller already makes.
 	panes map[string]tmux.Pane
@@ -352,6 +356,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			}
 			m.workspace.archivedGroups = msg.archivedGroups
 			m.workspace.botProfiles = msg.botProfiles
+			m.workspace.rebuildCheckout = msg.rebuildCheckout
 		}
 		m.endAfterTurns(msg.turnsEnded)
 		m.workspace.tmuxSocket = msg.tmuxSocket

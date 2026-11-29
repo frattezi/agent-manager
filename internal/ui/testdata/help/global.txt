@@ -18,11 +18,11 @@
               │   T                new terminal tab: a shell under the selected agent, or in the group   │
               │   g                new group (name, parent, default path, worktree)                      │
               │   C                new SSH connection: another machine's sessions in this list           │
+              │   b                rebuild from origin/main and restart; needs rebuild_checkout          │
               │   S                new Automation: work Fractory runs on a schedule                      │
               │   /                search the list by name                                               │
               │   w                filter to what needs attention (waiting, finished, errored)           │
               │   t                archived view                                                         │
-              │   e                hide / show empty groups                                              │
               │   ↓ more below…                                                                          │
               │                                                                                          │
               ├──────────────────────────────────────────────────────────────────────────────────────────┤

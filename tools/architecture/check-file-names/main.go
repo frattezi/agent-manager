@@ -47,6 +47,7 @@ var packaged = map[string]string{
 	"pathcomplete": "the directory completer's adapter: which field a read lands on",
 	"preview":      "the session preview adapter, its poll and the detail view",
 	"quick":        "the quick bar adapter and its send effect",
+	"rebuild":      "the Rebuild adapter: the header chip, the card over the list, the effects it queues and the restart it ends in",
 	"rail":         "the Rail adapter",
 	"review":       "the Review adapter",
 	"runs":         "the Fractory Runs adapter: the registry poll, the rail rows it feeds, the log tab and the detail column",

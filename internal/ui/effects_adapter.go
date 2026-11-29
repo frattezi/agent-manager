@@ -12,6 +12,7 @@ import (
 	uiinstall "github.com/YoanWai/agent-manager/internal/ui/launchhint/install"
 	uiquicksend "github.com/YoanWai/agent-manager/internal/ui/quick/send"
 	uirailpersist "github.com/YoanWai/agent-manager/internal/ui/rail/persist"
+	uirebuild "github.com/YoanWai/agent-manager/internal/ui/rebuild"
 	uireviewsource "github.com/YoanWai/agent-manager/internal/ui/review/source"
 	uilifecycle "github.com/YoanWai/agent-manager/internal/ui/session/lifecycle"
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
@@ -27,6 +28,8 @@ type effectState struct {
 
 func (m *Model) laneFor(request uieffects.Request) *uieffects.Lane {
 	switch request.(type) {
+	case uirebuild.RunRequest:
+		return &m.effects.Build
 	case focusruntime.InputRequest:
 		return &m.effects.Input
 	case uilink.Call:

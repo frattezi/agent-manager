@@ -8,6 +8,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/git"
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/rebuild"
 	"github.com/YoanWai/agent-manager/internal/remote"
 	"github.com/YoanWai/agent-manager/internal/sessioncmd"
 	"github.com/YoanWai/agent-manager/internal/status"
@@ -27,6 +28,7 @@ import (
 	onboardingruntime "github.com/YoanWai/agent-manager/internal/ui/onboarding/runtime"
 	uiquicksend "github.com/YoanWai/agent-manager/internal/ui/quick/send"
 	uirailpersist "github.com/YoanWai/agent-manager/internal/ui/rail/persist"
+	uirebuild "github.com/YoanWai/agent-manager/internal/ui/rebuild"
 	uireviewsource "github.com/YoanWai/agent-manager/internal/ui/review/source"
 	uilifecycle "github.com/YoanWai/agent-manager/internal/ui/session/lifecycle"
 	uipersist "github.com/YoanWai/agent-manager/internal/ui/settings/persist"
@@ -81,6 +83,7 @@ func (m *Model) bindEffect(request uieffects.Request) func() (uieffects.Result, 
 		uieffects.Binder(func() uibots.Services { return capture().botServices() }),
 		uieffects.Binder(func() uisurfaces.Services { return capture().surfacesServices() }),
 		uieffects.Binder(func() uimarks.Services { return capture().marksServices() }),
+		uieffects.Binder(func() uirebuild.Services { return m.rebuildServices() }),
 	}
 	for _, bind := range binders {
 		if work, ok := bind(request); ok {
@@ -189,6 +192,10 @@ func (m *Model) applyEffect(job *uieffects.Job, result uieffects.Result, err err
 		return m.applyAutomationRemove(request, as[automations.Listing](result), err)
 	case automations.RunNowRequest:
 		return m.applyAutomationRunNow(request, as[automations.RunNowResult](result), err)
+	case uirebuild.PrepareRequest:
+		return m.applyRebuildPrepare(request, as[uirebuild.Preview](result), err)
+	case uirebuild.RunRequest:
+		return m.applyRebuildRun(request, as[rebuild.Result](result), err)
 	case uibots.SaveRequest:
 		return m.applyBotSave(request, as[uibots.Profile](result), err)
 	case uibots.PrepareRequest:

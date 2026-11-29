@@ -2,6 +2,7 @@ package rebuild
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -19,7 +20,7 @@ func stubSteps(buildErr error) (Steps, *[]string) {
 			calls = append(calls, "inspect")
 			return Checkout{Repo: dir, Branch: "main", Commit: "abc1234", Dirty: true, Stamp: "0.40.0-2-gabc1234-dirty"}, nil
 		},
-		Build: func(repo, stamp, output string, stdout, _ io.Writer) error {
+		Build: func(_ context.Context, repo, stamp, output string, stdout, _ io.Writer) error {
 			calls = append(calls, "build")
 			io.WriteString(stdout, "compiling\n")
 			if buildErr != nil {

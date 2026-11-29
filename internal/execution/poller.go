@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/YoanWai/agent-manager/internal/config"
 	"github.com/YoanWai/agent-manager/internal/launch"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/lifecyclehook"
 	"github.com/YoanWai/agent-manager/internal/notify"
+	"github.com/YoanWai/agent-manager/internal/rebuild"
 	"github.com/YoanWai/agent-manager/internal/sessioncmd"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
@@ -641,6 +643,10 @@ func (p *Runner) step(ctx context.Context) Result {
 	if err != nil {
 		return Result{Err: err}
 	}
+	rebuildCheckout, err := p.store.Setting(rebuild.CheckoutSetting)
+	if err != nil {
+		return Result{Err: err}
+	}
 	envNames := make([]string, len(profiles))
 	envKeys := make(map[string][]string, len(profiles))
 	for i, profile := range profiles {
@@ -678,29 +684,30 @@ func (p *Runner) step(ctx context.Context) Result {
 	p.prevTreeAt = now
 
 	msg := Snapshot{
-		TmuxSocket:     socket,
-		LeadingManager: leading,
-		Sessions:       sessions,
-		ListedAt:       listedAt,
-		Groups:         names,
-		GroupPaths:     paths,
-		GroupWorktrees: worktrees,
-		GroupBases:     bases,
-		GroupEnvs:      environments,
-		EnvProfiles:    envNames,
-		EnvKeys:        envKeys,
-		BotProfiles:    botProfiles,
-		ArchivedGroups: archivedGroups,
-		Proc:           proc,
-		ProcFor:        selectedID,
-		Preview:        preview,
-		Agents:         agents,
-		QueuedMessages: queued,
-		PaneLines:      paneLastLines,
-		PanePrompts:    panePrompts,
-		Panes:          panes,
-		TurnsEnded:     turnsEnded,
-		FollowWarning:  followWarning,
+		TmuxSocket:      socket,
+		LeadingManager:  leading,
+		Sessions:        sessions,
+		ListedAt:        listedAt,
+		Groups:          names,
+		GroupPaths:      paths,
+		GroupWorktrees:  worktrees,
+		GroupBases:      bases,
+		GroupEnvs:       environments,
+		EnvProfiles:     envNames,
+		EnvKeys:         envKeys,
+		BotProfiles:     botProfiles,
+		RebuildCheckout: strings.TrimSpace(rebuildCheckout),
+		ArchivedGroups:  archivedGroups,
+		Proc:            proc,
+		ProcFor:         selectedID,
+		Preview:         preview,
+		Agents:          agents,
+		QueuedMessages:  queued,
+		PaneLines:       paneLastLines,
+		PanePrompts:     panePrompts,
+		Panes:           panes,
+		TurnsEnded:      turnsEnded,
+		FollowWarning:   followWarning,
 	}
 	if p.takeFocus != nil {
 		if id, ok := p.takeFocus(); ok {

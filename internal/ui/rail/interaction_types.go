@@ -105,6 +105,8 @@ const (
 	DebugSession
 	// SpawnBot starts a Bot from the Bot Profile under the cursor.
 	SpawnBot
+	// Rebuild opens the card that rebuilds the manager from origin/main.
+	Rebuild
 	// OpenSurface opens the Agent Surface an asking session published.
 	OpenSurface
 )

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/YoanWai/agent-manager/internal/rebuild"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/config"
@@ -29,6 +30,10 @@ type services struct {
 	// leaves the choice to the environment and what is on PATH.
 	editor    string
 	configDir string
+	// rebuildSteps and rebuildTarget are the Rebuild's seams: the git and
+	// toolchain steps, and the executable it replaces. Nil use the real ones.
+	rebuildSteps  func() rebuild.Steps
+	rebuildTarget func() (string, error)
 	// setSnapshot writes a session's pane capture before archive or kill
 	// takes the window; a seam so snapshot failures can be exercised
 	// without a broken store.
