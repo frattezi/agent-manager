@@ -32,6 +32,22 @@ including shared controls, capability discovery, and status detection.
 Provider-specific features multiply ongoing maintenance. Supporting a TUI does
 not mean mirroring its feature set; prefer workspace features shared across tools.
 
+## Design
+
+The rules the screen is drawn by live in [docs/design-system.md](docs/design-system.md), beside the
+code they describe. The same language is published as two artifacts the owner and an agent can look
+at, and a change to a view reads them before it draws anything:
+
+| What | Where |
+| --- | --- |
+| Design canvas: the views as artboards, per state | https://claude.ai/artifact/8DSHa7tSWzKCEyZ4pjSdxo |
+| Design system: tokens, components, guidelines | https://claude.ai/artifact/HeJ3qoQ9ugV6yW5z6QLgKJ |
+
+Neither artifact is a second source of truth: both are drawn from captures of the built binary, so
+when one disagrees with the code, the artifact is the defect. Prototypes for a decision still open go
+on the canvas in their own titled row and are removed once the decision is made; the agreed views
+stay.
+
 ## Agent Surfaces
 
 The manager is the only process in the system that owns a screen, so it is the only

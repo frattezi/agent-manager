@@ -29,6 +29,16 @@ A read-only look at a Session's Pane shown beside the workspace, so a person can
 an agent's state without leaving the list.
 _Avoid_: Thumbnail, snapshot, peek
 
+**Rebuild**:
+Building the fork's own main branch, installing it over the running binary and handing
+over to it, without leaving the manager and without disturbing the Sessions it owns.
+_Avoid_: Update, reload, refresh, restart
+
+**Update**:
+Replacing the running binary with a published release fetched from GitHub. A Rebuild
+builds the owner's own code; an Update installs someone's release.
+_Avoid_: Upgrade, rebuild
+
 ## Driving a session
 
 The two ways a person reaches a Session's CLI. They are different concepts, not two
