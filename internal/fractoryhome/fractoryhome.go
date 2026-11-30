@@ -3,6 +3,7 @@
 package fractoryhome
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 )
@@ -26,4 +27,24 @@ func Sub(name string) string {
 		return ""
 	}
 	return filepath.Join(home, name)
+}
+
+// Repos are the repositories in config.json's `repos`, as written; empty when
+// the file is absent or unreadable.
+func Repos() []string {
+	path := Sub("config.json")
+	if path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var config struct {
+		Repos []string `json:"repos"`
+	}
+	if json.Unmarshal(data, &config) != nil {
+		return nil
+	}
+	return config.Repos
 }

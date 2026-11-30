@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/YoanWai/agent-manager/internal/ui/pullrequests/read"
+	"github.com/YoanWai/agent-manager/internal/fractoryhome"
 	"github.com/google/uuid"
 )
 
@@ -101,16 +101,16 @@ func checkEntryPoint(repo, entry string) error {
 // checkConfigured refuses a repoPath Fractory's config.json does not list,
 // compared as written. An unreadable or empty list decides nothing.
 func checkConfigured(dir string) error {
-	repos := read.ConfiguredRepos()
+	repos := fractoryhome.Repos()
 	if len(repos) == 0 {
 		return nil
 	}
 	names := make([]string, len(repos))
 	for i, repo := range repos {
-		if repo.Path == dir {
+		if repo == dir {
 			return nil
 		}
-		names[i] = repo.Path
+		names[i] = repo
 	}
 	return refuse("repoPath", "%q is not one of the factory's configured repositories: %s", dir, strings.Join(names, ", "))
 }
