@@ -54,6 +54,36 @@ func TestAIUsageHasNoSectionWithoutReadings(t *testing.T) {
 	}
 }
 
+func TestRowsCarryCostAndTokensAndEachLoginSumsTodayApart(t *testing.T) {
+	m := footModel(t)
+	m.rail = uirail.New(nil)
+	m.layout.width, m.layout.height = 120, 34
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.Local)
+	m.services.now = func() time.Time { return now }
+	m.workspace.sessions = []store.Session{
+		{ID: "w", Name: "work-one", Tool: "claude", Environment: "work", Status: "working"},
+		{ID: "x", Name: "work-two", Tool: "claude", Environment: "work", Status: "idle"},
+		{ID: "p", Name: "personal", Tool: "claude", Status: "idle"},
+	}
+	m.workspace.usageReadings = []store.UsageReading{{Login: "claude@work", Window: "five_hour", UsedPercent: 10, ResetsAt: now.Add(time.Hour), ReadAt: now}}
+	m.workspace.sessionUsage = map[string]store.SessionUsage{
+		"w": {SessionID: "w", Login: "claude@work", Tokens: 182000, CostUSD: 1.24, ReadAt: now},
+		"x": {SessionID: "x", Login: "claude@work", Tokens: -1, CostUSD: 2, ReadAt: now.Add(-time.Hour)},
+		"p": {SessionID: "p", Login: "claude", Tokens: 3000, CostUSD: 0.5, ReadAt: now.Add(-30 * time.Hour)},
+	}
+	m.rebuildRows()
+	frame := ansi.Strip(strings.Join(frameLines(m.railLines(90, m.listBodyHeight())), "\n"))
+	for _, want := range []string{"≈$1.24 · 182k", "≈$2.00 · tokens unavailable", "today ≈$3.24"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("missing %q:\n%s", want, frame)
+		}
+	}
+	// Yesterday's session is not today's total, and a Login with no limits still shows it.
+	if strings.Contains(frame, "today ≈$0.50") {
+		t.Fatalf("counted yesterday:\n%s", frame)
+	}
+}
+
 func TestOnlyClaudeRowsOfALoginNearItsLimitCarryTheMark(t *testing.T) {
 	m := footModel(t)
 	m.rail = uirail.New(nil)

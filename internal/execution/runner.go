@@ -61,6 +61,8 @@ type Snapshot struct {
 	BotProfiles []store.BotProfile
 	// UsageReadings are the stored Usage Window Readings, read on every pass.
 	UsageReadings []store.UsageReading
+	// SessionUsage is each session's latest cost and tokens, read on every pass.
+	SessionUsage []store.SessionUsage
 	// RebuildCheckout is the stored rebuild_checkout setting, read on every
 	// pass so one set from a shell shows the Rebuild chip without a restart.
 	RebuildCheckout        string

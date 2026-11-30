@@ -53,6 +53,9 @@ type Session struct {
 	// Babysitting is whether the session runs `fractory babysit` under its
 	// babysit Session Mark.
 	Babysitting bool
+	// Usage is the session's cost and tokens as its row shows them, empty
+	// for a tool that reports none.
+	Usage string
 	// LimitPercent is the fullest Usage Window of the session's Login once
 	// it is at 80% or more, and 0 below that; LimitGlyph is root's mark.
 	LimitPercent float64

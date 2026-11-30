@@ -20,9 +20,11 @@ func (m Model) UsageFolded() bool { return m.hostFolds[UsageFold] }
 // profile. Aged marks a Reading taken while none of its sessions runs; Age
 // then says how long ago.
 type UsageLogin struct {
-	Label   string
-	Aged    bool
-	Age     string
+	Label string
+	Aged  bool
+	Age   string
+	// Today is the Login's cost recorded today, already formatted.
+	Today   string
 	Windows []UsageWindow
 }
 
@@ -92,6 +94,9 @@ func (r renderer) usageBlocks() []Line {
 			text := pad + "    " + r.palette.subtle.Render(fmt.Sprintf("%-3s", w.Label)) + " " +
 				r.usageGauge(w.Percent, cells, color) + " " + lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(fmt.Sprintf("%3.0f%%", w.Percent)) + tail
 			lines = append(lines, Line{Text: ansi.Truncate(text, r.ctx.Width, "…")})
+		}
+		if login.Today != "" {
+			lines = append(lines, Line{Text: ansi.Truncate(pad+"    "+r.palette.subtle.Render("today "+login.Today), r.ctx.Width, "…")})
 		}
 	}
 	return append(lines, Line{})

@@ -562,6 +562,13 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 	if mark := r.limitMark(session); mark != "" && ansi.StringWidth(head)+2+ansi.StringWidth(meta)+1+ansi.StringWidth(mark) <= width-railGutter {
 		meta += " " + mark
 	}
+	// A narrow row drops the usage facts before it drops the state.
+	if facts := presentation.EscapeControlsInline(session.Usage); facts != "" {
+		facts = " · " + facts
+		if width-railGutter-ansi.StringWidth(head)-ansi.StringWidth(meta)-ansi.StringWidth(facts) >= 4 {
+			meta += metaStyle.Render(facts)
+		}
+	}
 	if r.ctx.ComfortableRows {
 		indent := pad + trail + "  " + strings.Repeat(" ", ansi.StringWidth(handle))
 		return withRowHandle(r.tallRow(session, head, meta, indent, selected, width, background), lead, handle)

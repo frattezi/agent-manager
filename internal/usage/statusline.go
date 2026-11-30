@@ -140,8 +140,18 @@ func Statusline(configDir string, stdin io.Reader, stdout, stderr io.Writer, now
 
 func record(configDir string, input []byte, sessionID string, now time.Time) error {
 	windows, err := ParseStatusline(input)
-	if err != nil || len(windows) == 0 || sessionID == "" {
+	if err != nil || sessionID == "" {
 		return err
+	}
+	var doc struct {
+		TranscriptPath string `json:"transcript_path"`
+		Cost           *struct {
+			TotalCostUSD *float64 `json:"total_cost_usd"`
+		} `json:"cost"`
+	}
+	_ = json.Unmarshal(input, &doc)
+	if len(windows) == 0 && (doc.Cost == nil || doc.Cost.TotalCostUSD == nil) {
+		return nil
 	}
 	st, err := store.Open(filepath.Join(configDir, "state.db"))
 	if err != nil {
@@ -153,6 +163,15 @@ func record(configDir string, input []byte, sessionID string, now time.Time) err
 		return err
 	}
 	login := Login(sess.Tool, sess.Environment)
+	if doc.Cost != nil && doc.Cost.TotalCostUSD != nil {
+		tokens := int64(-1)
+		if n, ok := TranscriptTokens(doc.TranscriptPath); ok {
+			tokens = n
+		}
+		if err := st.SetSessionUsage(store.SessionUsage{SessionID: sessionID, Login: login, Tokens: tokens, CostUSD: *doc.Cost.TotalCostUSD, ReadAt: now}); err != nil {
+			return err
+		}
+	}
 	readings := make([]store.UsageReading, len(windows))
 	for i, w := range windows {
 		readings[i] = store.UsageReading{Login: login, Window: w.Name, UsedPercent: w.UsedPercent, ResetsAt: w.ResetsAt, ReadAt: now}
