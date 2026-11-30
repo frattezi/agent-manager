@@ -48,6 +48,21 @@ func (r SendRequest) EffectCopy() uieffects.Request {
 
 func (r SendRequest) Run(s Services) (uieffects.Result, error) { return RunSend(s, r) }
 
+// RecordRequest writes a quick prompt to the Prompt History; Sent is false
+// for a prompt the bar closed on.
+type RecordRequest struct {
+	Text string
+	Sent bool
+}
+
+func (RecordRequest) EffectName() string { return "record prompt" }
+
+func (r RecordRequest) EffectCopy() uieffects.Request { return r }
+
+func (r RecordRequest) Run(s Services) (uieffects.Result, error) {
+	return nil, s.Store.RecordPrompt(r.Text, r.Sent)
+}
+
 // SendResult is what a send left: how far it got, the transport error, and
 // the error from recording a confirmed prompt on the row.
 type SendResult struct {

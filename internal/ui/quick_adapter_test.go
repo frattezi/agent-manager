@@ -1407,12 +1407,12 @@ func TestBlockedQuickSendsKeepUpdateResponsiveRunFIFOAndDrainOnQuit(t *testing.T
 	if first == nil {
 		t.Fatal("first send did not activate its effect")
 	}
-	if _, duplicate := m.submitQuick(); duplicate != nil || len(m.effects.Main.Pending) != 0 {
-		t.Fatalf("an Enter on the emptied bar queued a send: cmd=%v pending=%d", duplicate != nil, len(m.effects.Main.Pending))
+	if _, duplicate := m.submitQuick(); duplicate != nil || len(pendingWork(m)) != 0 {
+		t.Fatalf("an Enter on the emptied bar queued a send: cmd=%v pending=%d", duplicate != nil, len(pendingWork(m)))
 	}
 	m.quick().Input.SetValue("second")
-	if _, second := m.submitQuick(); second != nil || len(m.effects.Main.Pending) != 1 {
-		t.Fatalf("second send did not queue behind the first: cmd=%v pending=%d", second != nil, len(m.effects.Main.Pending))
+	if _, second := m.submitQuick(); second != nil || len(pendingWork(m)) != 1 {
+		t.Fatalf("second send did not queue behind the first: cmd=%v pending=%d", second != nil, len(pendingWork(m)))
 	}
 	m.quick().Input.SetValue("still typing")
 
@@ -1435,11 +1435,15 @@ func TestBlockedQuickSendsKeepUpdateResponsiveRunFIFOAndDrainOnQuit(t *testing.T
 	if got := m.quick().Input.Value(); got != "still typing" {
 		t.Fatalf("first completion replaced newer composer: %q", got)
 	}
-	if m.effects.Main.Active == nil {
-		t.Fatal("quit drain did not activate the queued quick send")
+	var quit tea.Cmd
+	for m.effects.Main.Active != nil {
+		var next tea.Cmd
+		updated, next = m.Update(m.effects.Main.Active.Command())
+		m = updated.(*Model)
+		if next != nil {
+			quit = next
+		}
 	}
-	updated, quit := m.Update(m.effects.Main.Active.Command())
-	m = updated.(*Model)
 	if len(calls) != 2 || calls[0] != "first" || calls[1] != "second" {
 		t.Fatalf("send order = %q", calls)
 	}

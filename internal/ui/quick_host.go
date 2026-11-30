@@ -79,7 +79,10 @@ func (h quickBarHost) ToggleWorktree() tea.Cmd { return h.m.toggleQuickWorktree(
 
 func (h quickBarHost) LoadCatalog(toolName string) tea.Cmd { return h.m.ensureCatalog(toolName) }
 
-func (h quickBarHost) Close() { h.m.closeQuick() }
+func (h quickBarHost) Close() tea.Cmd {
+	h.m.closeQuick()
+	return h.m.nextEffectCmd()
+}
 
 func (h quickBarHost) LoadSaved() tea.Cmd {
 	return uipersist.SavedCmd(h.m.services.store, uipersist.SavedForQuick, uint64(h.m.quick().Gen), 0)
@@ -87,6 +90,10 @@ func (h quickBarHost) LoadSaved() tea.Cmd {
 
 func (h quickBarHost) Send(text string) tea.Cmd {
 	if cmd, taken := h.m.remoteQuickSend(text); taken {
+		if cmd != nil {
+			h.m.recordQuickPrompt(text, true)
+			cmd = tea.Batch(cmd, h.m.nextEffectCmd())
+		}
 		return cmd
 	}
 	entry, _ := h.m.selectedRow()
@@ -96,15 +103,22 @@ func (h quickBarHost) Send(text string) tea.Cmd {
 		ComposerGen: q.Gen,
 		Text:        text,
 	})
+	h.m.recordQuickPrompt(text, true)
 	h.m.clearErr()
 	return h.m.nextEffectCmd()
 }
 
 func (h quickBarHost) Spawn(request spawn.Request) tea.Cmd {
 	if cmd, taken := h.m.remoteQuickSpawn(request); taken {
+		if cmd != nil {
+			h.m.recordQuickPrompt(request.Prompt, true)
+			cmd = tea.Batch(cmd, h.m.nextEffectCmd())
+		}
 		return cmd
 	}
-	return h.m.dispatchQuickSpawn(h.m.quickSpawnRequest(request), systemDirectoryPreflight{git: h.m.services.gitDrv})
+	cmd := h.m.dispatchQuickSpawn(h.m.quickSpawnRequest(request), systemDirectoryPreflight{git: h.m.services.gitDrv})
+	h.m.recordQuickPrompt(request.Prompt, true)
+	return tea.Batch(cmd, h.m.nextEffectCmd())
 }
 
 var _ uiquick.Effects = quickBarHost{}
