@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "repoPath": "/home/owner/documentario-de-rua",
+  "updatedAt": "2026-11-30T12:58:00.470Z",
+  "tickets": [
+    {
+      "ref": "github:frattezi/documentario-de-rua#10",
+      "title": "The parity gate: allowlisted content parity and screenshot baselines",
+      "status": "done",
+      "blockedBy": [],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/10",
+      "updatedAt": "2026-11-27T00:37:49Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#9",
+      "title": "The law section",
+      "status": "done",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#8"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/9",
+      "updatedAt": "2026-11-26T21:26:20Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#8",
+      "title": "Diego's wall and the overpass timeline",
+      "status": "done",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#7"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/8",
+      "updatedAt": "2026-11-26T21:16:08Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#7",
+      "title": "The five Voices",
+      "status": "done",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#6"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/7",
+      "updatedAt": "2026-11-26T21:01:36Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#6",
+      "title": "The film: synopsis and credits",
+      "status": "done",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#5"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/6",
+      "updatedAt": "2026-11-26T20:48:12Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#5",
+      "title": "Support section with PIX copy",
+      "status": "done",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#4"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/5",
+      "updatedAt": "2026-11-26T18:40:57Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#4",
+      "title": "\"Mais histórias da rua\" channel section",
+      "status": "done",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#3"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/4",
+      "updatedAt": "2026-11-26T16:44:17Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#3",
+      "title": "Hero with the film player",
+      "status": "done",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#2"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/3",
+      "updatedAt": "2026-11-26T16:50:55Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#2",
+      "title": "Design tokens, header and footer",
+      "status": "in_review",
+      "blockedBy": [
+        "github:frattezi/documentario-de-rua#1"
+      ],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/2",
+      "updatedAt": "2026-11-26T18:28:46Z"
+    },
+    {
+      "ref": "github:frattezi/documentario-de-rua#1",
+      "title": "Astro static project that builds in the sandbox",
+      "status": "done",
+      "blockedBy": [],
+      "url": "https://github.com/frattezi/documentario-de-rua/issues/1",
+      "updatedAt": "2026-11-26T16:54:23Z"
+    }
+  ]
+}

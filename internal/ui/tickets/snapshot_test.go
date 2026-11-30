@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -85,5 +86,23 @@ func TestReadFailureKeepsTicketsAndMarksTheReadingOld(t *testing.T) {
 	}
 	if !Stale(s, s.UpdatedAt.Add(time.Second)) {
 		t.Fatal("a snapshot with a read failure is not marked old")
+	}
+}
+
+func TestParseDecodesAFileFractoryWrote(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile("testdata/documentario-de-rua.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Name() != "documentario-de-rua" || len(s.Tickets) != 10 || s.ReadFailure != nil {
+		t.Fatalf("snapshot = %+v", s)
+	}
+	if got := s.Counts(); got[3] != 1 || got[4] != 9 {
+		t.Fatalf("Counts = %v", got)
 	}
 }
