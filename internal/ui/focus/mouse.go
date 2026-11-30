@@ -144,6 +144,7 @@ func (m *Model) Mouse(msg tea.MouseMsg, ctx MouseContext) MouseResult {
 		}
 		if row, col, ok := m.paneCell(msg.X, msg.Y); ok {
 			m.selection.headRow, m.selection.headCol = row, col
+			m.expandSelection()
 		}
 
 	case tea.MouseActionRelease:
@@ -322,8 +323,15 @@ func (m *Model) expandSelection() {
 	line := m.frame.lines[m.selection.anchorRow]
 	switch m.selection.granule {
 	case selectLine:
-		m.selection.anchorCol = 0
-		m.selection.headCol = ansi.StringWidth(line)
+		headWidth := 0
+		if m.selection.headRow < len(m.frame.lines) {
+			headWidth = ansi.StringWidth(m.frame.lines[m.selection.headRow])
+		}
+		if m.selection.headRow >= m.selection.anchorRow {
+			m.selection.anchorCol, m.selection.headCol = 0, headWidth
+		} else {
+			m.selection.anchorCol, m.selection.headCol = ansi.StringWidth(line), 0
+		}
 	case selectWord:
 		m.selection.anchorCol, m.selection.headCol = wordBounds(line, m.selection.anchorCol)
 	}
@@ -364,11 +372,27 @@ func (m Model) selectionText() string {
 		return ""
 	}
 	startRow, _, endRow, _ := m.selection.selectionRange()
+	indent := -1
+	for row := startRow; row <= endRow && row < len(m.frame.lines); row++ {
+		line := m.frame.lines[row]
+		plain := ansi.Strip(line)
+		if strings.TrimSpace(plain) == "" {
+			continue
+		}
+		if n := len(plain) - len(strings.TrimLeft(plain, " ")); indent < 0 || n < indent {
+			indent = n
+		}
+	}
 	var out []string
 	for row := startRow; row <= endRow && row < len(m.frame.lines); row++ {
 		line := m.frame.lines[row]
 		start, end, ok := m.selectionSpan(row, ansi.StringWidth(line))
 		if !ok {
+			out = append(out, "")
+			continue
+		}
+		start = max(start, indent)
+		if start >= end {
 			out = append(out, "")
 			continue
 		}
