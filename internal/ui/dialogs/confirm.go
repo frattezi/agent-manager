@@ -30,6 +30,9 @@ const (
 	// ConfirmDeleteAutomation deletes a stored Automation; the root's
 	// pending request names it.
 	ConfirmDeleteAutomation ConfirmAction = "delete automation"
+	// ConfirmRemoveWorktree removes an open worktree; the root's pending
+	// request names it.
+	ConfirmRemoveWorktree ConfirmAction = "remove worktree"
 )
 
 // Confirm is the question a captured lifecycle request asks before it runs:
@@ -81,6 +84,8 @@ func (c Confirm) Title(mode presentation.GlyphMode) string {
 		return g.DeleteGlyph + " Remove connection"
 	case ConfirmDeleteAutomation:
 		return g.DeleteGlyph + " Delete Automation"
+	case ConfirmRemoveWorktree:
+		return g.DeleteGlyph + " Remove worktree"
 	default:
 		return g.DeleteGlyph + " Delete " + subject
 	}
@@ -91,7 +96,7 @@ func (c Confirm) Title(mode presentation.GlyphMode) string {
 func (c Confirm) Destructive() bool {
 	return c.Action == ConfirmKill || c.Action == ConfirmDelete ||
 		c.Action == ConfirmRestart || c.Action == ConfirmArchive || c.Action == ConfirmRemoveConnection ||
-		c.Action == ConfirmDeleteAutomation
+		c.Action == ConfirmDeleteAutomation || c.Action == ConfirmRemoveWorktree
 }
 
 func (c Confirm) Answer() string {
@@ -106,7 +111,7 @@ func (c Confirm) Answer() string {
 		return "restart"
 	case ConfirmRevive:
 		return "revive"
-	case ConfirmRemoveConnection:
+	case ConfirmRemoveConnection, ConfirmRemoveWorktree:
 		return "remove"
 	}
 	return "delete"

@@ -21,7 +21,15 @@ type overviewStop struct {
 	RunID string
 	// Number and Stage are the Ticket as the row writes it.
 	Number, Stage string
+	// Lane is a Worktrees lane's line. A worktree row has a Path, and carries
+	// its repository, branch, Ticket and the Run that names it.
+	Lane               bool
+	Repo, Path, Branch string
+	Ref                string
 }
+
+// isRow is true where the row keys step: a work row or a worktree row.
+func (s overviewStop) isRow() bool { return s.Work || s.Path != "" }
 
 // overviewCursor is the Overview's own cursor, a region of the base screen.
 // It lives in memory only: a restart opens on the rail.
@@ -47,6 +55,12 @@ func overviewStops(drawing uioverview.Drawing, offset int) []overviewStop {
 	}
 	for _, row := range drawing.Rows {
 		stops = append(stops, overviewStop{Row: row.Row + offset, Key: row.Key, Topic: row.Topic, Work: true, RunID: row.RunID, Number: row.Number, Stage: row.Stage})
+	}
+	for _, lane := range drawing.Lanes {
+		stops = append(stops, overviewStop{Row: lane.Row + offset, Key: lane.Key, Topic: lane.Key, Lane: true})
+	}
+	for _, row := range drawing.Worktrees {
+		stops = append(stops, overviewStop{Row: row.Row + offset, Key: row.Key, Topic: row.Lane, RunID: row.RunID, Ref: row.Ref, Repo: row.Repo, Path: row.Path, Branch: row.Branch})
 	}
 	slices.SortStableFunc(stops, func(a, b overviewStop) int { return a.Row - b.Row })
 	return stops
@@ -88,12 +102,12 @@ func (m *Model) stepCursorRow(dir int) {
 	}
 	stops := m.workspace.overview.cursor.stops
 	for i := at + dir; i >= 0 && i < len(stops); i += dir {
-		if stops[i].Work {
+		if stops[i].isRow() {
 			m.moveCursorTo(stops[i])
 			return
 		}
 	}
-	if !stop.Work {
+	if !stop.isRow() {
 		m.moveCursorTo(stop)
 	}
 }
@@ -107,7 +121,7 @@ func (m *Model) stepCursorTopic(dir int) {
 	}
 	stops := m.workspace.overview.cursor.stops
 	for i := at + dir; i >= 0 && i < len(stops); i += dir {
-		if !stops[i].Work && (dir > 0 || stops[i].Key != stop.Key) {
+		if !stops[i].isRow() && (dir > 0 || stops[i].Key != stop.Key) {
 			m.moveCursorTo(stops[i])
 			return
 		}
@@ -122,6 +136,10 @@ func (m *Model) foldCursorTopic() tea.Cmd {
 		return nil
 	}
 	m.workspace.overview.cursor.key = stop.Topic
+	if stop.Lane || stop.Path != "" {
+		m.toggleWorktreeLane(stop.Topic)
+		return nil
+	}
 	return m.foldTopics(!m.workspace.overview.folded[stop.Topic], stop.Topic)
 }
 
@@ -155,6 +173,11 @@ func (m *Model) overviewCursorKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if !ok {
 		return nil, false
 	}
+	if stop.Path != "" {
+		if cmd, ok := m.worktreeRowKey(stop, action); ok {
+			return cmd, true
+		}
+	}
 	run, onRun := m.selectedRun()
 	switch action {
 	case keybind.Up:
@@ -168,7 +191,7 @@ func (m *Model) overviewCursorKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		}
 		return m.foldCursorTopic(), true
 	case keybind.Open, keybind.Attach:
-		if !stop.Work {
+		if !stop.isRow() {
 			return m.foldCursorTopic(), true
 		}
 		if onRun {
@@ -198,7 +221,11 @@ func (m *Model) overviewCursorClick(row int) (tea.Cmd, bool) {
 			continue
 		}
 		cursor.inside, cursor.key = true, stop.Key
-		if !stop.Work {
+		if stop.Lane {
+			m.toggleWorktreeLane(stop.Key)
+			return nil, true
+		}
+		if !stop.isRow() {
 			return m.foldTopics(!state.folded[stop.Key], stop.Key), true
 		}
 		return nil, true
@@ -216,6 +243,9 @@ func (m *Model) overviewLegend() (legendSection, bool) {
 	stop, _, ok := m.cursorStop()
 	if !ok {
 		return legendSection{}, false
+	}
+	if stop.Lane || stop.Path != "" {
+		return m.worktreeLegend(stop), true
 	}
 	var pairs [][2]string
 	title := "Topic"

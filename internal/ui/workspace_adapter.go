@@ -44,6 +44,8 @@ type workspace struct {
 	surfaces surfacesState
 	// marks is each session's live Session Marks.
 	marks marksState
+	// worktrees is the open worktrees of the repositories the Runs name.
+	worktrees worktreesState
 	// tmuxSocket is the server the last poll read panes from; rows stamped
 	// with another server belong to a manager running against it, and rows
 	// stamped by none belong to whichever manager holds the store.

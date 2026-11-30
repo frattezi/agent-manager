@@ -48,7 +48,7 @@ func columns(width int) (tree int, stage, detail bool) {
 
 // project draws one Project: its header, its stage counts and its topics. d
 // collects the topic lines, at their row in d.
-func (p painter) project(project Project, folded map[string]bool, showFinished bool, width int, d *Drawing) []string {
+func (p painter) project(project Project, folded map[string]bool, open map[string]bool, showFinished bool, width int, d *Drawing) []string {
 	header := p.fg(p.palette.Bright).Bold(true).Render(project.Name) + "  " + p.badge(project.Mode)
 	var facts []string
 	if project.Base != "" {
@@ -65,7 +65,7 @@ func (p painter) project(project Project, folded map[string]bool, showFinished b
 	}
 	rows := []string{fit(header, width), fit(p.stages(project), width)}
 	if len(project.Topics) == 0 {
-		return append(rows, p.label("  no unfinished work"))
+		rows = append(rows, p.label("  no unfinished work"))
 	}
 	for _, topic := range project.Topics {
 		d.Topics = append(d.Topics, TopicLine{Row: len(d.Lines) + len(rows), Key: topic.Key})
@@ -92,7 +92,7 @@ func (p painter) project(project Project, folded map[string]bool, showFinished b
 			d.Rows = slices.DeleteFunc(d.Rows, func(row WorkRow) bool { return row.Row >= len(d.Lines)+len(rows) })
 		}
 	}
-	return rows
+	return append(rows, p.worktreeLane(project.Worktrees, open[project.Worktrees.Key], width, len(d.Lines)+len(rows), d)...)
 }
 
 func (p painter) topicLine(topic Topic, folded bool, width int) string {

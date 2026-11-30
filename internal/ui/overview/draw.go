@@ -31,6 +31,26 @@ type Drawing struct {
 	Topics []TopicLine
 	// Rows are the work rows drawn, the places the cursor can stand.
 	Rows []WorkRow
+	// Lanes are the Worktrees lanes drawn and Worktrees their open rows.
+	Lanes     []LaneLine
+	Worktrees []WorktreeRow
+}
+
+// LaneLine is a Worktrees lane's line in a Drawing, so a click on it can open
+// or fold the lane.
+type LaneLine struct {
+	Row int
+	Key string
+}
+
+// WorktreeRow is an open worktree's row in a Drawing.
+type WorktreeRow struct {
+	Row                int
+	Key, Lane          string
+	Repo, Path, Branch string
+	Ticket             string
+	Ref, RunID         string
+	Session            string
 }
 
 // WorkRow is a Ticket's work row in a Drawing. Key names it across redraws.
@@ -104,7 +124,7 @@ func Draw(o Runs, width int, windowKey string, mode presentation.GlyphMode, pale
 		return d
 	}
 	for _, project := range o.Projects {
-		d.Lines = append(d.Lines, p.project(project, o.Folded, o.ShowFinished, inner, &d)...)
+		d.Lines = append(d.Lines, p.project(project, o.Folded, o.OpenLanes, o.ShowFinished, inner, &d)...)
 		d.Lines = append(d.Lines, "")
 	}
 	return d
