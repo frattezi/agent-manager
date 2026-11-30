@@ -157,14 +157,13 @@ its own tests. The root adapter is `tickets_adapter*.go`, and `tickets` is added
 
 - `version`, pinned to 1
 - `repoPath`, the absolute checkout the Project is named from
-- `source`, the kind of ticket source the reading came from
-- `takenAt`, the instant Fractory read the ticket source
+- `updatedAt`, when the tickets were last read successfully, and an optional `readFailure` `{at, message}`
 - `tickets`, each carrying `ref`, `title`, `url`, `status`
   (`backlog` | `ready` | `in_progress` | `in_review` | `done`), `updatedAt`, `blockedBy`,
-  an optional `parent`, and an optional `specPath` Fractory resolved from the Ticket body
+  and an optional `parent`
 
 A document whose version is not 1 is skipped with a reason, as is one missing `repoPath`,
-`takenAt` or a Ticket's `ref` or `status`. Unknown fields are ignored, so Fractory can
+`updatedAt` or a Ticket's `ref` or `status`. Unknown fields are ignored, so Fractory can
 extend the contract without a manager release. Fractory owns the schema in its
 `src/contracts/`; the Go side mirrors it pinned to the version it reads — the arrangement
 [ADR 0004](../adr/0004-automations-configured-here-executed-by-fractory.md) already

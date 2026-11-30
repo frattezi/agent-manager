@@ -137,7 +137,7 @@ func TestDrawTopicsFromTheSnapshotAndFolds(t *testing.T) {
 		}),
 		run("3", "o/api#3", "api", runs.StatusQueued, 2*time.Hour, func(r *runs.Record) { r.Title = "Loose work" }),
 	}
-	snap := tickets.Snapshot{Version: 1, RepoPath: "/src/api", TakenAt: now, Tickets: []tickets.Ticket{
+	snap := tickets.Snapshot{Version: 1, RepoPath: "/src/api", UpdatedAt: now, Tickets: []tickets.Ticket{
 		{Ref: "o/api#10", Title: "The epic", Status: "in_progress"},
 		{Ref: "o/api#1", Status: "in_progress", Parent: "o/api#10"},
 		{Ref: "o/api#2", Status: "ready", Parent: "o/api#10"},

@@ -18,7 +18,7 @@ func TestProjectHeaderShowsStageCountsOrSaysTheBoardIsUnknown(t *testing.T) {
 		run("1", "o/api#1", "api", runs.StatusRunning, time.Minute, nil),
 		run("2", "o/web#1", "web", runs.StatusRunning, time.Minute, nil),
 	}
-	snap := tickets.Snapshot{RepoPath: "/code/api", TakenAt: now.Add(-time.Hour), Tickets: []tickets.Ticket{
+	snap := tickets.Snapshot{RepoPath: "/code/api", UpdatedAt: now.Add(-time.Hour), Tickets: []tickets.Ticket{
 		{Ref: "o/api#1", Status: "ready"}, {Ref: "o/api#2", Status: "ready"}, {Ref: "o/api#3", Status: "done"},
 	}}
 	o := WithBoards(Compute(list, WindowAll, now, nil, nil), []tickets.Snapshot{snap}, now)

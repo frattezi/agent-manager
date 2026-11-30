@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const fixture = `{"version":1,"repoPath":"/code/agent-manager","source":"github","takenAt":"2026-11-29T12:00:00.000Z","tickets":[{"ref":"o/r#1","title":"t","url":"u","status":"ready","updatedAt":"2026-11-29T12:00:00Z","blockedBy":[]}]}`
+const fixture = `{"version":1,"repoPath":"/code/agent-manager","updatedAt":"2026-11-29T12:00:00.000Z","tickets":[{"ref":"o/r#1","title":"t","url":"u","status":"ready","updatedAt":"2026-11-29T12:00:00Z","blockedBy":[]}]}`
 
 func TestLoadReadsEveryJSONDocumentAndNamesWhatItSkips(t *testing.T) {
 	t.Parallel()
@@ -18,7 +18,7 @@ func TestLoadReadsEveryJSONDocumentAndNamesWhatItSkips(t *testing.T) {
 	}
 	write("any-name.json", fixture)
 	write("broken.json", "{")
-	write("future.json", `{"version":2,"repoPath":"/a","takenAt":"2026-11-29T12:00:00Z","tickets":[]}`)
+	write("future.json", `{"version":2,"repoPath":"/a","updatedAt":"2026-11-29T12:00:00Z","tickets":[]}`)
 	write("notes.txt", "ignored")
 	got, skipped := Load(dir)
 	if len(got) != 1 || got[0].Name() != "agent-manager" || len(skipped) != 2 {
