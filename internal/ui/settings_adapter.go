@@ -305,6 +305,13 @@ func (m *Model) routeSettingsMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		m.applyEditorsProbe(msg)
 		return routed(m, nil)
 
+	case uipersist.HistoryMsg:
+		if q, ok := m.quickFor(int(msg.Gen)); ok {
+			cmd := q.LoadHistory(m.quickBarHost(), quickHistoryRows(msg.Rows), msg.Err)
+			return routed(m, cmd)
+		}
+		return routed(m, nil)
+
 	case uipersist.SavedMsg:
 		m.handleSavedPromptsLoaded(msg)
 		return routed(m, nil)

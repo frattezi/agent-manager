@@ -88,6 +88,10 @@ func (h quickBarHost) LoadSaved() tea.Cmd {
 	return uipersist.SavedCmd(h.m.services.store, uipersist.SavedForQuick, uint64(h.m.quick().Gen), 0)
 }
 
+func (h quickBarHost) LoadHistory() tea.Cmd {
+	return uipersist.HistoryCmd(h.m.services.store, uint64(h.m.quick().Gen))
+}
+
 func (h quickBarHost) Send(text string) tea.Cmd {
 	if cmd, taken := h.m.remoteQuickSend(text); taken {
 		if cmd != nil {

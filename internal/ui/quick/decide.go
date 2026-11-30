@@ -17,6 +17,7 @@ type Effects interface {
 	LoadCatalog(toolName string) tea.Cmd
 	Close() tea.Cmd
 	LoadSaved() tea.Cmd
+	LoadHistory() tea.Cmd
 	Send(text string) tea.Cmd
 	Spawn(request spawn.Request) tea.Cmd
 }
@@ -44,6 +45,8 @@ func Execute(h Effects, q *Surface, request Request, cmd tea.Cmd) tea.Cmd {
 		follow = h.Spawn(*request.Spawn)
 	case request.LoadSaved:
 		follow = h.LoadSaved()
+	case request.LoadHistory:
+		follow = h.LoadHistory()
 	case request.InsertSaved != nil:
 		q.InsertSaved(*request.InsertSaved)
 	}

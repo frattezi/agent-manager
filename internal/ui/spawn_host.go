@@ -118,6 +118,10 @@ func (p promptBox) Pasting() bool { return p.c.Pasting() }
 
 func (p promptBox) Message() string { return p.c.Message() }
 
+func (p promptBox) Text() string { return p.c.Input.Value() }
+
+func (p promptBox) Replace(text string) { p.c.Replace(text) }
+
 // spawnStyles copies the active theme for one paint.
 func (m *Model) spawnStyles() spawn.Styles {
 	return spawn.Styles{
