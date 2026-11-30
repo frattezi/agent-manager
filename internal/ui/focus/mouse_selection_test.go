@@ -1,6 +1,10 @@
 package focus
 
 import (
+	"strings"
+	"unicode/utf8"
+
+	"github.com/charmbracelet/lipgloss"
 	"testing"
 	"time"
 
@@ -203,6 +207,84 @@ func TestTripleClickDragSelectsWholeRows(t *testing.T) {
 			if got := model.selectionText(); got != tc.want {
 				t.Fatalf("mouse=%v %s copied %q", mouse, tc.name, got)
 			}
+		}
+	}
+}
+
+func TestBlankRowsStayAndDoNotCountTowardIndent(t *testing.T) {
+	lines := []string{"    a", "", "   ", "      b"}
+	model := mouseModel(t, lines, 40, PaneUpdate{})
+	ctx := mouseContext(time.Unix(190, 0), len(lines))
+	model.Mouse(leftPress(model.frame.box.X, 5), ctx)
+	model.Mouse(leftMotion(model.frame.box.X+30, 8), ctx)
+	if got := model.selectionText(); got != "a\n\n\n  b" {
+		t.Fatalf("copied %q", got)
+	}
+}
+
+func TestIndentedWideAndCombiningCharactersCopyWhole(t *testing.T) {
+	lines := []string{"  日本語 x", "    école 👍🏽", "  ok"}
+	model := mouseModel(t, lines, 40, PaneUpdate{})
+	ctx := mouseContext(time.Unix(200, 0), len(lines))
+	model.Mouse(leftPress(model.frame.box.X, 5), ctx)
+	model.Mouse(leftMotion(model.frame.box.X+30, 7), ctx)
+	if got := model.selectionText(); got != "日本語 x\n  école 👍🏽\nok" {
+		t.Fatalf("copied %q", got)
+	}
+}
+
+func TestCopiedCountMatchesTextWithoutIndent(t *testing.T) {
+	model := mouseModel(t, []string{"    日本 é", "      go"}, 40, PaneUpdate{})
+	ctx := mouseContext(time.Unix(210, 0), 2)
+	model.Mouse(leftPress(model.frame.box.X, 5), ctx)
+	model.Mouse(leftMotion(model.frame.box.X+30, 6), ctx)
+	result := model.Mouse(leftRelease(model.frame.box.X+30, 6), ctx)
+	if result.Copy == nil || result.Copy.Text != "日本 é\n  go" {
+		t.Fatalf("copy request %+v", result.Copy)
+	}
+	chars := utf8.RuneCountInString(result.Copy.Text)
+	if !model.ApplyCopied(result.Copy.Generation, chars) {
+		t.Fatal("copy confirmation rejected")
+	}
+	if got := model.Status().CopiedChars; got != chars || chars != 9 {
+		t.Fatalf("status reports %d, text has %d", got, chars)
+	}
+}
+
+func TestTripleClickDragHighlightCoversCopiedRows(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		pressY, toY int
+	}{{"down", 5, 7}, {"up", 7, 5}} {
+		lines := []string{"  one", "    two", "  three", "  four"}
+		model := mouseModel(t, lines, 40, PaneUpdate{})
+		ctx := mouseContext(time.Unix(220, 0), len(lines))
+		x := model.frame.box.X + 3
+		model.Mouse(leftPress(x, tc.pressY), ctx)
+		model.Mouse(leftRelease(x, tc.pressY), ctx)
+		model.Mouse(leftPress(x, tc.pressY), ctx)
+		model.Mouse(leftRelease(x, tc.pressY), ctx)
+		model.Mouse(leftPress(x, tc.pressY), ctx)
+		model.Mouse(leftMotion(model.frame.box.X+30, tc.toY), ctx)
+
+		mark := lipgloss.NewStyle().Transform(func(s string) string { return "[" + s + "]" })
+		frame := model.PrepareFrame(FrameContext{
+			Preview: strings.Join(lines, "\n") + "\n", Width: 40, Height: len(lines),
+			OriginX: testOriginX, OriginY: testOriginY, CaretRow: -1,
+			CursorStyle: lipgloss.NewStyle(), SelectionStyle: mark,
+		})
+		var highlighted []string
+		for _, row := range frame.Rows {
+			if i := strings.Index(row, "["); i >= 0 {
+				highlighted = append(highlighted, strings.TrimSpace(row[i+1:strings.Index(row, "]")]))
+			}
+		}
+		var copied []string
+		for _, row := range strings.Split(model.selectionText(), "\n") {
+			copied = append(copied, strings.TrimSpace(row))
+		}
+		if got, want := strings.Join(highlighted, "|"), strings.Join(copied, "|"); got != want || got != "one|two|three" {
+			t.Fatalf("%s: highlighted %q, copied %q", tc.name, got, want)
 		}
 	}
 }
