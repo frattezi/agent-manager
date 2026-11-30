@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/ui/pullrequests/read"
 	"github.com/google/uuid"
 )
 
@@ -66,7 +67,52 @@ func (c Config) Admit(tools []string) error {
 	if err := c.Validate(tools); err != nil {
 		return err
 	}
-	return checkRepository(c.RepoPath)
+	if err := checkConfigured(c.RepoPath); err != nil {
+		return err
+	}
+	if err := checkRepository(c.RepoPath); err != nil {
+		return err
+	}
+	return checkEntryPoint(c.RepoPath, c.Entry)
+}
+
+// checkEntryPoint mirrors Fractory's assertEntryPoint: a file inside the
+// repository, written relative to it. The worktree is not visible here, so
+// the file is looked for under repoPath.
+func checkEntryPoint(repo, entry string) error {
+	entry = strings.TrimSpace(entry)
+	want := "; it wants a committed file path relative to the repository (an agent Automation runs a committed prompt file, not a slash command)"
+	if strings.HasPrefix(entry, "/") && !strings.Contains(entry[1:], "/") {
+		return refuse("entryPoint", "%q looks like a slash command"+want, entry)
+	}
+	if filepath.IsAbs(entry) {
+		return refuse("entryPoint", "%q is an absolute path"+want, entry)
+	}
+	rel := filepath.Clean(entry)
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return refuse("entryPoint", "%q escapes the repository"+want, entry)
+	}
+	if info, err := os.Stat(filepath.Join(repo, rel)); err != nil || !info.Mode().IsRegular() {
+		return refuse("entryPoint", "%q is not a file in %s"+want, entry, repo)
+	}
+	return nil
+}
+
+// checkConfigured refuses a repoPath Fractory's config.json does not list,
+// compared as written. An unreadable or empty list decides nothing.
+func checkConfigured(dir string) error {
+	repos := read.ConfiguredRepos()
+	if len(repos) == 0 {
+		return nil
+	}
+	names := make([]string, len(repos))
+	for i, repo := range repos {
+		if repo.Path == dir {
+			return nil
+		}
+		names[i] = repo.Path
+	}
+	return refuse("repoPath", "%q is not one of the factory's configured repositories: %s", dir, strings.Join(names, ", "))
 }
 
 // checkRepository refuses a directory without a readable .fractory.json,

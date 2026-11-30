@@ -23,6 +23,12 @@ func fractoryRepoDir(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(repo, ".fractory.json"), []byte(`{"mode":"work"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(repo, "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "prompts", "weekly.md"), []byte("go\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return repo
 }
 
@@ -183,6 +189,7 @@ func TestAutomationDialogRefusesWhatCouldNeverRunAgainstItsField(t *testing.T) {
 	}{
 		"malformed cron":            {uiautomationsform.CronField, func(*testing.T) string { return "every monday" }, "want 5"},
 		"missing entry point":       {uiautomationsform.EntryField, func(*testing.T) string { return "" }, "entry is empty"},
+		"slash command entry":       {uiautomationsform.EntryField, func(*testing.T) string { return "/accountant-documents" }, "slash command"},
 		"not a Fractory repository": {uiautomationsform.DirField, func(t *testing.T) string { return t.TempDir() }, "not a Fractory repository"},
 	} {
 		t.Run(name, func(t *testing.T) {

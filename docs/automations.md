@@ -22,7 +22,10 @@ Three consequences are worth knowing before you create one:
 
 - **Every Automation needs a Fractory repository.** The directory is refused unless it holds
   a readable `.fractory.json` object: that is where Fractory reads the image and the rules a
-  firing needs.
+  firing needs. When Fractory's `config.json` lists repositories, the directory must be one
+  of them, written the same way.
+- **The entry is a committed file.** A path relative to the repository that names an existing
+  file: an agent Automation runs a prompt file, not a slash command.
 - **Nothing fires while the manager is closed.** The clock is the manager process. There is
   no launchd agent, no systemd timer and no `crontab` entry. An instant missed overnight
   fires **once** when the manager next opens, not once per instant missed.

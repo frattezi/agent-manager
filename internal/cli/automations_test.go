@@ -20,6 +20,12 @@ func automationDoc(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(repo, ".fractory.json"), []byte(`{"mode":"work"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(repo, "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "prompts", "weekly.md"), []byte("go\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return automationDocAt(repo)
 }
 
@@ -265,4 +271,14 @@ func compactJSON(t *testing.T, data []byte) []byte {
 		t.Fatal(err)
 	}
 	return out.Bytes()
+}
+
+func TestAutomationsAddRefusesASlashCommandEntryPoint(t *testing.T) {
+	configDir := t.TempDir()
+	doc := strings.Replace(automationDoc(t), `"entryPoint":"prompts/weekly.md"`, `"entryPoint":"/accountant-documents"`, 1)
+	var out bytes.Buffer
+	err := runAutomationsAdd(&out, strings.NewReader(doc), nil, configDir, automationNow)
+	if err == nil || !strings.HasPrefix(err.Error(), "entryPoint: ") || !strings.Contains(err.Error(), "committed file path relative to the repository") {
+		t.Fatalf("add = %v, want a refusal naming entryPoint", err)
+	}
 }
