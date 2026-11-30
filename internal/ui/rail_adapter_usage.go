@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"sort"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/status"
@@ -12,7 +13,7 @@ import (
 // railUsage is each Login's Usage Windows for the AI usage section. A Login
 // no session of runs shows its last Reading aged in place.
 func (m *Model) railUsage() []rail.UsageLogin {
-	if m.prefs.hideUsage || m.prefs.fullLayout || len(m.workspace.usageReadings) == 0 && len(m.workspace.sessionUsage) == 0 {
+	if m.prefs.hideUsage || m.prefs.fullLayout || len(m.workspace.usageReadings) == 0 && len(m.workspace.sessionUsage) == 0 && len(m.workspace.opencodeUsage) == 0 {
 		return nil
 	}
 	now := time.Now()
@@ -50,6 +51,8 @@ func (m *Model) railUsage() []rail.UsageLogin {
 			logins[i].Today = usage.CostLabel(cost)
 		}
 	}
+	logins = append(logins, m.opencodeLogins(now, running)...)
+	sort.SliceStable(logins, func(i, j int) bool { return logins[i].Label < logins[j].Label })
 	return logins
 }
 

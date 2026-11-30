@@ -13,6 +13,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/tmux"
+	"github.com/YoanWai/agent-manager/internal/usage"
 )
 
 type services struct {
@@ -43,6 +44,8 @@ type services struct {
 	now func() time.Time
 	// quick-send seams are captured with an accepted effect. Tests use them
 	// to hold transport without blocking Bubble Tea's Update loop.
+	// opencodeStats asks OpenCode for a Login's day total; nil runs the CLI.
+	opencodeStats      func(map[string]string) (usage.Totals, error)
 	quickSessionExists func(*tmux.Driver, string) (bool, error)
 	quickSendText      func(*tmux.Driver, string, string) (tmux.SendResult, error)
 }

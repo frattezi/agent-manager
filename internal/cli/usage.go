@@ -50,7 +50,15 @@ type usageLoginRecord struct {
 	Windows  []usageWindowRecord  `json:"windows"`
 	Sessions []usageSessionRecord `json:"sessions"`
 	TodayUSD float64              `json:"today_usd"`
+	// Limits and TodayTokens are OpenCode's: it has no documented limits
+	// interface, and stats gives the day's tokens beside its cost.
+	Limits      string `json:"limits,omitempty"`
+	TodayTokens *int64 `json:"today_tokens,omitempty"`
+	Unavailable string `json:"unavailable,omitempty"`
 }
+
+// opencodeStats asks OpenCode for a Login's day total; a seam for tests.
+var opencodeStats = usage.OpencodeStats
 
 func runUsage(out io.Writer, args []string, configDir string, now time.Time) error {
 	set := newFlagSet(usageUsage)
@@ -99,6 +107,30 @@ func runUsage(out io.Writer, args []string, configDir string, now time.Time) err
 		last := loginOf(r.Login)
 		last.Windows = append(last.Windows, usageWindowRecord{Window: r.Window, Label: usage.WindowLabel(r.Window), UsedPercent: r.UsedPercent, ResetsAt: r.ResetsAt, ReadAt: r.ReadAt})
 	}
+	sessionList, err := st.ListSessions(true)
+	if err != nil {
+		return err
+	}
+	asked := map[string]bool{}
+	for _, sess := range sessionList {
+		name := usage.Login(sess.Tool, sess.Environment)
+		if sess.Tool != "opencode" || asked[name] {
+			continue
+		}
+		asked[name] = true
+		login := loginOf(name)
+		login.Limits = "limits not supported"
+		vars, err := st.LaunchEnv(sess.Environment)
+		var totals usage.Totals
+		if err == nil {
+			totals, err = opencodeStats(vars)
+		}
+		if err != nil {
+			login.Unavailable = err.Error()
+			continue
+		}
+		login.TodayUSD, login.TodayTokens = totals.CostUSD, &totals.Tokens
+	}
 	if *asJSON {
 		return writeJSON(out, logins)
 	}
@@ -107,6 +139,14 @@ func runUsage(out io.Writer, args []string, configDir string, now time.Time) err
 		return err
 	}
 	for _, login := range logins {
+		if login.Limits != "" {
+			if login.Unavailable != "" {
+				fmt.Fprintf(out, "%s  %s  unavailable (%s)\n", login.Login, login.Limits, login.Unavailable)
+			} else {
+				fmt.Fprintf(out, "%s  %s  today %s\n", login.Login, login.Limits, usage.CostLabel(login.TodayUSD))
+			}
+			continue
+		}
 		if len(login.Windows) == 0 {
 			fmt.Fprintf(out, "%s  today %s\n", login.Login, usage.CostLabel(login.TodayUSD))
 			continue

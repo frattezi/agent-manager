@@ -1,0 +1,12 @@
+{
+  "sessions": 4,
+  "messages": 62,
+  "days": 1,
+  "cost": 1.2345,
+  "tokens": {
+    "input": 120000,
+    "output": 30000,
+    "reasoning": 2000,
+    "cache": { "read": 800000, "write": 50000 }
+  }
+}
