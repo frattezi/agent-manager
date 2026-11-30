@@ -40,6 +40,7 @@ var packaged = map[string]string{
 	"geometry":     "pane sizing, layout widths and the split ratio: the adapter, its effects and the resize surface",
 	"help":         "the Help adapter: the context and root reads the key map paints from",
 	"launchhint":   "the launch fix adapter, its copy and the CLI install effect",
+	"usage":        "the usage card: its stepper, Logins and totals, and the OpenCode window asks",
 	"marks":        "the Session Marks poll: which named activity, such as babysit, each session's row wears",
 	"notices":      "the notices adapter",
 	"overview":     "the Runs Overview adapter: what it is given, the window and scroll it keeps, and its keys, wheel and click",

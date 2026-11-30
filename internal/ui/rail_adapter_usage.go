@@ -13,12 +13,21 @@ import (
 // railUsage is each Login's Usage Windows for the AI usage section. A Login
 // no session of runs shows its last Reading aged in place.
 func (m *Model) railUsage() []rail.UsageLogin {
-	if m.prefs.hideUsage || m.prefs.fullLayout || len(m.workspace.usageReadings) == 0 && len(m.workspace.sessionUsage) == 0 && len(m.workspace.opencodeUsage) == 0 {
+	if m.prefs.fullLayout {
 		return nil
 	}
 	now := time.Now()
 	if m.services.now != nil {
 		now = m.services.now()
+	}
+	return m.usageLogins(now)
+}
+
+// usageLogins is every Login's Usage Windows, the rail's blocks and the
+// card's rows alike.
+func (m *Model) usageLogins(now time.Time) []rail.UsageLogin {
+	if m.prefs.hideUsage || len(m.workspace.usageReadings) == 0 && len(m.workspace.sessionUsage) == 0 && len(m.workspace.opencodeUsage) == 0 {
+		return nil
 	}
 	running := map[string]bool{}
 	for _, sess := range m.workspace.sessions {

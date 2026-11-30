@@ -574,6 +574,8 @@ func (m *Model) runRailIntent(intent uirail.Intent) (tea.Model, tea.Cmd) {
 		m.openAgentSurface()
 	case uirail.CancelEnd:
 		return m.cancelEndSelected()
+	case uirail.OpenUsage:
+		return m, m.openUsage()
 	case uirail.OpenSettings:
 		return m, m.openSettings()
 	case uirail.Resize:

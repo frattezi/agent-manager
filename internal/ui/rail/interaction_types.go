@@ -109,6 +109,8 @@ const (
 	Rebuild
 	// OpenSurface opens the Agent Surface an asking session published.
 	OpenSurface
+	// OpenUsage opens the usage card from the AI usage section.
+	OpenUsage
 )
 
 type Intent struct {

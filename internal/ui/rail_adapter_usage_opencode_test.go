@@ -12,7 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-func opencodeModel(t *testing.T, stats func(map[string]string) (usage.Totals, error)) (*Model, time.Time) {
+func opencodeModel(t *testing.T, stats func(map[string]string, int) (usage.Totals, error)) (*Model, time.Time) {
 	m := footModel(t)
 	m.rail = uirail.New(nil)
 	m.layout.width, m.layout.height = 120, 34
@@ -25,7 +25,7 @@ func opencodeModel(t *testing.T, stats func(map[string]string) (usage.Totals, er
 
 func TestAIUsageShowsOpencodeDayTotalAndLimitsNotSupported(t *testing.T) {
 	var asked int
-	m, _ := opencodeModel(t, func(map[string]string) (usage.Totals, error) {
+	m, _ := opencodeModel(t, func(map[string]string, int) (usage.Totals, error) {
 		asked++
 		return usage.Totals{CostUSD: 3.456, Tokens: 100}, nil
 	})
@@ -47,7 +47,7 @@ func TestAIUsageShowsOpencodeDayTotalAndLimitsNotSupported(t *testing.T) {
 
 func TestAIUsageOpencodeFailureKeepsTheLastTotalAged(t *testing.T) {
 	fail := false
-	m, now := opencodeModel(t, func(map[string]string) (usage.Totals, error) {
+	m, now := opencodeModel(t, func(map[string]string, int) (usage.Totals, error) {
 		if fail {
 			return usage.Totals{}, errors.New("opencode not found")
 		}
@@ -68,7 +68,7 @@ func TestAIUsageOpencodeFailureKeepsTheLastTotalAged(t *testing.T) {
 }
 
 func TestAIUsageOpencodeNeverAnsweredShowsUnavailableOnly(t *testing.T) {
-	m, _ := opencodeModel(t, func(map[string]string) (usage.Totals, error) { return usage.Totals{}, errors.New("timed out") })
+	m, _ := opencodeModel(t, func(map[string]string, int) (usage.Totals, error) { return usage.Totals{}, errors.New("timed out") })
 	m.handleMsg(opencodeStatsMsgFrom(t, m.opencodeUsageCmd(time.Now())))
 	frame := usageFrame(m)
 	if !strings.Contains(frame, "unavailable (timed out)") || strings.Contains(frame, "today") {

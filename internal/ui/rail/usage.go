@@ -73,6 +73,7 @@ func usageRollup(logins []UsageLogin) string {
 
 // usageBlocks is one block per Login: its label over one gauge per window.
 func (r renderer) usageBlocks() []Line {
+	card := Selection{Kind: UsageRow, Card: true}
 	pad := strings.Repeat(" ", railInset)
 	theme := r.palette.theme
 	var lines []Line
@@ -115,6 +116,9 @@ func (r renderer) usageBlocks() []Line {
 		if login.Unavailable != "" {
 			lines = append(lines, Line{Text: ansi.Truncate(pad+"    "+r.palette.muted.Render("unavailable ("+login.Unavailable+")"), r.ctx.Width, "…")})
 		}
+	}
+	for i := range lines {
+		lines[i].Hit, lines[i].HitOK = card, true
 	}
 	return append(lines, Line{})
 }

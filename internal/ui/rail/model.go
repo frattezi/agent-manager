@@ -129,7 +129,10 @@ const (
 // Host names the connection a remote row belongs to and is empty on every
 // local row.
 type Selection struct {
-	Kind      RowKind
+	Kind RowKind
+	// Card marks a hit on a Login's block under the AI usage header, which
+	// opens the usage card where the header folds.
+	Card      bool
 	SessionID string
 	Group     string
 	Host      string

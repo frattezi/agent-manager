@@ -2,6 +2,7 @@ package usage
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -30,6 +31,14 @@ func TestParseOpencodeStatsRefusesOutputWithoutCost(t *testing.T) {
 	for _, in := range []string{`{"tokens":1}`, `nope`} {
 		if _, err := ParseOpencodeStats([]byte(in)); err == nil {
 			t.Fatalf("%q parsed", in)
+		}
+	}
+}
+
+func TestOpencodeStatsArgsAskForDaysOrAll(t *testing.T) {
+	for days, want := range map[int]string{0: "stats --json --days 0", 7: "stats --json --days 7", -1: "stats --json --all"} {
+		if got := strings.Join(opencodeStatsArgs(days), " "); got != want {
+			t.Errorf("days %d: %q, want %q", days, got, want)
 		}
 	}
 }

@@ -112,3 +112,23 @@ func TestUsageFoldsByKeyAndMouseAndSurvivesRestart(t *testing.T) {
 func lipglossFg(color, text string) string {
 	return lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(text)
 }
+
+func TestUsageCardOpensByKeyOnTheHeaderAndByClickOnABlock(t *testing.T) {
+	m, frame := usageRail(48, presentation.GlyphModeAdvanced, usageLogins)
+	header := frame.FootStart
+	m.cursor = m.rowIndex(Selection{Kind: UsageRow}.key())
+	d, ok := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("u")}, frame, keyCtx())
+	if !ok || d.Intent.Kind != OpenUsage {
+		t.Fatalf("u on the AI usage header = %+v, want OpenUsage", d.Intent)
+	}
+	m.cursor = 0
+	click := func(y int) Decision {
+		return m.Mouse(tea.MouseMsg{X: 8, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft}, frame, MouseContext{DividerX: 60})
+	}
+	if d := click(header + 1); d.Intent.Kind != OpenUsage || m.UsageFolded() {
+		t.Fatalf("click on a Login block = %+v folded=%v, want the card", d.Intent, m.UsageFolded())
+	}
+	if d := click(header); d.Intent.Kind == OpenUsage || !m.UsageFolded() {
+		t.Fatalf("click on the header must fold, not open the card (folded=%v)", m.UsageFolded())
+	}
+}
