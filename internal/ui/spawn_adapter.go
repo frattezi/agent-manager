@@ -356,7 +356,7 @@ func (m *Model) capturedAbsolutePath(raw, fallback string) string {
 // dispatchSpawn takes the prompt's images out of the composer and queues the
 // spawn on the shared effect lane; completion routes the images.
 func (m *Model) dispatchSpawn(request uilaunch.Request) {
-	if request.Kind != uilaunch.Quick && request.Kind != uilaunch.Bot && m.spawnRepeated(request) {
+	if request.Kind != uilaunch.Quick && request.Kind != uilaunch.Bot && request.Kind != uilaunch.PullRequest && m.spawnRepeated(request) {
 		m.reportErr("this spawn is already in progress")
 		return
 	}
@@ -523,13 +523,19 @@ func (m *Model) commitSpawn(request uilaunch.Request, sess store.Session) {
 	if request.AutoNamed {
 		m.ledger.lifecycle.AwaitRename(sess.ID, sess.Name, request.Prompt)
 	}
-	if request.Kind != uilaunch.Shell && request.Kind != uilaunch.Import && request.Kind != uilaunch.Debug && request.Kind != uilaunch.Bot {
+	if request.Kind != uilaunch.Shell && request.Kind != uilaunch.Import && request.Kind != uilaunch.Debug && request.Kind != uilaunch.Bot && request.Kind != uilaunch.PullRequest {
 		m.ledger.spawner.RememberSpawn(request.ToolName, request.PickWorktree)
 		spawn.RememberModel(m.spawnHost(), request.ToolName, spawn.Pick{Provider: request.Choice.Provider, Model: request.Choice.Model, Effort: request.Choice.Effort, Profile: request.Choice.Profile})
 		// The pick is the Settings default from now on, so the next form,
 		// the quick bar and an agent-manager spawn open on it. A remote
 		// spawn never reaches here, so it leaves the local default alone.
 		m.saveChoiceSetting(uisettings.DefaultToolSetting, request.ToolName)
+	}
+	if request.PullRequest != "" {
+		if m.workspace.prSessions == nil {
+			m.workspace.prSessions = map[string]string{}
+		}
+		m.workspace.prSessions[sess.ID] = request.PullRequest
 	}
 	// New sessions start as starting, which attention excludes; clear so the
 	// row the spawn just created is on screen.

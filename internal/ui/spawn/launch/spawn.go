@@ -19,7 +19,8 @@ import (
 
 // Kind says which surface asked for the spawn: the form, the quick bar, the
 // terminal key, which opens a shell with no prompt of its own, the setup
-// import, a Debug Session on an Automation firing, or a Bot from a Profile.
+// import, a Debug Session on an Automation firing, a Bot from a Profile, or an
+// agent opened on a pull request.
 type Kind uint8
 
 const (
@@ -29,6 +30,7 @@ const (
 	Import
 	Debug
 	Bot
+	PullRequest
 )
 
 // Request captures everything a spawn needs at dispatch time, so the worker
@@ -66,6 +68,12 @@ type Request struct {
 	Environment  string
 	// BotProfile is the id of the Profile a Bot is spawned from.
 	BotProfile string
+	// Branch is an existing branch a worktree checks out instead of a new
+	// am/ branch: the head of the pull request the agent is opened on.
+	Branch string
+	// PullRequest is the URL of the pull request a PullRequest spawn was
+	// opened on.
+	PullRequest string
 }
 
 // Result is the durable outcome of a spawn: the persisted session row, which
@@ -127,6 +135,9 @@ func Run(services Services, request Request) (Result, error) {
 				result.RepoKnown = true
 				result.RepoCapable = reader.RepoCapable(dir)
 				request.Worktree = result.RepoCapable
+				if request.Branch != "" && !request.Worktree {
+					return result, errors.New("a pull request's branch needs a git repository: " + dir)
+				}
 			}
 		}
 	}
@@ -151,7 +162,7 @@ func Run(services Services, request Request) (Result, error) {
 	result.Plan = &plan
 	var worktree *sessioncmd.WorktreeRequest
 	if request.Worktree {
-		worktree = &sessioncmd.WorktreeRequest{Base: request.Base}
+		worktree = &sessioncmd.WorktreeRequest{Base: request.Base, Branch: request.Branch}
 	}
 	launched, err := services.Lifecycle.Spawn(sessioncmd.SpawnRequest{
 		Session: store.Session{

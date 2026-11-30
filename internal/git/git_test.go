@@ -2559,3 +2559,27 @@ func TestRewritesMatchBySubjectOnlyAReplacement(t *testing.T) {
 		}
 	})
 }
+
+func TestAddBranchWorktreeChecksOutTheRemoteBranchAsItIsOnOrigin(t *testing.T) {
+	driver, work, parent, fork := forkClone(t)
+	gitIn(t, parent, "checkout", "-q", "-b", "feature")
+	write(t, parent, "f.txt", "feature")
+	commit(t, parent, "feature")
+	gitIn(t, parent, "push", "-q", fork, "feature")
+	path, branch, err := driver.AddBranchWorktree(work, "pr-5-fix", "feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if branch != "feature" {
+		t.Fatalf("branch = %q, want the existing one", branch)
+	}
+	if got, want := revParse(t, driver, path, "HEAD"), revParse(t, driver, parent, "feature"); got != want {
+		t.Fatalf("worktree HEAD = %s, want origin's feature %s", got, want)
+	}
+	if head, err := driver.run(path, "symbolic-ref", "--short", "HEAD"); err != nil || head != "feature" {
+		t.Fatalf("worktree is on %q, %v; want feature", head, err)
+	}
+	if _, _, err := driver.AddBranchWorktree(work, "pr-5-fix", "feature"); err == nil {
+		t.Fatal("a second worktree at the same path was allowed")
+	}
+}

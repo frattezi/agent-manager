@@ -15,7 +15,7 @@ func TestPullRequestMenuHidesShowsAndStepsToTheHiddenView(t *testing.T) {
 		{URL: "u2", Number: 2, Title: "two", Hidden: true},
 	}}}})
 	one := Selection{Kind: PullRequestRow, Project: "o/r", PullRequest: "u1"}
-	if got := menuLabels(model, one); !slices.Equal(got, []string{"Open in browser", "Copy URL", "Hide", "Hidden pull requests"}) {
+	if got := menuLabels(model, one); !slices.Equal(got, []string{"Open an agent", "Open in browser", "Copy URL", "Hide", "Hidden pull requests"}) {
 		t.Fatalf("followed menu = %v", got)
 	}
 	model.openMenu(one, 0, 0, false)
@@ -30,7 +30,7 @@ func TestPullRequestMenuHidesShowsAndStepsToTheHiddenView(t *testing.T) {
 		t.Fatal("the menu's hidden view entry did not open it")
 	}
 	two := Selection{Kind: PullRequestRow, Project: "o/r", PullRequest: "u2"}
-	if got := menuLabels(model, two); !slices.Equal(got, []string{"Open in browser", "Copy URL", "Show", "Back to followed"}) {
+	if got := menuLabels(model, two); !slices.Equal(got, []string{"Open an agent", "Open in browser", "Copy URL", "Show", "Back to followed"}) {
 		t.Fatalf("hidden menu = %v", got)
 	}
 }
