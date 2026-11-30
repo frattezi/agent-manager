@@ -36,9 +36,17 @@ func Load(dir string) []pullrequests.Snapshot {
 	return out
 }
 
-// ConfiguredRepos are the repository paths in Fractory's config.json, the
-// Projects the factory manages; empty when the file is absent or unreadable.
-func ConfiguredRepos() []string {
+// Checkout is a repository the factory manages on this machine: where it is
+// checked out, and the owner/name its own .fractory.json gives it. Repo is
+// empty when the file does not name one.
+type Checkout struct {
+	Path string
+	Repo string
+}
+
+// ConfiguredRepos are the checkouts in Fractory's config.json, the Projects
+// the factory manages; empty when the file is absent or unreadable.
+func ConfiguredRepos() []Checkout {
 	path := fractoryhome.Sub("config.json")
 	if path == "" {
 		return nil
@@ -53,5 +61,27 @@ func ConfiguredRepos() []string {
 	if json.Unmarshal(data, &config) != nil {
 		return nil
 	}
-	return config.Repos
+	out := make([]Checkout, len(config.Repos))
+	for i, repo := range config.Repos {
+		out[i] = Checkout{Path: repo, Repo: RepoOf(repo)}
+	}
+	return out
+}
+
+// RepoOf is the `ticketSource.repo` of the checkout's `.fractory.json`, empty
+// when the file is missing, malformed or names none.
+func RepoOf(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, ".fractory.json"))
+	if err != nil {
+		return ""
+	}
+	var config struct {
+		TicketSource struct {
+			Repo string `json:"repo"`
+		} `json:"ticketSource"`
+	}
+	if json.Unmarshal(data, &config) != nil {
+		return ""
+	}
+	return config.TicketSource.Repo
 }
