@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -51,15 +52,26 @@ func ParseOpencodeStats(data []byte) (Totals, error) {
 	return totals, nil
 }
 
+func opencodeStatsArgs(days int) []string {
+	if days < 0 {
+		return []string{"stats", "--json", "--all"}
+	}
+	return []string{"stats", "--json", "--days", strconv.Itoa(days)}
+}
+
 const opencodeStatsTimeout = 30 * time.Second
 
 // OpencodeStats asks opencode for today's totals under a profile's
 // environment: `opencode stats --json --days 0`. The error names why it
 // failed, ready for `unavailable (<reason>)`.
-func OpencodeStats(vars map[string]string) (Totals, error) {
+func OpencodeStats(vars map[string]string) (Totals, error) { return OpencodeStatsDays(vars, 0) }
+
+// OpencodeStatsDays is the same for the last days days, or all of it when days
+// is negative: `opencode stats --json --days N`, `--all`.
+func OpencodeStatsDays(vars map[string]string, days int) (Totals, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), opencodeStatsTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "opencode", "stats", "--json", "--days", "0")
+	cmd := exec.CommandContext(ctx, "opencode", opencodeStatsArgs(days)...)
 	cmd.Env = os.Environ()
 	for k, v := range vars {
 		cmd.Env = append(cmd.Env, k+"="+v)

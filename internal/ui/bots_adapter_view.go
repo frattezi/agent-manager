@@ -94,8 +94,14 @@ func (m *Model) botsLegend() (legendSection, bool) {
 		}
 	}
 	pairs := [][2]string{{m.listGlyph(keybind.Open), action}}
+	if selection.Kind == uirail.UsageRow {
+		pairs = append(pairs, [2]string{m.listGlyph(keybind.Restore), "usage card"})
+	}
 	if !m.prefs.mouseDisabled {
 		pairs = append(pairs, [2]string{"click " + mark, action})
+		if selection.Kind == uirail.UsageRow {
+			pairs = append(pairs, [2]string{"click a Login", "usage card"})
+		}
 	}
 	if selection.Kind == uirail.BotProfileRow {
 		pairs = append(pairs, [2]string{m.listGlyph(keybind.SpawnBot), "spawn a Bot"})

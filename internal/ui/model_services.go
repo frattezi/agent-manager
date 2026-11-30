@@ -44,8 +44,8 @@ type services struct {
 	now func() time.Time
 	// quick-send seams are captured with an accepted effect. Tests use them
 	// to hold transport without blocking Bubble Tea's Update loop.
-	// opencodeStats asks OpenCode for a Login's day total; nil runs the CLI.
-	opencodeStats      func(map[string]string) (usage.Totals, error)
+	// opencodeStats asks OpenCode for a Login's total over days; nil runs the CLI.
+	opencodeStats      func(vars map[string]string, days int) (usage.Totals, error)
 	quickSessionExists func(*tmux.Driver, string) (bool, error)
 	quickSendText      func(*tmux.Driver, string, string) (tmux.SendResult, error)
 }

@@ -60,7 +60,7 @@ The tools you use alongside agents live in the same list: `T` opens a shell unde
 
 Save named instructions in Settings and reuse them from the New Session form, the quick prompt, a focused session, `spawn --saved`, `send --saved`, or `create_session`. See [Saved prompts](docs/usage.md#saved-prompts).
 
-Not here yet: cost tracking.
+Usage and cost sit in the rail's foot: each Claude Login's Usage Windows with their reset times, every Claude session's estimated cost and tokens on its row, and today's total per Login, OpenCode's included. `u` on the AI usage header opens a card that steps 24h, 7d, 30d and all with each Login's tokens and `≈$` total. Every cost is the CLI's own estimate. See [Usage and limits](docs/usage.md#usage-and-limits).
 
 **Jump to:** [Install](#install) · [Usage](#usage) · [Keys](docs/usage.md#keys) · [Diff review](docs/usage.md#diff-review) · [Configuration](docs/configuration.md) · [Agents reaching each other](docs/agent-to-agent.md) · [Automations](docs/automations.md) · [Docs site](https://agent-manager.dev/docs/)
 

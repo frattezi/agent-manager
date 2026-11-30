@@ -251,6 +251,9 @@ func (m *Model) action(action string, ctx KeyContext) Decision {
 	case keybind.Archive:
 		return m.intent(Archive)
 	case keybind.Restore:
+		if selectedOf(m).Kind == UsageRow {
+			return m.intent(OpenUsage)
+		}
 		return m.intent(Restore)
 	case keybind.Delete:
 		return m.intent(Delete)

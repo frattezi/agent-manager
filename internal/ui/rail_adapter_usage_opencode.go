@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/ui/rail"
@@ -23,6 +24,7 @@ type opencodeLogin struct {
 // opencodeStatsMsg is one Login's answer from `opencode stats`.
 type opencodeStatsMsg struct {
 	login  string
+	days   int
 	totals usage.Totals
 	err    error
 	at     time.Time
@@ -34,6 +36,19 @@ const (
 	opencodeRecheck = 10 * time.Minute
 	opencodeRetry   = 30 * time.Second
 )
+
+// due says whether the Login is asked again now, and marks it loading when so.
+func (state *opencodeLogin) due(now time.Time) bool {
+	recheck := opencodeRecheck
+	if state.err != "" {
+		recheck = opencodeRetry
+	}
+	if state.loading || !state.checkedAt.IsZero() && now.Sub(state.checkedAt) < recheck {
+		return false
+	}
+	state.loading = true
+	return true
+}
 
 // opencodeUsageCmd asks for the day total of every Login an OpenCode session
 // has run under that is due, off the update path.
@@ -55,31 +70,25 @@ func (m *Model) opencodeUsageCmd(now time.Time) tea.Cmd {
 			state = &opencodeLogin{environment: sess.Environment}
 			m.workspace.opencodeUsage[login] = state
 		}
-		recheck := opencodeRecheck
-		if state.err != "" {
-			recheck = opencodeRetry
+		if state.due(now) {
+			cmds = append(cmds, m.opencodeStatsCmd(login, sess.Environment, 0))
 		}
-		if state.loading || !state.checkedAt.IsZero() && now.Sub(state.checkedAt) < recheck {
-			continue
-		}
-		state.loading = true
-		cmds = append(cmds, m.opencodeStatsCmd(login, sess.Environment))
 	}
 	return tea.Batch(cmds...)
 }
 
-func (m *Model) opencodeStatsCmd(login, environment string) tea.Cmd {
+func (m *Model) opencodeStatsCmd(login, environment string, days int) tea.Cmd {
 	st, stats := m.services.store, m.services.opencodeStats
 	if stats == nil {
-		stats = usage.OpencodeStats
+		stats = usage.OpencodeStatsDays
 	}
 	return func() tea.Msg {
 		vars, err := st.LaunchEnv(environment)
 		var totals usage.Totals
 		if err == nil {
-			totals, err = stats(vars)
+			totals, err = stats(vars, days)
 		}
-		return opencodeStatsMsg{login: login, totals: totals, err: err, at: time.Now()}
+		return opencodeStatsMsg{login: login, days: days, totals: totals, err: err, at: time.Now()}
 	}
 }
 
@@ -88,7 +97,7 @@ func (m *Model) routeOpencodeUsageMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	if !ok {
 		return nil, nil, false
 	}
-	if state := m.workspace.opencodeUsage[got.login]; state != nil {
+	if state := m.opencodeState(got.login, got.days); state != nil {
 		state.loading, state.checkedAt, state.err = false, got.at, ""
 		if got.err != nil {
 			state.err = got.err.Error()
@@ -119,3 +128,14 @@ func (m *Model) opencodeLogins(now time.Time, running map[string]bool) []rail.Us
 	}
 	return logins
 }
+
+// opencodeState is the Login's kept total over days: today's lives with the
+// rail's, any other window with the card's.
+func (m *Model) opencodeState(login string, days int) *opencodeLogin {
+	if days == 0 {
+		return m.workspace.opencodeUsage[login]
+	}
+	return m.workspace.opencodeCard[opencodeCardKey(login, days)]
+}
+
+func opencodeCardKey(login string, days int) string { return login + "|" + strconv.Itoa(days) }

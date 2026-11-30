@@ -63,6 +63,8 @@ type workspace struct {
 	sessionUsage map[string]store.SessionUsage
 	// opencodeUsage is each OpenCode Login's day total, by label.
 	opencodeUsage map[string]*opencodeLogin
+	// opencodeCard is the same per card window, by label and days.
+	opencodeCard map[string]*opencodeLogin
 	// rebuildCheckout is the rebuild_checkout setting as the last pass read
 	// it; the Rebuild chip and key act only while it names a directory.
 	rebuildCheckout string
