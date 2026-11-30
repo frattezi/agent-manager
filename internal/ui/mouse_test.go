@@ -2169,6 +2169,7 @@ var mouseOpeners = map[string]func(t *testing.T, m *Model){
 		m.openAgentSurface()
 	},
 	"metricsSurface": func(t *testing.T, m *Model) { m.openMetrics() },
+	"usageSurface":   func(t *testing.T, m *Model) { m.openUsage() },
 	"review.Surface": func(t *testing.T, m *Model) {
 		m.base = baseReview
 		m.push(uireview.NewSurface(reviewRoot{m}, []uireview.PickerRow{{Label: "main"}}, "branch", uireview.PickRepo, "", uireview.PickerSource{}, "", uireview.RenderContext{}, ""))

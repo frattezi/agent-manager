@@ -211,7 +211,7 @@ func usageRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]stri
 	h := helpRows{list: list, mode: mode}
 	h.action("fold or unfold the AI usage header at the rail's foot", keybind.Open)
 	h.fixed("click "+presentation.GlyphsFor(mode).GroupOpenGlyph, "on the header, fold or unfold it; folded it names the fullest Login")
-	h.action("open the usage card: 24h, 7d, 30d and all, with each Login's tokens and ≈$ total", keybind.Restore)
+	h.action("open the usage card: 24h, 7d, 30d, all", keybind.Restore)
 	h.fixed("click a Login", "opens the usage card; h and l or its arrows step the window")
 	h.fixed("", "the usage meters setting hides the section and the card")
 	return h.rows
