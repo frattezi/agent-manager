@@ -63,15 +63,20 @@ func (q *Bar) View(h Host, facts Facts, width, maxRows int) string {
 	prompt := h.Prompt()
 	prompt.Fit(width, max(min(maxRows-1, BarMaxRows), 1))
 	bar := target + "\n" + prompt.View()
-	if !q.savedList.Open() {
+	if !q.savedList.Open() && !q.historyList.Open() {
 		return bar
 	}
-	lines := q.savedList.Lines(width, savedListRows, st)
+	action, lines := ClickSaved, []string(nil)
+	if q.historyList.Open() {
+		action, lines = ClickHistory, q.historyList.Lines(width, savedListRows, st)
+	} else {
+		lines = q.savedList.Lines(width, savedListRows, st)
+	}
 	for i := range q.hits {
 		q.hits[i].Line += len(lines)
 	}
 	for i := range lines {
-		q.hits = append(q.hits, Hit{Line: i, X0: 0, X1: width, Action: ClickSaved, Entry: i})
+		q.hits = append(q.hits, Hit{Line: i, X0: 0, X1: width, Action: action, Entry: i})
 	}
 	return strings.Join(lines, "\n") + "\n" + bar
 }

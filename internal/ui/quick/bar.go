@@ -95,10 +95,11 @@ type Bar struct {
 	choice          spawn.Choice
 	env             spawn.EnvPick
 	// picking is the list open above the prompt, which takes the typing.
-	picking   int
-	savedList spawn.SavedList
-	history   History
-	hits      []Hit
+	picking     int
+	savedList   spawn.SavedList
+	history     History
+	historyList HistoryList
+	hits        []Hit
 }
 
 func NewBar(h spawn.ChoiceHost, names []string, index int, worktree bool) Bar {
@@ -167,6 +168,13 @@ func (q *Bar) HandleKey(h Host, msg tea.KeyMsg) (tea.Cmd, Request) {
 		cmd, pick := q.savedList.Key(msg)
 		return cmd, savedRequest(pick)
 	}
+	if q.historyList.Open() {
+		cmd, text, picked := q.historyList.key(msg)
+		if picked {
+			h.Prompt().Replace(text)
+		}
+		return cmd, Request{}
+	}
 	if q.picking != PickNone {
 		// A click can move the target off the group the list was opened for.
 		if q.Spawning(h) {
@@ -213,6 +221,8 @@ func (q *Bar) HandleKey(h Host, msg tea.KeyMsg) (tea.Cmd, Request) {
 		return q.walkHistory(h, true)
 	case HistoryNewerKey:
 		return q.walkHistory(h, false)
+	case HistoryKey:
+		return nil, q.openHistoryList()
 	case "ctrl+o":
 		q.savedList = spawn.OpenSavedList(nil, true, false)
 		return nil, Request{LoadSaved: true}
@@ -227,6 +237,16 @@ func (q *Bar) HandleKey(h Host, msg tea.KeyMsg) (tea.Cmd, Request) {
 		return cmd, Request{}
 	}
 	return prompt.Type(msg), Request{}
+}
+
+// openHistoryList shows the list, asking the root for the rows when no read
+// has been made yet; a read in flight fills it when it lands.
+func (q *Bar) openHistoryList() Request {
+	q.historyList = openHistoryList(q.history.rows, !q.history.Loaded())
+	if !q.history.Loaded() && q.history.Ask() {
+		return Request{LoadHistory: true}
+	}
+	return Request{}
 }
 
 // walkHistory steps the Prompt History. The first walk asks the root for the
@@ -253,11 +273,14 @@ func (q *Bar) stepHistory(h Host, older bool) {
 // for them.
 func (q *Bar) LoadHistory(h Host, rows []HistoryRow, err error) tea.Cmd {
 	waiting := q.history.Load(rows)
+	if q.historyList.Open() {
+		q.historyList.rows, q.historyList.loading = rows, false
+	}
 	if err != nil {
 		h.ReportErr("prompt history: " + err.Error())
 		return nil
 	}
-	if waiting {
+	if waiting && !q.historyList.Open() {
 		q.stepHistory(h, true)
 	}
 	return nil
@@ -509,6 +532,7 @@ const (
 	ClickEntry
 	ClickSaved
 	ClickEnv
+	ClickHistory
 )
 
 func (q *Bar) Hits() []Hit { return q.hits }
@@ -546,6 +570,10 @@ func (q *Bar) Click(h Host, hit Hit) Request {
 		q.closePick(h)
 	case ClickSaved:
 		return savedRequest(q.savedList.Click(hit.Entry))
+	case ClickHistory:
+		if text, ok := q.historyList.click(hit.Entry); ok {
+			h.Prompt().Replace(text)
+		}
 	}
 	return Request{}
 }
@@ -576,11 +604,14 @@ func (q *Bar) Legend(h Host, mode presentation.GlyphMode) [][2]string {
 	if q.savedList.Open() {
 		return q.savedList.Hint("insert", "back to the prompt", mode)
 	}
+	if q.historyList.Open() {
+		return [][2]string{{"type", "filter"}, {presentation.NavigationLabel(mode, "↑↓"), "pick"}, {"↵", "recall"}, {HistoryKey + "/esc", "back to the prompt"}}
+	}
 	pairs := [][2]string{{"↵", "send"}, {"alt+↵", "send, keep text"}, {presentation.NavigationLabel(mode, "↑↓"), "target or caret"}, {"tab", "tool"}}
 	if len(q.toolNames) > 1 {
 		pairs = append(pairs, [2]string{"shift+tab", "previous tool"})
 	}
-	pairs = append(pairs, [2]string{"ctrl+o", "saved prompts"},
+	pairs = append(pairs, [2]string{"ctrl+o", "saved prompts"}, [2]string{HistoryKey, "prompt history"},
 		[2]string{presentation.NavigationLabel(mode, "shift+↑"), "older prompt"},
 		[2]string{presentation.NavigationLabel(mode, "shift+↓"), "newer prompt"})
 	if q.Spawning(h) {
