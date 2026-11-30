@@ -13,10 +13,17 @@ import (
 )
 
 // automationDoc is a valid configuration whose directory is a Fractory
-// repository made for the test.
+// repository made for the test, and the only repository of the Fractory home
+// the test selects, so no test reads the developer's configured repositories.
 func automationDoc(t *testing.T) string {
 	t.Helper()
 	repo := t.TempDir()
+	home := t.TempDir()
+	list, _ := json.Marshal(map[string][]string{"repos": {repo}})
+	if err := os.WriteFile(filepath.Join(home, "config.json"), list, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FRACTORY_HOME", home)
 	if err := os.WriteFile(filepath.Join(repo, ".fractory.json"), []byte(`{"mode":"work"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -214,6 +221,7 @@ func TestAutomationsRefusesAMalformedConfigurationNamingTheField(t *testing.T) {
 	if err := runAutomationsAdd(&out, strings.NewReader(unknownTool), nil, configDir, automationNow); err == nil || !strings.HasPrefix(err.Error(), "cli: ") {
 		t.Fatalf("add = %v, want a refusal naming tool", err)
 	}
+	t.Setenv("FRACTORY_HOME", t.TempDir())
 	if err := runAutomationsAdd(&out, strings.NewReader(automationDocAt(t.TempDir())), nil, configDir, automationNow); err == nil ||
 		!strings.HasPrefix(err.Error(), "repoPath: ") || !strings.Contains(err.Error(), "not a Fractory repository") {
 		t.Fatalf("add = %v, want a refusal naming repoPath", err)
@@ -281,4 +289,10 @@ func TestAutomationsAddRefusesASlashCommandEntryPoint(t *testing.T) {
 	if err == nil || !strings.HasPrefix(err.Error(), "entryPoint: ") || !strings.Contains(err.Error(), "committed file path relative to the repository") {
 		t.Fatalf("add = %v, want a refusal naming entryPoint", err)
 	}
+}
+
+func TestAutomationsAddAdmitsARepositoryWhenFractoryHasNoConfig(t *testing.T) {
+	doc := automationDoc(t)
+	t.Setenv("FRACTORY_HOME", t.TempDir())
+	addAutomation(t, t.TempDir(), doc)
 }
