@@ -98,10 +98,12 @@ func TestOverviewCursorStepsRowsAndTopicsAndFolds(t *testing.T) {
 		t.Fatal("[ did not go to the topic line")
 	}
 	cursorPress(m, "space")
+	m.overviewMotionTick()
 	if text := overviewText(m, 100, 40); strings.Contains(text, "Beta work") {
 		t.Fatalf("space on a topic did not fold it:\n%s", text)
 	}
 	cursorPress(m, "enter")
+	m.overviewMotionTick()
 	if text := overviewText(m, 100, 40); !strings.Contains(text, "Beta work") {
 		t.Fatalf("enter on a topic did not unfold it:\n%s", text)
 	}

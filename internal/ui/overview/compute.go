@@ -79,6 +79,12 @@ type Runs struct {
 	Folded map[string]bool
 	// ShowFinished draws the branches whose Tickets are all finished.
 	ShowFinished bool
+	// Turn makes a running row's glyph turn, at Frame.
+	Turn  bool
+	Frame int
+	// Easing holds the Keys of the topics caught between folded and
+	// unfolded: drawn as their topic line and first row, the fold's middle frame.
+	Easing map[string]bool
 }
 
 // NoProject names the Runs whose record carries no checkout path.

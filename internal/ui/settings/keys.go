@@ -163,6 +163,9 @@ func (s *State) Cycle(step int) Result {
 		}
 		s.Dirty = true
 		return Result{Glyphs: true}
+	case FieldMotion:
+		count := len(presentation.Motions)
+		s.Motion = presentation.Motion(presentation.Motions[(slices.Index(presentation.Motions, string(s.Motion))+step+count)%count])
 	case FieldReviewScope:
 		count := len(ReviewScopes)
 		at := max(slices.Index(ReviewScopes, s.ReviewScope), 0)

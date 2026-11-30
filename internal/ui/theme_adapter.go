@@ -146,6 +146,8 @@ func (m *Model) glyphs() presentation.GlyphSet {
 
 type preferences struct {
 	glyphMode presentation.GlyphMode
+	// motion mirrors the persisted motion setting, read by the Runs Overview.
+	motion presentation.Motion
 	// focusOnEnter mirrors the persisted focus-key setting; the footer
 	// reads it every frame, so it lives here instead of the store.
 	focusOnEnter bool

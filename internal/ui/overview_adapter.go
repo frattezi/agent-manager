@@ -43,6 +43,7 @@ type overviewState struct {
 	topicKeys []string
 	// cursor is the Overview's own cursor; never stored.
 	cursor overviewCursor
+	motion overviewMotion
 }
 
 // overviewFoldsSetting holds the folded topics, a JSON list of keys.
@@ -97,7 +98,15 @@ func (m *Model) foldTopics(fold bool, keys ...string) tea.Cmd {
 		}
 	}
 	state.cache.valid = false
-	return m.saveOverviewFoldsCmd()
+	if m.prefs.motion.Turns() {
+		if state.motion.easing == nil {
+			state.motion.easing = map[string]bool{}
+		}
+		for _, key := range keys {
+			state.motion.easing[key] = true
+		}
+	}
+	return tea.Batch(m.saveOverviewFoldsCmd(), m.overviewMotionCmd())
 }
 
 // toggleAllTopics folds every topic of every Project, or unfolds them when
@@ -129,6 +138,9 @@ type overviewCacheKey struct {
 	folded string
 	// showFinished is whether finished branches were drawn.
 	showFinished bool
+	// frame and easing are the motion the drawing was computed with.
+	frame  int
+	easing string
 }
 
 type overviewCache struct {
@@ -222,6 +234,7 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 		}
 		windowRow = start + drawing.WindowRow
 		offset := len(lines) - len(drawing.Lines)
+		m.sweepRows(lines, drawing.Rows, offset, width-len(gutter))
 		state.topicKeys = state.topicKeys[:0]
 		state.cursor.stops = overviewStops(drawing, offset)
 		for _, topic := range drawing.Topics {
@@ -284,7 +297,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 	state := &m.workspace.overview
 	theme := uitheme.Current()
 	basic := m.prefs.glyphMode.Effective() != presentation.GlyphModeAdvanced
-	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved), folded: solvedKey(state.folded), showFinished: m.workspace.runs.showFinished}
+	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved), folded: solvedKey(state.folded), showFinished: m.workspace.runs.showFinished, frame: m.overviewTurnFrame(), easing: solvedKey(state.motion.easing)}
 	if state.cache.valid && state.cache.key == key {
 		return state.cache.drawing
 	}
@@ -298,6 +311,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 		computed = uioverview.WithBoards(computed, m.workspace.tickets.snapshots, now)
 		computed.Folded = state.folded
 		computed.ShowFinished = m.workspace.runs.showFinished
+		computed.Turn, computed.Frame, computed.Easing = m.prefs.motion.Turns(), key.frame, state.motion.easing
 		drawing = uioverview.Draw(computed, width, key.key, m.prefs.glyphMode.Effective(), palette)
 	}
 	state.cache = overviewCache{valid: true, key: key, drawing: drawing}

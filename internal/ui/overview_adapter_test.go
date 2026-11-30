@@ -291,6 +291,7 @@ func TestOverviewTopicFoldsByKeyAndClickAndSurvivesARestart(t *testing.T) {
 		t.Fatalf("work body:\n%s", text)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("F")})
+	m.overviewMotionTick()
 	if text := overviewText(m, 100, 40); strings.Contains(text, "Alpha work") || !strings.Contains(text, "Ungrouped") {
 		t.Fatalf("F did not fold the topic:\n%s", text)
 	}

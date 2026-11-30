@@ -153,6 +153,8 @@ func (s *State) View(ctx ViewContext) Frame {
 			lines = append(lines, row(FieldTheme, label(FieldTheme), palette.Name)+"  "+themeSwatch(palette))
 		case FieldGlyphs:
 			lines = append(lines, symbolsRow)
+		case FieldMotion:
+			lines = append(lines, row(FieldMotion, label(FieldMotion), string(s.Motion)))
 		case FieldReviewScope:
 			lines = append(lines, row(FieldReviewScope, label(FieldReviewScope), reviewScopeLabel(s.ReviewScope)))
 		case FieldEditor:

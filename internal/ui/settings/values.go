@@ -45,7 +45,7 @@ var saveOrder = func() []Setting {
 		DefaultToolSetting, ThemeSetting, ThemeAutoSetting, DiffLayoutSetting,
 		FocusKeySetting, ArrowStepSetting, ListDensitySetting, SessionLayoutSetting, HideHeaderSetting,
 		HideStatsSetting, UsageMetersSetting, BackgroundSetting, MouseSetting, WorktreeSetting, BaseFetchSetting,
-		CoordinationSetting, NotificationsSetting, NotifyFinishedSetting, EditorSetting, GlyphModeSetting,
+		CoordinationSetting, NotificationsSetting, NotifyFinishedSetting, EditorSetting, GlyphModeSetting, MotionSetting,
 	}
 	ordered := make([]Setting, 0, len(table))
 	for _, key := range named {
@@ -142,6 +142,8 @@ func (s *State) Values() []Value {
 			values = append(values, Value{Key: ThemeSetting, Value: s.storedTheme()})
 		case GlyphModeSetting:
 			values = append(values, Value{Key: GlyphModeSetting, Value: string(s.GlyphMode.Effective())})
+		case MotionSetting:
+			values = append(values, Value{Key: MotionSetting, Value: string(s.Motion)})
 		case ReviewScopeSetting:
 			values = append(values, Value{Key: ReviewScopeSetting, Value: s.ReviewScope})
 		case ArrowStepSetting:
@@ -177,6 +179,8 @@ func (s *State) Restore(restored []Readback, hiddenRaw string, hiddenErr error, 
 		switch value.Key {
 		case GlyphModeSetting:
 			s.GlyphMode = presentation.GlyphMode(value.Value)
+		case MotionSetting:
+			s.Motion = presentation.ParseMotion(value.Value)
 		case DefaultToolSetting:
 			for i, name := range s.ToolNames {
 				if name == value.Value {
