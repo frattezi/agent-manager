@@ -61,6 +61,12 @@ func fractoryRepo(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(repo, "scripts", "weekly.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	home := t.TempDir()
+	list, _ := json.Marshal(map[string][]string{"repos": {repo}})
+	if err := os.WriteFile(filepath.Join(home, "config.json"), list, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FRACTORY_HOME", home)
 	return repo
 }
 
