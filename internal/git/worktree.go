@@ -511,3 +511,19 @@ func (d *Driver) mergedInto(root, base, tip string) (bool, error) {
 	}
 	return mergedTree == baseTree, nil
 }
+
+// Dirty reports whether the checkout at dir has uncommitted or untracked files.
+func (d *Driver) Dirty(dir string) (bool, error) {
+	out, err := d.run(dir, "status", "--porcelain")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) != "", nil
+}
+
+// RemoveWorktree removes the worktree at path. Without --force git itself
+// refuses one holding uncommitted or untracked files, so nothing is lost.
+func (d *Driver) RemoveWorktree(root, path string) error {
+	_, err := d.run(root, "worktree", "remove", path)
+	return err
+}

@@ -35,6 +35,7 @@ import (
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
 	uisurfaces "github.com/YoanWai/agent-manager/internal/ui/surfaces"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
+	"github.com/YoanWai/agent-manager/internal/ui/worktrees"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -83,6 +84,7 @@ func (m *Model) bindEffect(request uieffects.Request) func() (uieffects.Result, 
 		uieffects.Binder(func() uibots.Services { return capture().botServices() }),
 		uieffects.Binder(func() uisurfaces.Services { return capture().surfacesServices() }),
 		uieffects.Binder(func() uimarks.Services { return capture().marksServices() }),
+		uieffects.Binder(func() worktrees.Services { return capture().worktreesServices() }),
 		uieffects.Binder(func() uirebuild.Services { return m.rebuildServices() }),
 	}
 	for _, bind := range binders {
@@ -206,6 +208,11 @@ func (m *Model) applyEffect(job *uieffects.Job, result uieffects.Result, err err
 		return m.applySurfacesAnswer(request, as[uisurfaces.Inbox](result), err)
 	case uimarks.ReadRequest:
 		return m.applyMarksRead(as[uimarks.Set](result), err)
+	case worktrees.ReadRequest:
+		return m.applyWorktreesRead(as[worktrees.Readings](result), err)
+	case worktrees.RemoveRequest:
+		m.applyWorktreeRemoved(request, err)
+		return nil
 	}
 	if err != nil {
 		m.reportErr(err.Error())

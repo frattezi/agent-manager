@@ -13,6 +13,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/ui/spawn"
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
+	"github.com/YoanWai/agent-manager/internal/ui/worktrees"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -33,6 +34,8 @@ type confirmTarget struct {
 	remote *uilink.Call
 	// automation is the id of the Automation a yes deletes.
 	automation string
+	// worktree is the open worktree a yes removes.
+	worktree *worktrees.RemoveRequest
 }
 
 // confirmRoot is the root as the confirm card reaches it, holding the
@@ -142,6 +145,8 @@ func (m *Model) runConfirmed(target confirmTarget) tea.Cmd {
 		return m.queueRemote(*target.remote)
 	case target.connection != "":
 		m.removeConnection(target.connection)
+	case target.worktree != nil:
+		m.enqueueEffect(*target.worktree, 0, false)
 	case target.automation != "":
 		m.enqueueEffect(automations.RemoveRequest{ID: target.automation}, 0, false)
 	default:

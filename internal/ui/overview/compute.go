@@ -64,6 +64,8 @@ type Project struct {
 	// Durations are created-to-finished, oldest finish first.
 	Durations []time.Duration
 	Latest    []Finished
+	// Worktrees is its Worktrees lane; set by WithWorktrees.
+	Worktrees Worktrees
 	// Tree is the Blocker Tree's roots: every unfinished Ticket and the Tickets
 	// that wait on each other.
 	Tree []*Node
@@ -77,6 +79,9 @@ type Runs struct {
 	Projects []Project
 	// Folded holds the Keys of the topics drawn as one line.
 	Folded map[string]bool
+	// OpenLanes holds the Keys of the Worktrees lanes drawn opened; the rest
+	// are folded to one line.
+	OpenLanes map[string]bool
 	// ShowFinished draws the branches whose Tickets are all finished.
 	ShowFinished bool
 	// Turn makes a running row's glyph turn, at Frame.

@@ -74,6 +74,7 @@ func listHelpRows(list keybind.Table, arrowStep, arrowAttach bool, glyphs Glyphs
 	h.action("Runs header: step into the Overview (click a row too)", keybind.Open)
 	h.fixed("[ / ]", "Runs Overview cursor: previous / next topic")
 	h.fixed("esc", "Runs Overview cursor: give the keyboard back to the rail")
+	h.action("Runs Overview worktree row: remove it, after asking", keybind.Delete)
 	h.action("Runs Overview: Project metrics card; ↑/↓ step Projects", keybind.Move)
 	h.action("Overviews: scroll a page up / down (the wheel too)", keybind.OverviewUp, keybind.OverviewDown)
 	h.action("Runs: mark the Ticket solved (hidden as finished) / unmark it", keybind.MarkIdle)

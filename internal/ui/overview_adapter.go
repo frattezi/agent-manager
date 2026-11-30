@@ -39,6 +39,9 @@ type overviewState struct {
 	// folded holds the keys of the topics drawn as one line; it is restored
 	// from the store at start and written back on every change.
 	folded map[string]bool
+	// lanesOpen holds the keys of the Worktrees lanes drawn opened; a lane is
+	// folded by default, so it is not stored.
+	lanesOpen map[string]bool
 	// topicKeys is every topic drawn, for F.
 	topicKeys []string
 	// cursor is the Overview's own cursor; never stored.
@@ -141,6 +144,8 @@ type overviewCacheKey struct {
 	// frame and easing are the motion the drawing was computed with.
 	frame  int
 	easing string
+	// worktrees is what the Worktrees lanes were computed from.
+	worktrees string
 }
 
 type overviewCache struct {
@@ -297,7 +302,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 	state := &m.workspace.overview
 	theme := uitheme.Current()
 	basic := m.prefs.glyphMode.Effective() != presentation.GlyphModeAdvanced
-	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved), folded: solvedKey(state.folded), showFinished: m.workspace.runs.showFinished, frame: m.overviewTurnFrame(), easing: solvedKey(state.motion.easing)}
+	key := overviewCacheKey{window: state.window, width: width, minute: now.Truncate(time.Minute), theme: theme.Name, basic: basic, key: m.listGlyph(keybind.OverviewWindow), automations: !m.runsHeaderSelected(), solved: solvedKey(m.workspace.runs.solved), folded: solvedKey(state.folded), showFinished: m.workspace.runs.showFinished, worktrees: m.worktreesKey(), frame: m.overviewTurnFrame(), easing: solvedKey(state.motion.easing)}
 	if state.cache.valid && state.cache.key == key {
 		return state.cache.drawing
 	}
@@ -309,7 +314,9 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 	} else {
 		computed := uioverview.Compute(m.workspace.runs.list, state.window, now, m.heldTickets(), m.workspace.runs.solved)
 		computed = uioverview.WithBoards(computed, m.workspace.tickets.snapshots, now)
+		computed = uioverview.WithWorktrees(computed, m.workspace.runs.list, m.workspace.worktrees.readings, m.worktreeSessions(), now)
 		computed.Folded = state.folded
+		computed.OpenLanes = state.lanesOpen
 		computed.ShowFinished = m.workspace.runs.showFinished
 		computed.Turn, computed.Frame, computed.Easing = m.prefs.motion.Turns(), key.frame, state.motion.easing
 		drawing = uioverview.Draw(computed, width, key.key, m.prefs.glyphMode.Effective(), palette)
