@@ -111,6 +111,9 @@ const (
 	OpenSurface
 	// OpenUsage opens the usage card from the AI usage section.
 	OpenUsage
+	// ToggleHidden steps between the Pull Requests section's followed and
+	// hidden views; the rail carries it out itself.
+	ToggleHidden
 )
 
 type Intent struct {

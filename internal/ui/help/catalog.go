@@ -151,7 +151,10 @@ func pullRequestRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][
 	h := helpRows{list: list, mode: mode}
 	h.action("open its URL in the browser", keybind.Editor)
 	h.action("copy its URL to the clipboard", keybind.CopyReply)
-	h.fixed("", "each is in the row menu too")
+	h.action("hide the pull request, on this machine only", keybind.Archive)
+	h.action("show a hidden pull request again", keybind.Restore)
+	h.action("step between the followed and the hidden pull requests", keybind.Archived)
+	h.fixed("", "each is in the row menu and on right-click")
 	return h.rows
 }
 

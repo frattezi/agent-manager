@@ -366,6 +366,9 @@ func (m *Model) cycleFilter() Decision {
 }
 
 func (m *Model) toggleArchived() Decision {
+	if row, ok := m.row(); ok && !m.showArchived && (m.showHidden || row.isPullRequests()) {
+		return m.toggleHidden()
+	}
 	previous, previousOK := m.Selected()
 	m.SetArchived(!m.showArchived)
 	current, currentOK := m.Selected()

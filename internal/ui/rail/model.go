@@ -316,16 +316,19 @@ const (
 )
 
 type Model struct {
-	snapshot        Snapshot
-	rows            []treeRow
-	cursor          int
-	reorder         reorderState
-	menu            rowMenu
-	lifts           int
-	listClickAt     time.Time
-	listClickKey    string
-	clickFocusKey   string
-	showArchived    bool
+	snapshot      Snapshot
+	rows          []treeRow
+	cursor        int
+	reorder       reorderState
+	menu          rowMenu
+	lifts         int
+	listClickAt   time.Time
+	listClickKey  string
+	clickFocusKey string
+	showArchived  bool
+	// showHidden lists the Pull Requests section's hidden pull requests in
+	// place of the followed ones.
+	showHidden      bool
 	hideEmptyGroups bool
 	filter          statusFilter
 	collapsed       map[string]bool
