@@ -5,6 +5,7 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	uioverview "github.com/YoanWai/agent-manager/internal/ui/overview"
+	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -286,8 +287,11 @@ func (m *Model) overviewRowAnswers() bool {
 	return ok && run.CanAnswer()
 }
 
-// paintCursorRow fills the cursor's work row with the selection surface, so
-// the focused control is filled rather than marked in a gutter.
+// paintCursorRow fills the cursor's row with the selection surface and puts
+// the selection mark in the row's two-cell gutter, so the cursor survives a
+// capture without colour and no column moves.
 func (m *Model) paintCursorRow(line string, width int) string {
+	mark := presentation.GlyphsFor(m.prefs.glyphMode.Effective()).SelectionGlyph
+	line = uitheme.KeyStyle().Render(mark) + " " + ansi.Cut(line, 2, ansi.StringWidth(line))
 	return uitheme.Paint(line, max(width, ansi.StringWidth(line)), uitheme.SelectedHex())
 }
