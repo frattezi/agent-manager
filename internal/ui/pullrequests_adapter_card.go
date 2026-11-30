@@ -1,8 +1,7 @@
 package ui
 
 import (
-	"path/filepath"
-
+	uiframe "github.com/YoanWai/agent-manager/internal/ui/frame"
 	"github.com/YoanWai/agent-manager/internal/ui/pullrequests"
 	prcard "github.com/YoanWai/agent-manager/internal/ui/pullrequests/card"
 	uipersist "github.com/YoanWai/agent-manager/internal/ui/settings/persist"
@@ -12,16 +11,18 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// pullRequestDir is the checkout of the Project the factory manages under
-// that name, or "" when the config names none.
+// pullRequestDir is the checkout of the Project the factory manages for that
+// repository, or "" when the config names none.
 func (m *Model) pullRequestDir(snapshot pullrequests.Snapshot) string {
 	for _, repo := range m.workspace.prs.repos {
-		if filepath.Base(repo) == snapshot.Name() {
-			return repo
+		if repo.Repo == snapshot.Repo {
+			return repo.Path
 		}
 	}
 	return ""
 }
+
+const placeProject = "project directory, no worktree"
 
 // openPullRequestCard opens the card over the pull request under the cursor:
 // the Saved Prompts that carry {pr}, read off the update path.
@@ -45,13 +46,15 @@ func (m *Model) openPullRequestCard() tea.Cmd {
 		m.reportErr(snapshot.Repo + " is not a repository Fractory manages on this machine")
 		return nil
 	}
-	place := "project directory, no worktree"
+	place, places := placeProject, []string{placeProject}
 	if pr.OwnerIsAuthor {
 		place = "worktree on " + pr.HeadBranch
+		places = []string{place, placeProject}
 	}
 	m.clearErr()
 	m.gens.dialog++
-	target := prcard.Target{Number: pr.Number, URL: pr.URL, Tool: tool, Place: place, Group: "root"}
+	target := prcard.Target{Number: pr.Number, URL: pr.URL, Tool: tool, Place: place, Group: uiframe.DisplayGroup(""), Tools: tools, Places: places,
+		Groups: append([]string{uiframe.DisplayGroup("")}, m.workspace.groups...)}
 	m.push(prcard.New(pullRequestCardRoot{m, snapshot, pr, dir}, target, int(m.gens.dialog)))
 	return uipersist.SavedCmd(m.services.store, uipersist.SavedForPullRequest, uint64(m.gens.dialog), 0)
 }
@@ -101,15 +104,17 @@ func (r pullRequestCardRoot) Send(prompt prcard.Prompt, text string) tea.Cmd {
 		return nil
 	}
 	r.Pop()
-	tools, index := r.cachedDefaultToolSelection()
-	if len(tools) == 0 {
-		return nil
+	target := card.Target()
+	group := target.Group
+	if group == uiframe.DisplayGroup("") {
+		group = ""
 	}
-	defaults := r.spawnDefaults("")
+	defaults := r.spawnDefaults(group)
 	request := uilaunch.Request{
 		Kind:        uilaunch.PullRequest,
-		ToolName:    tools[index],
-		Name:        card.Target().SessionName(prompt),
+		ToolName:    target.Tool,
+		Group:       group,
+		Name:        target.SessionName(prompt),
 		Prompt:      text,
 		Pane:        defaults.Pane,
 		Base:        defaults.Base,
@@ -117,7 +122,7 @@ func (r pullRequestCardRoot) Send(prompt prcard.Prompt, text string) tea.Cmd {
 		RawDir:      r.dir,
 		PullRequest: r.pr.URL,
 	}
-	if r.pr.OwnerIsAuthor {
+	if target.Place != placeProject {
 		request.WantWorktree, request.Branch = true, r.pr.HeadBranch
 	}
 	r.dispatchSpawn(request)

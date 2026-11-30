@@ -23,14 +23,23 @@ const pullRequestsPollInterval = 2 * time.Second
 // are read-only here: Fractory writes them, and the rail only lists them.
 type pullRequestsState struct {
 	snapshots []pullrequests.Snapshot
-	// repos are the paths of the repositories the factory manages; one
-	// without a snapshot reads as unknown.
-	repos []string
+	// repos are the checkouts of the repositories the factory manages, each
+	// with the repository its .fractory.json names; one without a snapshot
+	// reads as unknown.
+	repos []prread.Checkout
 	// now is the minute the read happened in, so a snapshot growing stale
 	// redraws the rail without a new file.
 	now time.Time
 	// hidden are the URLs the owner hid, from state.db.
 	hidden map[string]bool
+}
+
+// checkedOut is whether path is a checkout of repo, by the repository the
+// checkout's own .fractory.json names; two owners may share a repository name.
+func (s pullRequestsState) checkedOut(repo, path string) bool {
+	return path != "" && slices.ContainsFunc(s.repos, func(c prread.Checkout) bool {
+		return c.Repo == repo && c.Path == path
+	})
 }
 
 type pullRequestsLoadedMsg struct{ state pullRequestsState }
@@ -142,7 +151,7 @@ func (m *Model) railPullRequests() []uirail.PRProject {
 	var out []uirail.PRProject
 	known := map[string]bool{}
 	for _, snapshot := range state.snapshots {
-		known[snapshot.Name()] = true
+		known[snapshot.Repo] = true
 		stale := pullrequests.Stale(snapshot, now)
 		project := uirail.PRProject{Name: snapshot.Repo, Stale: stale, Age: pullrequests.Age(snapshot, now)}
 		for _, pr := range snapshot.PullRequests {
@@ -151,13 +160,13 @@ func (m *Model) railPullRequests() []uirail.PRProject {
 				row.Author = pr.AuthorLogin
 			}
 			for _, sess := range m.workspace.sessions {
-				onBranch := sess.WorktreeBranch == pr.HeadBranch && filepath.Base(sess.WorktreeRepo) == snapshot.Name()
+				onBranch := sess.WorktreeBranch == pr.HeadBranch && state.checkedOut(snapshot.Repo, sess.WorktreeRepo)
 				if !sess.Archived && (onBranch || m.workspace.prSessions[sess.ID] == pr.URL) {
 					row.Children = append(row.Children, uirail.PRChild{ID: sess.ID, Name: m.displayName(sess), Status: sess.Status})
 				}
 			}
 			for _, ticket := range tickets {
-				if run := ticket.Latest(); run.Branch == pr.HeadBranch && run.Project() == snapshot.Name() {
+				if run := ticket.Latest(); run.Branch == pr.HeadBranch && state.checkedOut(snapshot.Repo, run.RepoPath) {
 					row.Children = append(row.Children, uirail.PRChild{Run: true, ID: run.ID, Name: cmp.Or(run.RunTitle(), run.TicketRef), Status: run.Status})
 				}
 			}
@@ -170,7 +179,7 @@ func (m *Model) railPullRequests() []uirail.PRProject {
 	}
 	slices.SortFunc(out, func(a, b uirail.PRProject) int { return cmp.Compare(a.Name, b.Name) })
 	for _, repo := range state.repos {
-		if name := filepath.Base(repo); !known[name] {
+		if name := cmp.Or(repo.Repo, filepath.Base(repo.Path)); !known[name] {
 			known[name] = true
 			out = append(out, uirail.PRProject{Name: name, Unknown: true})
 		}

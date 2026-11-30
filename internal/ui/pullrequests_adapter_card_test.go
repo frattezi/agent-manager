@@ -32,7 +32,13 @@ func prProject(t *testing.T, branches ...string) string {
 	for _, branch := range branches {
 		runGit(t, dir, "push", "origin", "main:refs/heads/"+branch)
 	}
-	return dir
+	// The Session records the resolved path, which differs from the temp
+	// directory's own on macOS (/var is /private/var).
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
 }
 
 func prSelection(number int) uirail.Selection {

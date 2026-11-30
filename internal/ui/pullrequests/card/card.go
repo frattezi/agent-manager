@@ -4,6 +4,7 @@
 package card
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -43,13 +44,20 @@ type Target struct {
 	Number int
 	URL    string
 	// Tool is the CLI, Place says where it starts and Group which group the
-	// Session joins.
+	// Session joins. Each is one of its Options, which the owner steps.
 	Tool, Place, Group string
+	// Name is what the owner typed; empty keeps the default.
+	Name string
+	// Tools, Places and Groups are what each value steps through.
+	Tools, Places, Groups []string
 }
 
-// SessionName is the default name: pr-<number>-<prompt name>, one path
-// segment.
+// SessionName is what the Session is called: what the owner typed, else
+// pr-<number>-<prompt name>, one path segment.
 func (t Target) SessionName(prompt Prompt) string {
+	if t.Name != "" {
+		return t.Name
+	}
 	name := strings.Join(strings.Fields(prompt.Name), "-")
 	return "pr-" + strconv.Itoa(t.Number) + "-" + strings.ReplaceAll(name, "/", "-")
 }
@@ -81,7 +89,20 @@ type Surface struct {
 	loading bool
 	err     string
 	cursor  int
+	// focus is the field the left and right keys step, or a name being typed.
+	focus field
 }
+
+type field int
+
+const (
+	promptField field = iota
+	toolField
+	placeField
+	groupField
+	nameField
+	fieldCount
+)
 
 // New opens the card on its way to reading the Saved Prompts; Load lands them.
 func New(root Root, target Target, gen int) *Surface {
@@ -109,6 +130,39 @@ func (s *Surface) step(delta int) {
 	}
 }
 
+// stepField moves a field's value through its options, wrapping.
+func (s *Surface) stepField(f field, delta int) {
+	pick := func(value *string, options []string) {
+		if len(options) == 0 {
+			return
+		}
+		i := max(slices.Index(options, *value), 0)
+		*value = options[(i+delta+len(options))%len(options)]
+	}
+	switch f {
+	case toolField:
+		pick(&s.target.Tool, s.target.Tools)
+	case placeField:
+		pick(&s.target.Place, s.target.Places)
+	case groupField:
+		pick(&s.target.Group, s.target.Groups)
+	}
+}
+
+// editName types into the name; a "/" would make the name two path segments.
+func (s *Surface) editName(msg tea.KeyMsg) {
+	switch msg.Type {
+	case tea.KeyBackspace:
+		if r := []rune(s.target.Name); len(r) > 0 {
+			s.target.Name = string(r[:len(r)-1])
+		}
+	case tea.KeySpace:
+		s.target.Name += "-"
+	case tea.KeyRunes:
+		s.target.Name += strings.ReplaceAll(string(msg.Runes), "/", "-")
+	}
+}
+
 func (s *Surface) send() tea.Cmd {
 	if s.cursor >= len(s.prompts) {
 		return nil
@@ -121,12 +175,38 @@ func (s *Surface) Key(h surface.Host, msg tea.KeyMsg) (bool, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		h.Pop()
-	case "up", "k":
-		s.step(-1)
-	case "down", "j":
-		s.step(1)
+		return true, nil
 	case "enter":
 		return true, s.send()
+	case "tab":
+		s.focus = (s.focus + 1) % fieldCount
+		return true, nil
+	case "shift+tab":
+		s.focus = (s.focus + fieldCount - 1) % fieldCount
+		return true, nil
+	case "up":
+		s.step(-1)
+		return true, nil
+	case "down":
+		s.step(1)
+		return true, nil
+	}
+	if s.focus == nameField {
+		if s.target.Name == "" && s.cursor < len(s.prompts) {
+			s.target.Name = s.target.SessionName(s.prompts[s.cursor])
+		}
+		s.editName(msg)
+		return true, nil
+	}
+	switch msg.String() {
+	case "k":
+		s.step(-1)
+	case "j":
+		s.step(1)
+	case "left", "h":
+		s.stepField(s.focus, -1)
+	case "right", "l":
+		s.stepField(s.focus, 1)
 	}
 	return true, nil
 }
@@ -134,6 +214,13 @@ func (s *Surface) Key(h surface.Host, msg tea.KeyMsg) (bool, tea.Cmd) {
 // Click moves to the prompt a click landed on, and sends on a click on the one
 // already under the cursor.
 func (s *Surface) Click(_ surface.Host, line int) tea.Cmd {
+	// The fields follow the prompts after one blank line: a click on one
+	// focuses it and steps it forward; the name only takes focus.
+	if f := field(line - len(s.prompts) - 1 + int(toolField)); len(s.prompts) > 0 && f >= toolField && f < fieldCount {
+		s.focus = f
+		s.stepField(f, 1)
+		return nil
+	}
 	switch {
 	case line < 0 || line >= len(s.prompts):
 		return nil
@@ -177,14 +264,18 @@ func (s *Surface) View(surface.Host, string) string {
 	}
 	if len(s.prompts) > 0 {
 		prompt := s.prompts[s.cursor]
-		field := func(label, value string) string {
+		field := func(f field, label, value string) string {
+			if f == s.focus {
+				label = st.Marker + label[:len(label)-1]
+				return st.Selected.Render(label) + " " + st.Value.Render(ansi.Truncate(presentation.EscapeControlsInline(value), width-9, "…"))
+			}
 			return st.Label.Render(label) + " " + st.Value.Render(ansi.Truncate(presentation.EscapeControlsInline(value), width-9, "…"))
 		}
 		lines = append(lines, "",
-			field("tool  ", s.target.Tool),
-			field("place ", s.target.Place),
-			field("group ", s.target.Group),
-			field("name  ", s.target.SessionName(prompt)),
+			field(toolField, "tool  ", s.target.Tool),
+			field(placeField, "place ", s.target.Place),
+			field(groupField, "group ", s.target.Group),
+			field(nameField, "name  ", s.target.SessionName(prompt)),
 			"")
 		text := strings.Split(ansi.Wrap(presentation.EscapeControls(Expand(prompt.Text, s.target.URL)), width, ""), "\n")
 		if len(text) > maxPromptLines {
@@ -196,7 +287,7 @@ func (s *Surface) View(surface.Host, string) string {
 	}
 	hints := [][2]string{{"esc", "cancel"}}
 	if len(s.prompts) > 0 {
-		hints = [][2]string{{"↵", "send"}, {"↑↓", "choose"}, {"esc", "cancel"}}
+		hints = s.Footer()
 	}
 	return s.root.Paint(title, strings.Join(lines, "\n"), hints)
 }
@@ -205,11 +296,11 @@ func (s *Surface) Footer() [][2]string {
 	if len(s.prompts) == 0 {
 		return [][2]string{{"esc", "cancel"}}
 	}
-	return [][2]string{{"↵", "send"}, {"↑↓", "choose"}, {"esc", "cancel"}}
+	return [][2]string{{"↵", "send"}, {"↑↓", "choose"}, {"tab", "field"}, {"←→", "change"}, {"esc", "cancel"}}
 }
 
 func (s *Surface) Owner() surface.Owner { return surface.Manager }
 
-func (s *Surface) Dismissible() bool { return true }
+func (s *Surface) Dismissible() bool { return s.target.Name == "" }
 
 func (s *Surface) Leave(surface.Host) {}

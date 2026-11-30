@@ -31,7 +31,7 @@ func TestConfiguredReposReadsFractoryConfig(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"repos":["/work/a","/work/b"],"maxConcurrentRuns":3}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ConfiguredRepos(); len(got) != 2 || got[1] != "/work/b" {
+	if got := ConfiguredRepos(); len(got) != 2 || got[1].Path != "/work/b" {
 		t.Fatalf("ConfiguredRepos = %v", got)
 	}
 }

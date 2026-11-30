@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/termseq"
 	"github.com/YoanWai/agent-manager/internal/ui/pullrequests"
+	prread "github.com/YoanWai/agent-manager/internal/ui/pullrequests/read"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uirailpersist "github.com/YoanWai/agent-manager/internal/ui/rail/persist"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
@@ -41,7 +43,18 @@ func prJSON(number int, title, head, extra string) string {
 "failingChecks":[],"unresolvedThreads":0,"outdatedThreads":0,"pendingDraftReview":false%s}`, number, number, title, head, extra)
 }
 
+// loadPullRequests loads the snapshots with checkouts whose repository is
+// frattezi/<folder>.
 func loadPullRequests(t *testing.T, m *Model, repos []string, snapshots ...pullrequests.Snapshot) {
+	t.Helper()
+	checkouts := make([]prread.Checkout, len(repos))
+	for i, path := range repos {
+		checkouts[i] = prread.Checkout{Path: path, Repo: "frattezi/" + filepath.Base(path)}
+	}
+	loadPullRequestCheckouts(t, m, checkouts, snapshots...)
+}
+
+func loadPullRequestCheckouts(t *testing.T, m *Model, repos []prread.Checkout, snapshots ...pullrequests.Snapshot) {
 	t.Helper()
 	m.applyTestMsg(t, pullRequestsLoadedMsg{pullRequestsState{snapshots: snapshots, repos: repos, now: prNow}})
 }
@@ -90,7 +103,7 @@ func TestPullRequestsSectionListsProjectsRowsAndChildrenBetweenRunsAndAutomation
 	m.workspace.sessions = append(m.workspace.sessions, store.Session{ID: "s1", Name: "red-fixer", Tool: "claude", Status: "working", WorktreeRepo: "/work/agent-manager", WorktreeBranch: "red"})
 	loadPullRequests(t, m, []string{"/work/agent-manager", "/work/other"}, prFixture(t))
 
-	want := []string{"pull requests", "frattezi/agent-manager", "Red build", "red-fixer", "Fix the build", "Conflicted", "Someone's change", "Quiet draft", "other"}
+	want := []string{"pull requests", "frattezi/agent-manager", "Red build", "red-fixer", "Fix the build", "Conflicted", "Someone's change", "Quiet draft", "frattezi/other"}
 	if got := prNames(m); !slices.Equal(got, want) {
 		t.Fatalf("rows = %v; want %v", got, want)
 	}
@@ -204,7 +217,7 @@ func TestPullRequestDetailAndProjectTable(t *testing.T) {
 			t.Fatalf("Project table lacks %q:\n%s", want, table)
 		}
 	}
-	m.rail.Focus(uirail.Selection{Kind: uirail.PRProjectRow, Project: "other"})
+	m.rail.Focus(uirail.Selection{Kind: uirail.PRProjectRow, Project: "frattezi/other"})
 	if unknown := pullRequestText(t, m); !strings.Contains(unknown, "unknown") {
 		t.Fatalf("an unread Project does not say unknown:\n%s", unknown)
 	}
@@ -238,7 +251,7 @@ func TestPullRequestChildEnterMovesToItsOwnRow(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
 	loadRuns(t, m, []runs.Record{{Version: 1, ID: "r1", TicketRef: "gh:1", Status: runs.StatusRunning, Branch: "red", RepoPath: "/work/agent-manager", UpdatedAt: time.Now()}})
-	loadPullRequests(t, m, nil, prFixture(t))
+	loadPullRequests(t, m, []string{"/work/agent-manager"}, prFixture(t))
 	child := uirail.Selection{Kind: uirail.PRChildRow, Project: "frattezi/agent-manager", PullRequest: "https://github.com/frattezi/agent-manager/pull/12", Child: "r:r1"}
 	if !m.rail.Focus(child) {
 		t.Fatalf("no child row in %v", prRows(m))
