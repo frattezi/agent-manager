@@ -81,3 +81,68 @@ func TestQuickPromptHistoryIgnoresAnEmptyClose(t *testing.T) {
 		t.Fatalf("an empty close recorded %d entries", got)
 	}
 }
+
+func TestQuickPromptHistoryWalkByKeys(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	createSession(t, m, "target", t.TempDir(), "")
+	m.selectSessionRow(t, "target")
+	for _, text := range []string{"first", "second", "third"} {
+		if err := m.services.store.RecordPrompt(text, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.openQuickMode()
+	m.quick().Input.SetValue("my draft")
+	press := func(key tea.KeyType) {
+		t.Helper()
+		_, cmd := m.handleQuickKey(tea.KeyMsg{Type: key})
+		if cmd != nil {
+			m.applyTestMsg(t, cmd())
+		}
+	}
+	want := func(text string) {
+		t.Helper()
+		if got := m.quick().Input.Value(); got != text {
+			t.Fatalf("prompt is %q, want %q", got, text)
+		}
+	}
+	press(tea.KeyShiftDown)
+	want("my draft")
+	press(tea.KeyShiftUp)
+	want("third")
+	press(tea.KeyShiftUp)
+	want("second")
+	// Typing in a recalled entry keeps the walk position.
+	m.handleQuickKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("!")})
+	want("second!")
+	press(tea.KeyShiftUp)
+	want("first")
+	press(tea.KeyShiftUp)
+	want("first")
+	press(tea.KeyShiftDown)
+	press(tea.KeyShiftDown)
+	press(tea.KeyShiftDown)
+	want("my draft")
+	if m.errBar.text != "" {
+		t.Fatalf("the walk reported %q", m.errBar.text)
+	}
+}
+
+func TestQuickPromptHistoryEmptyDoesNothing(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	createSession(t, m, "target", t.TempDir(), "")
+	m.selectSessionRow(t, "target")
+	m.openQuickMode()
+	m.quick().Input.SetValue("draft")
+	for _, key := range []tea.KeyType{tea.KeyShiftUp, tea.KeyShiftDown} {
+		_, cmd := m.handleQuickKey(tea.KeyMsg{Type: key})
+		if cmd != nil {
+			m.applyTestMsg(t, cmd())
+		}
+	}
+	if got := m.quick().Input.Value(); got != "draft" {
+		t.Fatalf("prompt is %q", got)
+	}
+}

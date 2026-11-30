@@ -444,6 +444,13 @@ func (c *Composer) snapCursorOutOfToken(edge snapEdge) {
 	}
 }
 
+// Replace swaps the whole prompt for plain text with the caret at its end.
+// Images the old text held stay until the next typed key prunes them.
+func (c *Composer) Replace(text string) {
+	c.Saved = nil
+	c.Input.SetValue(text)
+}
+
 // Message is the text delivered on submit: the typed prompt with each chip
 // swapped back for its path, so the paths reach the agent in the order and
 // the places the user pasted them.

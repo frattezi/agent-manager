@@ -28,6 +28,7 @@ func (h *effectsHost) MoveCursor(delta int) tea.Cmd { h.moved += delta; return n
 func (h *effectsHost) ToggleWorktree() tea.Cmd      { h.toggled++; return nil }
 func (h *effectsHost) Close() tea.Cmd               { h.closed++; return nil }
 func (h *effectsHost) LoadSaved() tea.Cmd           { h.loaded++; return nil }
+func (h *effectsHost) LoadHistory() tea.Cmd         { return nil }
 func (h *effectsHost) Send(text string) tea.Cmd     { h.sent = append(h.sent, text); return nil }
 func (h *effectsHost) Spawn(request spawn.Request) tea.Cmd {
 	h.spawned = append(h.spawned, request)

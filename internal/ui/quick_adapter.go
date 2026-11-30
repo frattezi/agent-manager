@@ -372,6 +372,14 @@ func railSelection(aim uiquick.Aim) uirail.Selection {
 	}
 }
 
+func quickHistoryRows(rows []store.PromptHistoryEntry) []uiquick.HistoryRow {
+	out := make([]uiquick.HistoryRow, len(rows))
+	for i, row := range rows {
+		out[i] = uiquick.HistoryRow{Text: row.Text, Sent: row.Sent, At: row.RecordedAt}
+	}
+	return out
+}
+
 // recordQuickPrompt queues text for the Prompt History; the caller starts
 // the lane. An empty prompt is no entry.
 func (m *Model) recordQuickPrompt(text string, sent bool) {

@@ -28,6 +28,8 @@ func (p *fakePrompt) ChipKey(tea.KeyMsg) (tea.Cmd, bool) { return nil, false }
 func (p *fakePrompt) Type(msg tea.KeyMsg) tea.Cmd        { p.text += string(msg.Runes); return nil }
 func (p *fakePrompt) Release()                           { p.released = true }
 func (p *fakePrompt) Pasting() bool                      { return false }
+func (p *fakePrompt) Text() string                       { return p.text }
+func (p *fakePrompt) Replace(text string)                { p.text = text }
 func (p *fakePrompt) Message() string                    { return strings.TrimSpace(p.text) }
 
 // fakeHost drives the quick bar without a root model, on a CLI with no

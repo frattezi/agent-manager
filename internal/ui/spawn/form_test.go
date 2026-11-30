@@ -25,6 +25,8 @@ func (p *fakePrompt) ChipKey(tea.KeyMsg) (tea.Cmd, bool) { return nil, false }
 func (p *fakePrompt) Type(msg tea.KeyMsg) tea.Cmd        { p.text += string(msg.Runes); return nil }
 func (p *fakePrompt) Release()                           { p.released = true }
 func (p *fakePrompt) Pasting() bool                      { return p.pasting }
+func (p *fakePrompt) Text() string                       { return p.text }
+func (p *fakePrompt) Replace(text string)                { p.text = text }
 func (p *fakePrompt) Message() string                    { return strings.TrimSpace(p.text) }
 
 // fakePaths is a completer that records what it was asked to complete.

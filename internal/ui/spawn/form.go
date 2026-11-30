@@ -48,6 +48,11 @@ type Prompt interface {
 	Release()
 	Pasting() bool
 	Message() string
+	// Text is what the box holds as typed, chips unresolved.
+	Text() string
+	// Replace puts plain text in the box, caret at its end, and drops the
+	// saved prompt chips, since the text already carries their words.
+	Replace(text string)
 }
 
 type Paths interface {

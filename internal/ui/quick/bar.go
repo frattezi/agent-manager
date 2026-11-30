@@ -55,6 +55,8 @@ type Request struct {
 	// InsertSaved puts the picked one at the caret as a chip.
 	LoadSaved   bool
 	InsertSaved *spawn.Saved
+	// LoadHistory asks for the Prompt History a first shift+↑ needs.
+	LoadHistory bool
 }
 
 // The list open above the prompt, if any.
@@ -71,6 +73,9 @@ const (
 	EffortKey  = "ctrl+x"
 	ProfileKey = "ctrl+y"
 	EnvKey     = "ctrl+g"
+
+	HistoryOlderKey = "shift+up"
+	HistoryNewerKey = "shift+down"
 )
 
 // Bar is the quick bar: active across cursor moves, so the target follows
@@ -92,6 +97,7 @@ type Bar struct {
 	// picking is the list open above the prompt, which takes the typing.
 	picking   int
 	savedList spawn.SavedList
+	history   History
 	hits      []Hit
 }
 
@@ -203,6 +209,10 @@ func (q *Bar) HandleKey(h Host, msg tea.KeyMsg) (tea.Cmd, Request) {
 		return nil, Request{}
 	case "ctrl+t", "alt+w":
 		return nil, Request{Toggle: true}
+	case HistoryOlderKey:
+		return q.walkHistory(h, true)
+	case HistoryNewerKey:
+		return q.walkHistory(h, false)
 	case "ctrl+o":
 		q.savedList = spawn.OpenSavedList(nil, true, false)
 		return nil, Request{LoadSaved: true}
@@ -217,6 +227,40 @@ func (q *Bar) HandleKey(h Host, msg tea.KeyMsg) (tea.Cmd, Request) {
 		return cmd, Request{}
 	}
 	return prompt.Type(msg), Request{}
+}
+
+// walkHistory steps the Prompt History. The first walk asks the root for the
+// rows and steps once they land; with none recorded nothing happens.
+func (q *Bar) walkHistory(h Host, older bool) (tea.Cmd, Request) {
+	if !q.history.Loaded() {
+		if older && q.history.Ask() {
+			return nil, Request{LoadHistory: true}
+		}
+		return nil, Request{}
+	}
+	q.stepHistory(h, older)
+	return nil, Request{}
+}
+
+func (q *Bar) stepHistory(h Host, older bool) {
+	prompt := h.Prompt()
+	if text, ok := q.history.Step(older, prompt.Text()); ok {
+		prompt.Replace(text)
+	}
+}
+
+// LoadHistory takes the rows a read found and takes the step that waited
+// for them.
+func (q *Bar) LoadHistory(h Host, rows []HistoryRow, err error) tea.Cmd {
+	waiting := q.history.Load(rows)
+	if err != nil {
+		h.ReportErr("prompt history: " + err.Error())
+		return nil
+	}
+	if waiting {
+		q.stepHistory(h, true)
+	}
+	return nil
 }
 
 func (q *Bar) LoadSaved(rows []spawn.Saved, err error) {
@@ -536,7 +580,9 @@ func (q *Bar) Legend(h Host, mode presentation.GlyphMode) [][2]string {
 	if len(q.toolNames) > 1 {
 		pairs = append(pairs, [2]string{"shift+tab", "previous tool"})
 	}
-	pairs = append(pairs, [2]string{"ctrl+o", "saved prompts"})
+	pairs = append(pairs, [2]string{"ctrl+o", "saved prompts"},
+		[2]string{presentation.NavigationLabel(mode, "shift+↑"), "older prompt"},
+		[2]string{presentation.NavigationLabel(mode, "shift+↓"), "newer prompt"})
 	if q.Spawning(h) {
 		if spawn.ModelListed(h, toolName) {
 			pairs = append(pairs, [2]string{ModelKey, "model"})
