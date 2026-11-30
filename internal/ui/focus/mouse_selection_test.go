@@ -145,3 +145,64 @@ func TestWordSelectionKeepsCompleteGraphemes(t *testing.T) {
 		})
 	}
 }
+
+func TestTripleClickCopiesRowWithoutIndent(t *testing.T) {
+	model := mouseModel(t, []string{"  ! git status"}, 40, PaneUpdate{})
+	ctx := mouseContext(time.Unix(150, 0), 1)
+	for range 3 {
+		model.Mouse(leftPress(12, 5), ctx)
+	}
+	if got := model.selectionText(); got != "! git status" {
+		t.Fatalf("triple click copied %q", got)
+	}
+}
+
+func TestDragDropsSharedIndent(t *testing.T) {
+	lines := []string{"  if x:", "", "      y()"}
+	for _, startX := range []int{0, 2} {
+		model := mouseModel(t, lines, 40, PaneUpdate{})
+		ctx := mouseContext(time.Unix(160, 0), 3)
+		model.Mouse(leftPress(model.frame.box.X+startX, 5), ctx)
+		model.Mouse(leftMotion(model.frame.box.X+20, 7), ctx)
+		if got := model.selectionText(); got != "if x:\n\n    y()" {
+			t.Fatalf("start %d copied %q", startX, got)
+		}
+	}
+}
+
+func TestDragFromMidRowKeepsPressCell(t *testing.T) {
+	model := mouseModel(t, []string{"  alpha beta", "  gamma"}, 40, PaneUpdate{})
+	ctx := mouseContext(time.Unix(170, 0), 2)
+	x := model.frame.box.X + 8
+	model.Mouse(leftPress(x, 5), ctx)
+	model.Mouse(leftMotion(model.frame.box.X+20, 6), ctx)
+	if got := model.selectionText(); got != "beta\ngamma" {
+		t.Fatalf("copied %q", got)
+	}
+}
+
+func TestTripleClickDragSelectsWholeRows(t *testing.T) {
+	for _, mouse := range []bool{false, true} {
+		for _, tc := range []struct {
+			name        string
+			pressY, toY int
+			want        string
+		}{
+			{"down", 5, 7, "one\n  two\nthree"},
+			{"up", 7, 5, "one\n  two\nthree"},
+		} {
+			model := mouseModel(t, []string{"  one", "    two", "  three"}, 40, PaneUpdate{Mouse: mouse})
+			ctx := mouseContext(time.Unix(180, 0), 3)
+			x := model.frame.box.X + 3
+			model.Mouse(leftPress(x, tc.pressY), ctx)
+			model.Mouse(leftRelease(x, tc.pressY), ctx)
+			model.Mouse(leftPress(x, tc.pressY), ctx)
+			model.Mouse(leftRelease(x, tc.pressY), ctx)
+			model.Mouse(leftPress(x, tc.pressY), ctx)
+			model.Mouse(leftMotion(model.frame.box.X+30, tc.toY), ctx)
+			if got := model.selectionText(); got != tc.want {
+				t.Fatalf("mouse=%v %s copied %q", mouse, tc.name, got)
+			}
+		}
+	}
+}
