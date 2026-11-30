@@ -1,6 +1,7 @@
 package fractoryhome
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -32,5 +33,19 @@ func TestSubIsEmptyWithoutAHome(t *testing.T) {
 	}
 	if got := Sub("runs"); got != "" {
 		t.Fatalf("Sub = %q, want empty", got)
+	}
+}
+
+func TestReposReadsFractoryConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FRACTORY_HOME", home)
+	if got := Repos(); len(got) != 0 {
+		t.Fatalf("Repos without a config = %v", got)
+	}
+	if err := os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"repos":["/work/a","/work/b"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Repos(); len(got) != 2 || got[1] != "/work/b" {
+		t.Fatalf("Repos = %v", got)
 	}
 }

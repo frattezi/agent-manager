@@ -47,22 +47,9 @@ type Checkout struct {
 // ConfiguredRepos are the checkouts in Fractory's config.json, the Projects
 // the factory manages; empty when the file is absent or unreadable.
 func ConfiguredRepos() []Checkout {
-	path := fractoryhome.Sub("config.json")
-	if path == "" {
-		return nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var config struct {
-		Repos []string `json:"repos"`
-	}
-	if json.Unmarshal(data, &config) != nil {
-		return nil
-	}
-	out := make([]Checkout, len(config.Repos))
-	for i, repo := range config.Repos {
+	repos := fractoryhome.Repos()
+	out := make([]Checkout, len(repos))
+	for i, repo := range repos {
 		out[i] = Checkout{Path: repo, Repo: RepoOf(repo)}
 	}
 	return out
