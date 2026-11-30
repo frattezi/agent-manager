@@ -244,6 +244,13 @@ CREATE TABLE IF NOT EXISTS settings (
 			url       TEXT PRIMARY KEY,
 			hidden_at INTEGER NOT NULL
 		)`,
+		// The quick bar's Prompt History, newest row last by id.
+		`CREATE TABLE IF NOT EXISTS prompt_history (
+			id          INTEGER PRIMARY KEY AUTOINCREMENT,
+			text        TEXT NOT NULL,
+			sent        INTEGER NOT NULL,
+			recorded_at INTEGER NOT NULL
+		)`,
 	}
 	for _, migration := range migrations {
 		if _, err := s.db.Exec(migration); err != nil {
