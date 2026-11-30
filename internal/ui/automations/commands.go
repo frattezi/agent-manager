@@ -176,6 +176,19 @@ func SetEnabled(book Book, id string, enabled bool, now time.Time) error {
 
 func Remove(book Book, id string) error { return book.DeleteAutomation(id) }
 
+// admitStored applies Admit to a stored document at the moment of a firing,
+// so a configuration kept before a rule existed, or one the host has since
+// outgrown, is refused here and not by Fractory in a worktree. The CLI name was
+// checked when the document was stored and the services carry no tool list,
+// so it is checked against itself.
+func admitStored(document []byte) error {
+	var config Config
+	if err := json.Unmarshal(document, &config); err != nil {
+		return fmt.Errorf("reading the stored configuration: %w", err)
+	}
+	return config.Admit([]string{config.Tool})
+}
+
 // RunNowResult is what a run now did: the instant it asked for, and
 // whether it wrote a request or skipped the instant because an earlier
 // firing is still queued or running.
@@ -195,6 +208,9 @@ func RunNow(services Services, id string, now time.Time) (RunNowResult, error) {
 	}
 	if !found {
 		return RunNowResult{}, fmt.Errorf("automation %q: %w", id, ErrNotFound)
+	}
+	if err := admitStored(row.Document); err != nil {
+		return RunNowResult{}, err
 	}
 	if services.RequestsDir == "" {
 		return RunNowResult{}, errors.New("no Fractory home to write the request to")

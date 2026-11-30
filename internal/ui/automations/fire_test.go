@@ -9,7 +9,13 @@ import (
 	"time"
 )
 
-const dailyDoc = `{"version":1,"id":"daily","name":"daily","kind":"script","repoPath":"/src/repo","cron":"0 7 * * *","timezone":"UTC","mode":"work","cli":"","flags":[],"entryPoint":"scripts/daily.sh","keepRuns":5}`
+const dailyDoc = `{"version":1,"id":"daily","name":"daily","kind":"script","repoPath":"/src/repo","cron":"0 7 * * *","timezone":"UTC","mode":"work","cli":"","flags":[],"entryPoint":"scripts/weekly.sh","keepRuns":5}`
+
+// dailyDocument is dailyDoc over a repository the factory lists, which a
+// firing admits before it writes.
+func dailyDocument(t *testing.T) string {
+	return strings.Replace(dailyDoc, "/src/repo", fractoryRepo(t), 1)
+}
 
 // fakeStore is the store a check runs against. listed, when set, is what
 // the listing returns instead of the rows, so a test can change a row
@@ -60,7 +66,7 @@ func newFixture(t *testing.T, row Row) (*fakeStore, Services) {
 		row.ID = "daily"
 	}
 	if row.Document == nil {
-		row.Document = []byte(dailyDoc)
+		row.Document = []byte(dailyDocument(t))
 	}
 	if row.CreatedAt.IsZero() {
 		row.CreatedAt = day(1, 6, 0)
@@ -223,7 +229,7 @@ func TestCheckAfterACrashBetweenWriteAndAdvanceDoesNotRequestAgain(t *testing.T)
 
 func TestCheckLeavesTheWatermarkWhenTheRequestCannotBeWritten(t *testing.T) {
 	// An id no file can carry makes every request write fail.
-	store, services := newFixture(t, Row{ID: "bad id", Enabled: true, Document: []byte(strings.Replace(dailyDoc, `"id":"daily"`, `"id":"bad id"`, 1))})
+	store, services := newFixture(t, Row{ID: "bad id", Enabled: true, Document: []byte(strings.Replace(dailyDocument(t), `"id":"daily"`, `"id":"bad id"`, 1))})
 	result, err := Check(services, day(1, 7, 1))
 	if err != nil {
 		t.Fatal(err)
@@ -283,5 +289,29 @@ func TestCheckReportsAStoreItCannotRead(t *testing.T) {
 	store.listErr = errors.New("database is locked")
 	if _, err := Check(services, day(1, 7, 1)); err == nil {
 		t.Fatal("want the store error")
+	}
+}
+
+func TestCheckRefusesAStoredConfigurationAndAdvancesTheWatermark(t *testing.T) {
+	doc := strings.Replace(dailyDocument(t), "scripts/weekly.sh", "/accountant-documents", 1)
+	store, services := newFixture(t, Row{Enabled: true, Document: []byte(doc)})
+	result, err := Check(services, day(1, 7, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Failed) != 1 || len(result.Fired) != 0 || fieldOf(result.Failed[0].Reason) != "entryPoint" {
+		t.Fatalf("result = %+v; want the firing failed on entryPoint", result)
+	}
+	if got := requestFiles(t, services.RequestsDir); len(got) != 0 {
+		t.Fatalf("a refused firing wrote %v", got)
+	}
+	if !store.rows["daily"].LastFiredFor.Equal(day(1, 7, 0)) {
+		t.Fatalf("watermark = %v; want it advanced to 07:00", store.rows["daily"].LastFiredFor)
+	}
+	if !store.rows["daily"].Enabled {
+		t.Fatal("a refusal disabled the Automation")
+	}
+	if again, _ := Check(services, day(1, 7, 2)); len(again.Failed) != 0 || len(again.Fired) != 0 {
+		t.Fatalf("the next check repeated the firing: %+v", again)
 	}
 }

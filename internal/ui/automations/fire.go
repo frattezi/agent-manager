@@ -131,6 +131,14 @@ func fire(services Services, firing Firing, recorded map[Firing]bool, now time.T
 	if !ok || !row.Enabled || !row.LastFiredFor.Before(firing.FiredFor) {
 		return false, nil
 	}
+	// A refusal is permanent: the watermark advances so the next tick does not
+	// repeat it, and the Automation stays enabled for the owner to repair.
+	if err := admitStored(row.Document); err != nil {
+		if setErr := services.Store.SetLastFired(firing.ID, firing.FiredFor); setErr != nil {
+			return false, errors.Join(err, fmt.Errorf("advancing the watermark failed: %w", setErr))
+		}
+		return false, err
+	}
 	// Fractory took this instant's request and recorded a run for it; the
 	// watermark only missed its advance.
 	requested := recorded[Firing{ID: firing.ID, FiredFor: firing.FiredFor.UTC()}]

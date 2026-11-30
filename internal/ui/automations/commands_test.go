@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -186,5 +187,16 @@ func TestRunNowRefusesAnUnknownAutomation(t *testing.T) {
 	_, services := newFixture(t, Row{Enabled: true})
 	if _, err := RunNow(services, "gone", day(1, 9, 0)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("RunNow = %v", err)
+	}
+}
+
+func TestRunNowRefusesAStoredConfigurationAndWritesNothing(t *testing.T) {
+	doc := strings.Replace(dailyDocument(t), "scripts/weekly.sh", "/accountant-documents", 1)
+	_, services := newFixture(t, Row{Enabled: true, Document: []byte(doc)})
+	if _, err := RunNow(services, "daily", day(1, 9, 0)); fieldOf(err) != "entryPoint" {
+		t.Fatalf("RunNow = %v; want an entryPoint refusal", err)
+	}
+	if got := requestFiles(t, services.RequestsDir); len(got) != 0 {
+		t.Fatalf("a refused run now wrote %v", got)
 	}
 }
