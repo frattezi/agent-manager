@@ -10,6 +10,7 @@ import (
 // symbols mode, the editor line, the ←→ value, or a two-way row's side.
 type Mirrored struct {
 	GlyphMode presentation.GlyphMode
+	Motion    presentation.Motion
 	Editor    string
 	ArrowStep string
 	Flag      *bool
@@ -21,6 +22,8 @@ func Mirror(key, value string) Mirrored {
 	switch key {
 	case GlyphModeSetting:
 		return Mirrored{GlyphMode: presentation.GlyphMode(value)}
+	case MotionSetting:
+		return Mirrored{Motion: presentation.ParseMotion(value)}
 	case EditorSetting:
 		return Mirrored{Editor: value}
 	case ArrowStepSetting:

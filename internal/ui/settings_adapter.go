@@ -258,6 +258,7 @@ func (m *Model) reconcileSettingsPrefs(restored []uisettings.Readback) string {
 // reconciles these prefs back to the committed values on completion.
 func (m *Model) applySettingsPrefs(d *uisettings.State) {
 	m.prefs.glyphMode = d.GlyphMode
+	m.mirrorMotion(d.Motion)
 	m.services.editor = d.Editor.Line()
 	m.mirrorArrowStep(d.ArrowStep)
 	for _, key := range uisettings.FlagKeys() {
@@ -358,6 +359,8 @@ func (m *Model) mirrorPreference(key, value string) {
 		m.services.editor = mirrored.Editor
 	case key == uisettings.GlyphModeSetting:
 		m.prefs.glyphMode = mirrored.GlyphMode
+	case key == uisettings.MotionSetting:
+		m.mirrorMotion(mirrored.Motion)
 	case key == uisettings.ArrowStepSetting:
 		m.mirrorArrowStep(mirrored.ArrowStep)
 	}

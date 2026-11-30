@@ -78,10 +78,13 @@ func (m *Model) routeRunsMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		if !reflect.DeepEqual(m.workspace.runs, next) {
 			m.workspace.runs = next
 			m.rebuildRows()
+			m.noteRunStates()
 		}
-		return routed(m, tea.Tick(runsPollInterval, func(time.Time) tea.Msg { return runsTickMsg{} }))
+		return routed(m, tea.Batch(tea.Tick(runsPollInterval, func(time.Time) tea.Msg { return runsTickMsg{} }), m.overviewMotionCmd()))
 	case runsTickMsg:
 		return routed(m, runsLoadCmd())
+	case overviewMotionTickMsg:
+		return routed(m, m.overviewMotionTick())
 	case runsAnswerSavedMsg:
 		m.answerSaved(msg)
 		return routed(m, nil)

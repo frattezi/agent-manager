@@ -8,7 +8,7 @@ import (
 
 // settings list prints the specs in this order; users and tests read it.
 var listOrder = []string{
-	DefaultToolSetting, ThemeSetting, ThemeAutoSetting, GlyphModeSetting, BackgroundSetting,
+	DefaultToolSetting, ThemeSetting, ThemeAutoSetting, GlyphModeSetting, MotionSetting, BackgroundSetting,
 	ListDensitySetting, SessionLayoutSetting, HideHeaderSetting, HideStatsSetting, UsageMetersSetting, DiffLayoutSetting, ReviewScopeSetting,
 	FocusKeySetting, ArrowStepSetting, MouseSetting, WorktreeSetting, BaseFetchSetting,
 	CoordinationSetting, NotificationsSetting, NotifyFinishedSetting, NotifyCommandSetting,

@@ -2,6 +2,7 @@ package overview
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,9 +70,11 @@ func (p painter) project(project Project, folded map[string]bool, showFinished b
 	for _, topic := range project.Topics {
 		d.Topics = append(d.Topics, TopicLine{Row: len(d.Lines) + len(rows), Key: topic.Key})
 		rows = append(rows, p.topicLine(topic, folded[topic.Key], width))
-		if folded[topic.Key] {
+		easing := p.easing[topic.Key]
+		if folded[topic.Key] && !easing {
 			continue
 		}
+		topicRow := len(rows)
 		for _, root := range topic.Roots {
 			if root.Finished && !showFinished {
 				continue
@@ -83,6 +86,10 @@ func (p painter) project(project Project, folded map[string]bool, showFinished b
 				row.Row += at
 				d.Rows = append(d.Rows, row)
 			}
+		}
+		if easing && len(rows) > topicRow+1 {
+			rows = rows[:topicRow+1]
+			d.Rows = slices.DeleteFunc(d.Rows, func(row WorkRow) bool { return row.Row >= len(d.Lines)+len(rows) })
 		}
 	}
 	return rows
@@ -169,7 +176,7 @@ func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, s
 	if dim {
 		textStyle = p.fg(p.palette.Dim)
 	}
-	left := lead + p.fg(color).Render(p.cell()) + " " + textStyle.Render(title)
+	left := lead + p.fg(color).Render(p.stateCell(n)) + " " + textStyle.Render(title)
 	if n.Blocks > 0 {
 		left += p.label(fmt.Sprintf(" blocks %d", n.Blocks))
 	}

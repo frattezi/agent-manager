@@ -12,7 +12,9 @@ import (
 
 // The keys Settings writes.
 const (
-	GlyphModeSetting   = presentation.GlyphModeSetting
+	GlyphModeSetting = presentation.GlyphModeSetting
+	// MotionSetting is how much the Runs Overview moves: full, subtle or off.
+	MotionSetting      = presentation.MotionSetting
 	DefaultToolSetting = "default_tool"
 	ThemeSetting       = uitheme.ThemeSetting
 	ThemeAutoSetting   = uitheme.ThemeAutoSetting
@@ -70,6 +72,7 @@ const (
 	FieldThemeAuto
 	FieldBackground
 	FieldGlyphs
+	FieldMotion
 	FieldDensity
 	FieldSessionLayout
 	FieldHeader
@@ -102,6 +105,7 @@ const (
 // the baseline a save compares against.
 type State struct {
 	GlyphMode       presentation.GlyphMode
+	Motion          presentation.Motion
 	ToolNames       []string
 	ToolIndex       int
 	ThemeIndex      int
@@ -217,6 +221,7 @@ func FromSnapshot(s Snapshot) State {
 	names := s.Tools.Enabled(hidden)
 	state := State{
 		GlyphMode:   presentation.GlyphMode(value(GlyphModeSetting)),
+		Motion:      presentation.ParseMotion(value(MotionSetting)),
 		ReviewScope: reviewScope(value(ReviewScopeSetting)),
 		ArrowStep:   ArrowStep(value(ArrowStepSetting)),
 		ToolNames:   names,

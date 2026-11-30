@@ -60,6 +60,9 @@ type painter struct {
 	palette Palette
 	basic   bool
 	glyphs  presentation.GlyphSet
+	turn    bool
+	frame   int
+	easing  map[string]bool
 }
 
 func (p painter) fg(hex string) lipgloss.Style {
@@ -89,7 +92,7 @@ type TopicLine struct {
 // Draw renders the Runs Overview at width. windowKey is the key that steps the
 // window, named on the pulse line. Every line is at most width cells wide.
 func Draw(o Runs, width int, windowKey string, mode presentation.GlyphMode, palette Palette) Drawing {
-	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic, glyphs: presentation.GlyphsFor(mode)}
+	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic, glyphs: presentation.GlyphsFor(mode), turn: o.Turn, frame: o.Frame, easing: o.Easing}
 	inner := max(width-2, 10)
 	d := Drawing{Lines: []string{p.pulse(o, windowKey, inner), ""}}
 	if len(o.Projects) == 0 {
@@ -168,6 +171,22 @@ func (p painter) cell() string {
 		return "#"
 	}
 	return "█"
+}
+
+var (
+	turnFrames      = [...]string{"◐", "◓", "◑", "◒"}
+	basicTurnFrames = [...]string{"|", "/", "-", "\\"}
+)
+
+// stateCell is a work row's state glyph; a running row's turns when p.turn.
+func (p painter) stateCell(n *Node) string {
+	if !p.turn || n.Run == nil || n.Run.Status != runs.StatusRunning {
+		return p.cell()
+	}
+	if p.basic {
+		return basicTurnFrames[p.frame%len(basicTurnFrames)]
+	}
+	return turnFrames[p.frame%len(turnFrames)]
 }
 
 // merge folds buckets into groups of factor, so a long window fits the width.
