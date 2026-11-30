@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	uianswer "github.com/YoanWai/agent-manager/internal/ui/runs/answer"
 	tea "github.com/charmbracelet/bubbletea"
@@ -189,5 +190,33 @@ func TestOverviewCursorFooterKeysAreClickable(t *testing.T) {
 	}
 	if m.overviewInside() {
 		t.Fatal("a click on esc in the footer did not leave the Overview")
+	}
+}
+
+func TestOverviewCursorRowCarriesTheSelectionMarkInBothSymbolSets(t *testing.T) {
+	t.Parallel()
+	for mode, mark := range map[presentation.GlyphMode]string{presentation.GlyphModeAdvanced: "❯", presentation.GlyphModeBasic: ">"} {
+		m := cursorModel(t)
+		m.prefs.glyphMode = mode
+		marked := func() []string {
+			var out []string
+			for _, line := range strings.Split(overviewText(m, 100, 40), "\n") {
+				if strings.HasPrefix(line, mark+" ") {
+					out = append(out, line)
+				}
+			}
+			return out
+		}
+		if got := marked(); len(got) != 0 {
+			t.Fatalf("%q: mark drawn outside the Overview: %q", mark, got)
+		}
+		cursorPress(m, "enter")
+		cursorPress(m, "j")
+		first := marked()
+		cursorPress(m, "j")
+		second := marked()
+		if len(first) != 1 || len(second) != 1 || first[0] == second[0] {
+			t.Fatalf("%q: mark did not move with the cursor: %q then %q", mark, first, second)
+		}
 	}
 }
