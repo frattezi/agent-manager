@@ -1,6 +1,11 @@
 package quick
 
-import "time"
+import (
+	"fmt"
+	"time"
+
+	"github.com/YoanWai/agent-manager/internal/ui/frame"
+)
 
 // HistoryRow is one remembered prompt.
 type HistoryRow struct {
@@ -21,6 +26,8 @@ type History struct {
 	pos   int
 	draft string
 	walk  bool
+	// atDraft is set when a step came back past the newest entry.
+	atDraft bool
 }
 
 func (h *History) Loaded() bool { return h.loaded }
@@ -61,10 +68,53 @@ func (h *History) Step(older bool, current string) (string, bool) {
 	if !h.walk {
 		h.draft, h.walk = current, true
 	}
-	h.pos = next
+	h.pos, h.atDraft = next, false
 	if next == -1 {
-		h.walk = false
+		h.walk, h.atDraft = false, true
 		return h.draft, true
 	}
 	return h.rows[next].Text, true
+}
+
+// Preload marks the read as asked for without a step waiting on it.
+func (h *History) Preload() { h.asked = true }
+
+// Wait makes the step that is being asked for apply when the rows land.
+func (h *History) Wait() { h.waiting = true }
+
+// chip is the label of the history chip, empty while nothing is recorded.
+// matched is -1 unless the list is filtered. compact drops the words a
+// narrow facts line cannot spare.
+func (h *History) chip(glyph string, matched int, compact bool) string {
+	total := len(h.rows)
+	if !h.loaded || total == 0 {
+		return ""
+	}
+	word := " history "
+	if compact {
+		word = " "
+	}
+	head := glyph + word
+	switch {
+	case matched >= 0:
+		return fmt.Sprintf("%s%d of %d match", head, matched, total)
+	case h.walk:
+		row := h.rows[h.pos]
+		origin := "never sent"
+		if row.Sent {
+			origin = "sent"
+		}
+		if compact {
+			return fmt.Sprintf("%s%d/%d · %s", head, h.pos+1, total, origin)
+		}
+		if !row.Sent {
+			origin = "closed " + frame.RelSince(row.At) + ", " + origin
+		} else {
+			origin = "sent " + frame.RelSince(row.At)
+		}
+		return fmt.Sprintf("%s%d/%d · %s", head, h.pos+1, total, origin)
+	case h.atDraft:
+		return fmt.Sprintf("%s%d · your draft", head, total)
+	}
+	return fmt.Sprintf("%s%d", head, total)
 }
