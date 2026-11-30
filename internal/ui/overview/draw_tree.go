@@ -76,7 +76,13 @@ func (p painter) project(project Project, folded map[string]bool, showFinished b
 			if root.Finished && !showFinished {
 				continue
 			}
-			rows = append(rows, p.node(root, "    ", "    ", "", project.Usual, showFinished, width)...)
+			marks := &marker{project: project.Name, topic: topic.Key}
+			at := len(d.Lines) + len(rows)
+			rows = append(rows, p.node(root, "    ", "    ", "", project.Usual, showFinished, width, marks)...)
+			for _, row := range marks.rows {
+				row.Row += at
+				d.Rows = append(d.Rows, row)
+			}
 		}
 	}
 	return rows
@@ -131,9 +137,16 @@ func (p painter) heavyEdges() (branch, last string) {
 	return p.fg(p.palette.Accent).Render(branch), p.fg(p.palette.Accent).Render(last)
 }
 
+// marker collects the work rows of one topic's trees, each at its row in the
+// lines node returns.
+type marker struct {
+	project, topic string
+	rows           []WorkRow
+}
+
 // node draws n as one work row led by lead, then the lines of what it is
 // doing, indented by rest. parent is the Ticket the tree draws it under.
-func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, showFinished bool, width int) []string {
+func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, showFinished bool, width int, marks *marker) []string {
 	branch, last, pass, blank := p.edges()
 	heavyBranch, heavyLast := p.heavyEdges()
 	treeW, withStage, withDetail := columns(width)
@@ -175,6 +188,15 @@ func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, s
 	}
 	line += " " + strings.Repeat(" ", max(numberCells-ansi.StringWidth(number(n.Ref)), 0)) + p.label(ansi.Truncate(number(n.Ref), numberCells, ""))
 	rows := []string{line}
+	// A Join is the same Ticket drawn again; the cursor stops on its first
+	// appearance only.
+	if !n.Join {
+		row := WorkRow{Key: marks.project + "\x00" + n.Ref, Topic: marks.topic, Ref: n.Ref, Number: number(n.Ref), Stage: stageLabels[n.Stage]}
+		if n.Run != nil {
+			row.RunID = n.Run.ID
+		}
+		marks.rows = append(marks.rows, row)
+	}
 	more := pass
 	if len(n.Children) == 0 {
 		more = blank
@@ -196,7 +218,11 @@ func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, s
 		if child.Critical {
 			piece = heavy
 		}
-		rows = append(rows, p.node(child, rest+piece, rest+next, n.Ref, usual, showFinished, width)...)
+		at, first := len(rows), len(marks.rows)
+		rows = append(rows, p.node(child, rest+piece, rest+next, n.Ref, usual, showFinished, width, marks)...)
+		for i := first; i < len(marks.rows); i++ {
+			marks.rows[i].Row += at
+		}
 	}
 	return rows
 }

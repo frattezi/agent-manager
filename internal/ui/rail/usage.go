@@ -37,8 +37,8 @@ type UsageWindow struct {
 }
 
 const (
-	usageWaitingFrom = 80
-	usageErroredAt   = 100
+	UsageWaitingFrom = 80
+	UsageErroredAt   = 100
 	usageBarCells    = 10
 	// usageFixedCells is what a gauge line spends besides its bar and tail.
 	usageFixedCells = 16
@@ -80,9 +80,9 @@ func (r renderer) usageBlocks() []Line {
 			switch {
 			case login.Aged:
 				color = theme.Dim
-			case w.Percent >= usageErroredAt:
+			case w.Percent >= UsageErroredAt:
 				color = theme.Errored
-			case w.Percent >= usageWaitingFrom:
+			case w.Percent >= UsageWaitingFrom:
 				color = theme.Waiting
 			}
 			// The bar gives up cells before the age or reset it sits beside is cut.

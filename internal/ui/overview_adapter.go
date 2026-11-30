@@ -39,10 +39,10 @@ type overviewState struct {
 	// folded holds the keys of the topics drawn as one line; it is restored
 	// from the store at start and written back on every change.
 	folded map[string]bool
-	// topics are the topic lines last painted, at their content row, so a
-	// click on one folds it; topicKeys is every topic drawn, for F.
-	topics    []uioverview.TopicLine
+	// topicKeys is every topic drawn, for F.
 	topicKeys []string
+	// cursor is the Overview's own cursor; never stored.
+	cursor overviewCursor
 }
 
 // overviewFoldsSetting holds the folded topics, a JSON list of keys.
@@ -195,6 +195,7 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 	}
 	if !windowed && botLines == nil {
 		state.scroll, state.windowRow = 0, -1
+		state.cursor.stops = nil
 		return nil, false
 	}
 	if state.shown != m.selectedOverview() {
@@ -207,7 +208,6 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 		lines = append(lines, contentLine{Text: gutter + line})
 	}
 	windowRow := -1
-	state.topics = nil
 	if windowed {
 		drawing := m.overviewDrawing(width-len(gutter)*2, now)
 		start := len(lines)
@@ -223,14 +223,24 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 		windowRow = start + drawing.WindowRow
 		offset := len(lines) - len(drawing.Lines)
 		state.topicKeys = state.topicKeys[:0]
-		heldRows := offset - start
+		state.cursor.stops = overviewStops(drawing, offset)
 		for _, topic := range drawing.Topics {
 			state.topicKeys = append(state.topicKeys, topic.Key)
-			state.topics = append(state.topics, uioverview.TopicLine{Row: start + heldRows + topic.Row, Key: topic.Key})
 		}
 	}
 
 	state.pageRows = max(height-2, 1)
+	if state.cursor.reveal && windowed {
+		state.cursor.reveal = false
+		if stop, _, ok := m.cursorStop(); ok && m.overviewInside() {
+			state.scroll = revealRow(state.scroll, stop.Row, len(lines), height)
+		}
+	}
+	if m.overviewInside() {
+		if stop, _, ok := m.cursorStop(); ok && stop.Row < len(lines) {
+			lines[stop.Row].Text = m.paintCursorRow(lines[stop.Row].Text, width-len(gutter))
+		}
+	}
 	if len(lines) > height {
 		state.scroll = min(max(state.scroll, 0), len(lines)-(height-1))
 		above, shown := state.scroll, lines[state.scroll:]
@@ -239,9 +249,6 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 		hint := "↑ " + strconv.Itoa(above) + " above · ↓ " + strconv.Itoa(below) + " below"
 		lines = append(shown, contentLine{Text: gutter + uitheme.MutedStyle().Render(hint)})
 		windowRow -= above
-		for i := range state.topics {
-			state.topics[i].Row -= above
-		}
 	} else {
 		state.scroll = 0
 	}
@@ -250,6 +257,22 @@ func (m *Model) overviewContentLines(width, height int) ([]contentLine, bool) {
 		state.windowRow = -1
 	}
 	return lines, true
+}
+
+// revealRow is the scroll that shows row in a pane of height lines, the last
+// of which the scroll hint takes when the content overflows.
+func revealRow(scroll, row, total, height int) int {
+	if total <= height {
+		return 0
+	}
+	room := height - 1
+	if row < scroll {
+		return row
+	}
+	if row >= scroll+room {
+		return row - room + 1
+	}
+	return scroll
 }
 
 func (m *Model) selectedOverview() uirail.RowKind {
@@ -287,6 +310,9 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 func (m *Model) overviewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if !m.overviewScrollable() || m.rail.InputMode() != uirail.BrowseMode {
 		return nil, false
+	}
+	if cmd, ok := m.overviewCursorKey(msg); ok {
+		return cmd, true
 	}
 	action, _ := m.services.listKeys.ActionFor(keybind.Normalize(msg.String()))
 	switch action {
@@ -351,10 +377,8 @@ func (m *Model) overviewClick(msg tea.MouseMsg) (tea.Cmd, bool) {
 	y0, _ := m.bodyYRange()
 	row := msg.Y - y0
 	if m.runsHeaderSelected() {
-		for _, topic := range m.workspace.overview.topics {
-			if topic.Row == row {
-				return m.foldTopics(!m.workspace.overview.folded[topic.Key], topic.Key), true
-			}
+		if cmd, ok := m.overviewCursorClick(row); ok {
+			return cmd, true
 		}
 	}
 	if m.workspace.overview.windowRow < 0 || row != m.workspace.overview.windowRow {

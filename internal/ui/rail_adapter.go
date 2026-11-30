@@ -70,6 +70,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 	for path, archived := range m.workspace.archivedGroups {
 		snapshot.ArchivedGroups[path] = archived
 	}
+	limits := m.loginLimits()
 	for _, session := range m.workspace.sessions {
 		prompt := m.workspace.panePrompts[session.ID]
 		if prompt == "" {
@@ -107,6 +108,8 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 			Pending:        uilifecycle.PendingWord(m.ledger.lifecycle.Pending[session.ID]),
 			Babysitting:    m.babysitting(session.ID),
 			Usage:          m.sessionUsageFacts(session),
+			LimitPercent:   limits.of(session),
+			LimitGlyph:     m.glyphs().LimitGlyph,
 		})
 	}
 	return snapshot

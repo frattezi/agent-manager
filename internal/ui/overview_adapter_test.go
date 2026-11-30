@@ -299,7 +299,7 @@ func TestOverviewTopicFoldsByKeyAndClickAndSurvivesARestart(t *testing.T) {
 		t.Fatalf("fold not stored: %v", restored)
 	}
 	y0, _ := m.bodyYRange()
-	row := m.workspace.overview.topics[0].Row
+	row := m.workspace.overview.cursor.stops[0].Row
 	m.handleMouse(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: m.layout.width - 3, Y: y0 + row})
 	if text := overviewText(m, 100, 40); !strings.Contains(text, "Alpha work") {
 		t.Fatalf("click did not unfold the topic:\n%s", text)

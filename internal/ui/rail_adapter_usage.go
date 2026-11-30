@@ -52,3 +52,28 @@ func (m *Model) railUsage() []rail.UsageLogin {
 	}
 	return logins
 }
+
+// loginLimits is each Login's fullest Usage Window at or past the waiting
+// threshold, for the trailing mark on its Claude session rows.
+type loginLimits map[string]float64
+
+func (m *Model) loginLimits() loginLimits {
+	if m.prefs.hideUsage {
+		return nil
+	}
+	limits := loginLimits{}
+	for _, reading := range m.workspace.usageReadings {
+		if reading.UsedPercent >= rail.UsageWaitingFrom && reading.UsedPercent > limits[reading.Login] {
+			limits[reading.Login] = reading.UsedPercent
+		}
+	}
+	return limits
+}
+
+// of is the mark for a live Claude session; any other row has none.
+func (l loginLimits) of(sess store.Session) float64 {
+	if sess.Tool != "claude" || sess.Archived || sess.Status == status.Dead {
+		return 0
+	}
+	return l[usage.Login(sess.Tool, sess.Environment)]
+}

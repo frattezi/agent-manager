@@ -56,6 +56,10 @@ type Session struct {
 	// Usage is the session's cost and tokens as its row shows them, empty
 	// for a tool that reports none.
 	Usage string
+	// LimitPercent is the fullest Usage Window of the session's Login once
+	// it is at 80% or more, and 0 below that; LimitGlyph is root's mark.
+	LimitPercent float64
+	LimitGlyph   string
 }
 
 // Snapshot is an immutable-by-convention inventory copied at the root
