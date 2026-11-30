@@ -2,12 +2,15 @@ package ui
 
 import (
 	"cmp"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/ui/pullrequests"
 	prread "github.com/YoanWai/agent-manager/internal/ui/pullrequests/read"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
@@ -26,6 +29,8 @@ type pullRequestsState struct {
 	// now is the minute the read happened in, so a snapshot growing stale
 	// redraws the rail without a new file.
 	now time.Time
+	// hidden are the URLs the owner hid, from state.db.
+	hidden map[string]bool
 }
 
 type pullRequestsLoadedMsg struct{ state pullRequestsState }
@@ -35,13 +40,67 @@ type pullRequestsTickMsg struct{}
 type pullRequestCopiedMsg struct{ number int }
 
 // pullRequestsLoadCmd reads the snapshots off the update path.
-func pullRequestsLoadCmd() tea.Cmd {
+func pullRequestsLoadCmd(st *store.Store) tea.Cmd {
 	return func() tea.Msg {
+		snapshots := prread.Load(prread.Dir())
 		return pullRequestsLoadedMsg{pullRequestsState{
-			snapshots: prread.Load(prread.Dir()),
+			snapshots: snapshots,
 			repos:     prread.ConfiguredRepos(),
 			now:       time.Now().Truncate(time.Minute),
+			hidden:    loadHiddenPullRequests(st, snapshots),
 		}}
+	}
+}
+
+// loadHiddenPullRequests reads what the owner hid and drops from the store
+// the pull requests that left the snapshot of their repository. A pull
+// request whose repository has no snapshot is kept: Fractory not having
+// looked says nothing about it.
+func loadHiddenPullRequests(st *store.Store, snapshots []pullrequests.Snapshot) map[string]bool {
+	urls, err := st.HiddenPullRequests()
+	if err != nil {
+		return nil
+	}
+	hidden := map[string]bool{}
+	for _, url := range urls {
+		hidden[url] = true
+		for _, snapshot := range snapshots {
+			if !strings.HasPrefix(url, "https://github.com/"+snapshot.Repo+"/") {
+				continue
+			}
+			if !slices.ContainsFunc(snapshot.PullRequests, func(pr pullrequests.PullRequest) bool { return pr.URL == url }) {
+				if st.ShowPullRequest(url) == nil {
+					delete(hidden, url)
+				}
+			}
+			break
+		}
+	}
+	return hidden
+}
+
+type pullRequestHiddenMsg struct{ err error }
+
+// setPullRequestHidden records the choice at once so the rail follows the
+// key, and writes it to state.db off the update path.
+func (m *Model) setPullRequestHidden(url string, hide bool) tea.Cmd {
+	hidden := maps.Clone(m.workspace.prs.hidden)
+	if hidden == nil {
+		hidden = map[string]bool{}
+	}
+	if hide {
+		hidden[url] = true
+	} else {
+		delete(hidden, url)
+	}
+	m.workspace.prs.hidden = hidden
+	m.rebuildRows()
+	st := m.services.store
+	return func() tea.Msg {
+		if hide {
+			return pullRequestHiddenMsg{st.HidePullRequest(url, time.Now())}
+		}
+		return pullRequestHiddenMsg{st.ShowPullRequest(url)}
 	}
 }
 
@@ -57,7 +116,12 @@ func (m *Model) routePullRequestsMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		m.reportDone("copied the URL of pull request #" + strconv.Itoa(msg.number))
 		return routed(m, nil)
 	case pullRequestsTickMsg:
-		return routed(m, pullRequestsLoadCmd())
+		return routed(m, pullRequestsLoadCmd(m.services.store))
+	case pullRequestHiddenMsg:
+		if msg.err != nil {
+			m.reportErr("could not save the hidden pull request: " + msg.err.Error())
+		}
+		return routed(m, nil)
 	}
 	return nil, nil, false
 }
@@ -82,7 +146,7 @@ func (m *Model) railPullRequests() []uirail.PRProject {
 		stale := pullrequests.Stale(snapshot, now)
 		project := uirail.PRProject{Name: snapshot.Repo, Stale: stale, Age: pullrequests.Age(snapshot, now)}
 		for _, pr := range snapshot.PullRequests {
-			row := uirail.PullRequest{URL: pr.URL, Number: pr.Number, Title: pr.Title, Mark: pullrequests.MarkOf(pr), Stale: stale}
+			row := uirail.PullRequest{Hidden: state.hidden[pr.URL], URL: pr.URL, Number: pr.Number, Title: pr.Title, Mark: pullrequests.MarkOf(pr), Stale: stale}
 			if !pr.OwnerIsAuthor {
 				row.Author = pr.AuthorLogin
 			}
@@ -169,6 +233,9 @@ func (m *Model) pullRequestIntent(intent *uirail.Intent) (tea.Cmd, bool) {
 			return nil, false
 		}
 		return nil, true
+	}
+	if intent.Target.Kind == uirail.PullRequestRow && (intent.Kind == uirail.Archive || intent.Kind == uirail.Restore) {
+		return m.setPullRequestHidden(intent.Target.PullRequest, intent.Kind == uirail.Archive), true
 	}
 	m.reportErr("Pull Requests are read-only: Fractory owns them")
 	return nil, true

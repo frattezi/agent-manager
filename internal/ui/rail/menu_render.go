@@ -145,6 +145,8 @@ func (r renderer) menuGlyph(action ActionKind) string {
 		binding = keybind.MarkIdle
 	case ToggleFold:
 		binding = keybind.Open
+	case ToggleHidden:
+		binding = keybind.Archived
 	}
 	if binding == "" {
 		return ""

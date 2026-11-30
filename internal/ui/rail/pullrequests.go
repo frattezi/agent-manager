@@ -37,7 +37,10 @@ type PullRequest struct {
 	Author string
 	Mark   pullrequests.Mark
 	// Stale dims the row: its Project's snapshot is old.
-	Stale    bool
+	Stale bool
+	// Hidden is the owner's choice, kept on this machine; the hidden view
+	// lists these and the followed view lists the rest.
+	Hidden   bool
 	Children []PRChild
 }
 
@@ -80,6 +83,9 @@ func (m Model) listedProjects() []PRProject {
 	for _, project := range m.snapshot.PullRequests {
 		kept := make([]PullRequest, 0, len(project.PullRequests))
 		for _, pr := range project.PullRequests {
+			if pr.Hidden != m.showHidden {
+				continue
+			}
 			if m.filter == statusFilterAttention && pr.Mark > pullrequests.NeedsYou {
 				continue
 			}
@@ -158,6 +164,29 @@ func markCounts(project PRProject) []markCount {
 type markCount struct {
 	mark  pullrequests.Mark
 	count int
+}
+
+// pullRequestMenuItems hides a followed pull request, shows a hidden one, and
+// steps between the two views.
+func (m Model) pullRequestMenuItems() []menuItem {
+	if m.showHidden {
+		return append(pullRequestMenuItems(), menuItem{label: "Show", action: Restore}, menuItem{label: "Back to followed", action: ToggleHidden})
+	}
+	return append(pullRequestMenuItems(), menuItem{label: "Hide", action: Archive}, menuItem{label: "Hidden pull requests", action: ToggleHidden})
+}
+
+// ShowHidden reports whether the Pull Requests section lists hidden pull
+// requests.
+func (m Model) ShowHidden() bool { return m.showHidden }
+
+func (m *Model) toggleHidden() Decision {
+	previous, previousOK := m.Selected()
+	m.showHidden = !m.showHidden
+	m.rebuildRows()
+	current, currentOK := m.Selected()
+	decision := filterSelectionDecision(previous, previousOK, current, currentOK)
+	decision.Refresh = true
+	return decision
 }
 
 func pullRequestsHeaderMenuItems(folded bool) []menuItem {

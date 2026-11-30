@@ -67,7 +67,7 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 	case PullRequestsRow, PRProjectRow:
 		return pullRequestsHeaderMenuItems(m.rowFolded(row))
 	case PullRequestRow:
-		return pullRequestMenuItems()
+		return m.pullRequestMenuItems()
 	case PRChildRow:
 		return nil
 	case AutomationsRow:
@@ -257,6 +257,9 @@ func (m *Model) runMenuItem(index int) Decision {
 	m.cursor = rowIndex
 	selected := m.rows[rowIndex].selection()
 	decision := previewSelectionDecision(previous != rowIndex, selected)
+	if item.action == ToggleHidden {
+		return m.toggleHidden()
+	}
 	if item.action == ToggleFold {
 		return m.foldDecision(decision)
 	}
@@ -298,6 +301,8 @@ func actionKind(action string) ActionKind {
 		return NewGroup
 	case keybind.NewConnection:
 		return NewConnection
+	case keybind.Archived:
+		return ToggleHidden
 	case keybind.NewAutomation:
 		return NewAutomation
 	case keybind.EnableToggle:

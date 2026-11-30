@@ -238,6 +238,12 @@ CREATE TABLE IF NOT EXISTS settings (
 			cost_usd   REAL NOT NULL,
 			read_at    INTEGER NOT NULL
 		)`,
+		// A pull request the owner hid, by URL. Local only: nothing here
+		// reaches the forge.
+		`CREATE TABLE IF NOT EXISTS hidden_pull_requests (
+			url       TEXT PRIMARY KEY,
+			hidden_at INTEGER NOT NULL
+		)`,
 	}
 	for _, migration := range migrations {
 		if _, err := s.db.Exec(migration); err != nil {
