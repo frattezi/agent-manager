@@ -142,7 +142,7 @@ func TestQuickEnterAcceptsBurstOnSameBar(t *testing.T) {
 			t.Fatalf("Enter %d was refused, got %q", index+1, m.errBar.text)
 		}
 	}
-	if got := len(m.effects.Main.Pending); got != 4 {
+	if got := len(pendingWork(m)); got != 4 {
 		t.Fatalf("queued %d later prompts, want 4", got)
 	}
 	m.applyTestMsg(t, first())
@@ -222,10 +222,10 @@ func TestQuickSpawnThenSessionSendKeepsPromptsSeparate(t *testing.T) {
 	m.selectSessionRow(t, "target")
 	m.handleQuickKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("answer task")})
 	m.handleQuickKey(tea.KeyMsg{Type: tea.KeyEnter})
-	if len(m.effects.Main.Pending) != 1 {
-		t.Fatalf("queued jobs = %d, want the session send", len(m.effects.Main.Pending))
+	if len(pendingWork(m)) != 1 {
+		t.Fatalf("queued jobs = %d, want the session send", len(pendingWork(m)))
 	}
-	sendRequest := m.effects.Main.Pending[0].Request.(uiquicksend.SendRequest)
+	sendRequest := pendingWork(m)[0].Request.(uiquicksend.SendRequest)
 	if sendRequest.Session.Name != "target" || sendRequest.Text != "answer task" {
 		t.Fatalf("session received another target's prompt, name=%q text=%q", sendRequest.Session.Name, sendRequest.Text)
 	}

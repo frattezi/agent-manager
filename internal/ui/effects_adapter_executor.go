@@ -184,6 +184,11 @@ func (m *Model) applyEffect(job *uieffects.Job, result uieffects.Result, err err
 		return nil
 	case uiquicksend.SendRequest:
 		return uiquicksend.Apply(quickSendRoot{m}, request, as[uiquicksend.SendResult](result), err)
+	case uiquicksend.RecordRequest:
+		if err != nil {
+			m.reportErr("recording the prompt failed: " + err.Error())
+		}
+		return nil
 	case automations.CheckRequest:
 		return m.applyAutomationsCheck(as[automations.CheckResult](result), err)
 	case automations.SaveRequest:

@@ -343,6 +343,7 @@ func (m *Model) quickUntouched(composerGen int, submitted uint64) bool {
 func (m *Model) closeQuick() {
 	for i := len(m.surfaces) - 1; i >= 0; i-- {
 		if q, ok := m.surfaces[i].(*uiquick.Surface); ok {
+			m.recordQuickPrompt(q.Message(), false)
 			m.surfaces = append(m.surfaces[:i:i], m.surfaces[i+1:]...)
 			q.Leave(m)
 			return
@@ -369,4 +370,13 @@ func railSelection(aim uiquick.Aim) uirail.Selection {
 		Group:     aim.Group,
 		Host:      aim.Host,
 	}
+}
+
+// recordQuickPrompt queues text for the Prompt History; the caller starts
+// the lane. An empty prompt is no entry.
+func (m *Model) recordQuickPrompt(text string, sent bool) {
+	if text == "" {
+		return
+	}
+	m.enqueueEffect(uiquicksend.RecordRequest{Text: text, Sent: sent}, 0, false)
 }
