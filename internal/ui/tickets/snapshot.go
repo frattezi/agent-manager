@@ -21,10 +21,19 @@ var Statuses = []string{"backlog", "ready", "in_progress", "in_review", "done"}
 type Snapshot struct {
 	Version int `json:"version"`
 	// RepoPath is the absolute checkout the Project is named from.
-	RepoPath string    `json:"repoPath"`
-	Source   string    `json:"source"`
-	TakenAt  time.Time `json:"takenAt"`
-	Tickets  []Ticket  `json:"tickets"`
+	RepoPath string `json:"repoPath"`
+	// UpdatedAt is when Tickets was last read from the source successfully.
+	UpdatedAt time.Time `json:"updatedAt"`
+	// ReadFailure is set only while a failed read is newer than UpdatedAt;
+	// Tickets then still holds the previous list.
+	ReadFailure *ReadFailure `json:"readFailure"`
+	Tickets     []Ticket     `json:"tickets"`
+}
+
+// ReadFailure is the most recent read that failed.
+type ReadFailure struct {
+	At      time.Time `json:"at"`
+	Message string    `json:"message"`
 }
 
 // Ticket is one Ticket as the ticket source held it.
@@ -38,8 +47,6 @@ type Ticket struct {
 	// Parent is empty for a Ticket with none; it may name a Ticket the
 	// snapshot does not carry.
 	Parent string `json:"parent"`
-	// SpecPath is empty when Fractory resolved none.
-	SpecPath string `json:"specPath"`
 }
 
 // Name is the Project's name: its checkout's directory, the way a Run's is.
@@ -71,8 +78,8 @@ func Parse(data []byte) (Snapshot, error) {
 	if s.RepoPath == "" {
 		return Snapshot{}, fmt.Errorf("ticket snapshot names no repoPath")
 	}
-	if s.TakenAt.IsZero() {
-		return Snapshot{}, fmt.Errorf("ticket snapshot names no takenAt")
+	if s.UpdatedAt.IsZero() {
+		return Snapshot{}, fmt.Errorf("ticket snapshot names no updatedAt")
 	}
 	for i, t := range s.Tickets {
 		if t.Ref == "" {
@@ -99,12 +106,14 @@ func knownStatus(status string) bool {
 // contract field for the interval would replace it.
 const StaleAfter = 15 * time.Minute
 
-// Stale reports whether s is old enough to mislead.
-func Stale(s Snapshot, now time.Time) bool { return now.Sub(s.TakenAt) > StaleAfter }
+// Stale reports whether s is old enough to mislead, or its latest read failed.
+func Stale(s Snapshot, now time.Time) bool {
+	return s.ReadFailure != nil || now.Sub(s.UpdatedAt) > StaleAfter
+}
 
 // Age words how long ago the snapshot was taken: 40s, 12m, 3h, 2d.
 func Age(s Snapshot, now time.Time) string {
-	d := max(now.Sub(s.TakenAt), 0)
+	d := max(now.Sub(s.UpdatedAt), 0)
 	switch {
 	case d < time.Minute:
 		return fmt.Sprintf("%ds", int(d.Seconds()))

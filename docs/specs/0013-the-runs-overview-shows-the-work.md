@@ -230,7 +230,7 @@ footer, the `?` map. It never asserts on internal structs.
 - **`internal/ui/tickets`.** The snapshot decoder against fixtures whose field names are copied
   from Fractory's schema, never from the Go struct tags — the held-Tickets decoder was written
   that way once and read nothing. Cases: version 1, an unknown version, a missing `repoPath` or
-  `takenAt`, a Ticket with no `parent`, a `parent` outside the snapshot, unknown fields, and an
+  `updatedAt`, a Ticket with no `parent`, a `parent` outside the snapshot, unknown fields, and an
   unreadable directory.
 - **`internal/ui/overview`.** `Compute` as data: topics and Ungrouped, the five stage counts, the
   critical path including two equal chains, the blocks count, a finished branch folded, a join,
