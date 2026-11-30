@@ -24,8 +24,15 @@ type UsageLogin struct {
 	Aged  bool
 	Age   string
 	// Today is the Login's cost recorded today, already formatted.
-	Today   string
-	Windows []UsageWindow
+	Today string
+	// Limits says why the block has no windows: a CLI with no documented
+	// limits interface reads "limits not supported".
+	Limits string
+	// Unavailable is why the Login's source failed; its last Today stays,
+	// aged by TodayAge.
+	Unavailable string
+	TodayAge    string
+	Windows     []UsageWindow
 }
 
 // UsageWindow is one Usage Window, labelled by its own length, with the
@@ -95,8 +102,18 @@ func (r renderer) usageBlocks() []Line {
 				r.usageGauge(w.Percent, cells, color) + " " + lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(fmt.Sprintf("%3.0f%%", w.Percent)) + tail
 			lines = append(lines, Line{Text: ansi.Truncate(text, r.ctx.Width, "…")})
 		}
+		if login.Limits != "" {
+			lines = append(lines, Line{Text: ansi.Truncate(pad+"    "+r.palette.muted.Render(login.Limits), r.ctx.Width, "…")})
+		}
 		if login.Today != "" {
-			lines = append(lines, Line{Text: ansi.Truncate(pad+"    "+r.palette.subtle.Render("today "+login.Today), r.ctx.Width, "…")})
+			today := "today " + login.Today
+			if login.TodayAge != "" {
+				today += " · " + login.TodayAge
+			}
+			lines = append(lines, Line{Text: ansi.Truncate(pad+"    "+r.palette.subtle.Render(today), r.ctx.Width, "…")})
+		}
+		if login.Unavailable != "" {
+			lines = append(lines, Line{Text: ansi.Truncate(pad+"    "+r.palette.muted.Render("unavailable ("+login.Unavailable+")"), r.ctx.Width, "…")})
 		}
 	}
 	return append(lines, Line{})

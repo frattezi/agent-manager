@@ -3,12 +3,14 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/store"
+	"github.com/YoanWai/agent-manager/internal/usage"
 )
 
 func seededUsage(t *testing.T) string {
@@ -95,5 +97,49 @@ func TestUsageJSONCarriesSessionFiguresAndTodaysTotalPerLogin(t *testing.T) {
 	}
 	if work.Sessions[0].Tokens == nil || *work.Sessions[0].Tokens != 182000 || work.Sessions[1].Tokens != nil {
 		t.Fatalf("sessions = %+v", work.Sessions)
+	}
+}
+
+func TestUsageJSONCarriesOpencodeTotalsPerProfileAndWhyOneFailed(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetEnvVars("work", map[string]string{"XDG_DATA_HOME": "/w"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sess := range []store.Session{
+		{ID: "a", Name: "a", Tool: "opencode"},
+		{ID: "b", Name: "b", Tool: "opencode", Environment: "work"},
+		{ID: "c", Name: "c", Tool: "opencode", Environment: "work"},
+	} {
+		if err := st.CreateSession(sess); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+	defer func(old func(map[string]string) (usage.Totals, error)) { opencodeStats = old }(opencodeStats)
+	asked := 0
+	opencodeStats = func(vars map[string]string) (usage.Totals, error) {
+		asked++
+		if vars["XDG_DATA_HOME"] == "/w" {
+			return usage.Totals{CostUSD: 2.5, Tokens: 900}, nil
+		}
+		return usage.Totals{}, errors.New("opencode not found")
+	}
+	var out bytes.Buffer
+	if err := runUsage(&out, []string{"--json"}, dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var logins []usageLoginRecord
+	if err := json.Unmarshal(out.Bytes(), &logins); err != nil {
+		t.Fatal(err)
+	}
+	if asked != 2 || len(logins) != 2 || logins[0].Login != "opencode" || logins[0].Unavailable != "opencode not found" || logins[0].Limits != "limits not supported" {
+		t.Fatalf("asked %d: %+v", asked, logins)
+	}
+	if w := logins[1]; w.Login != "opencode@work" || w.TodayUSD != 2.5 || w.TodayTokens == nil || *w.TodayTokens != 900 {
+		t.Fatalf("work = %+v", w)
 	}
 }

@@ -61,6 +61,8 @@ type workspace struct {
 	usageReadings []store.UsageReading
 	// sessionUsage is each session's latest cost and tokens, by session id.
 	sessionUsage map[string]store.SessionUsage
+	// opencodeUsage is each OpenCode Login's day total, by label.
+	opencodeUsage map[string]*opencodeLogin
 	// rebuildCheckout is the rebuild_checkout setting as the last pass read
 	// it; the Rebuild chip and key act only while it names a directory.
 	rebuildCheckout string
@@ -436,7 +438,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 				focusExit = m.leaveFocus()
 			}
 		}
-		reviewStatuses := tea.Batch(m.reviewStatusesCmd(), m.behindCmd())
+		reviewStatuses := tea.Batch(m.reviewStatusesCmd(), m.behindCmd(), m.opencodeUsageCmd(time.Now()))
 		// A pass that ran with a stale selection (a session created this
 		// tick, or one a notification click just chose) carries the wrong
 		// preview; resync and fetch it directly.
