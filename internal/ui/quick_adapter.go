@@ -26,6 +26,18 @@ func (m *Model) openQuickMode() tea.Cmd {
 	return m.openQuickModeWithReader(uipersist.StoreWriter{Store: m.services.store})
 }
 
+// openQuickModeReadingHistory opens the bar and reads the Prompt History
+// with it, so the chip knows the count the first time it is drawn.
+func (m *Model) openQuickModeReadingHistory() tea.Cmd {
+	cmd := m.openQuickMode()
+	q := m.quick()
+	if q == nil {
+		return cmd
+	}
+	q.Bar.PreloadHistory()
+	return tea.Batch(cmd, uipersist.HistoryCmd(m.services.store, uint64(q.Gen)))
+}
+
 func (m *Model) openQuickModeWithReader(reader uipersist.Reader) tea.Cmd {
 	if m.rail.ShowArchived() {
 		return nil

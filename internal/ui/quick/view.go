@@ -38,13 +38,14 @@ func (q *Bar) View(h Host, facts Facts, width, maxRows int) string {
 	}
 	target := label("target") + st.Muted.Render("no selection")
 	q.hits = q.hits[:0]
+	onStatus := false
 	if facts.Remote != "" {
 		target = label("answer") + facts.Remote
 		if facts.RemoteSpawn {
 			if q.picking != PickNone {
 				return q.viewSheet(h, facts, width, maxRows, facts.Remote)
 			}
-			target = q.statusRow(h, facts, label("new")+facts.Remote, width, 0)
+			target, onStatus = q.statusRow(h, facts, label("new")+facts.Remote, width, 0), true
 		}
 	} else if selected, ok := h.Target(); ok {
 		if selected.IsGroup {
@@ -54,7 +55,7 @@ func (q *Bar) View(h Host, facts Facts, width, maxRows int) string {
 			}
 			// Spawning: what the new agent launches with sits beside the
 			// target, where the eye lands before typing.
-			target = q.statusRow(h, facts, label("new")+group, width, 0)
+			target, onStatus = q.statusRow(h, facts, label("new")+group, width, 0), true
 		} else {
 			target = facts.Answer
 		}
@@ -62,6 +63,9 @@ func (q *Bar) View(h Host, facts Facts, width, maxRows int) string {
 	// Count wrapped rows only after setting the width.
 	prompt := h.Prompt()
 	prompt.Fit(width, max(min(maxRows-1, BarMaxRows), 1))
+	if !onStatus {
+		target = q.chipRow(target, st, width)
+	}
 	bar := target + "\n" + prompt.View()
 	if !q.savedList.Open() && !q.historyList.Open() {
 		return bar
@@ -82,6 +86,39 @@ func (q *Bar) View(h Host, facts Facts, width, maxRows int) string {
 }
 
 const savedListRows = 6
+
+// historyChip is the chip painted for the state the bar is in.
+func (q *Bar) historyChip(st spawn.Styles, compact bool) (string, bool) {
+	matched := -1
+	if q.historyList.Open() && strings.TrimSpace(q.historyList.filter.Value()) != "" {
+		matched = len(q.historyList.matches())
+	}
+	text := q.history.chip(presentation.GlyphsFor(st.GlyphMode).HistoryGlyph, matched, compact)
+	if text == "" {
+		return "", false
+	}
+	if q.historyList.Open() || q.history.walk || q.history.atDraft {
+		return st.Value.Render(text), true
+	}
+	return st.Subtle.Render(text), true
+}
+
+// chipRow puts the chip against the right edge of an answer row, which has
+// no status segments of its own.
+func (q *Bar) chipRow(left string, st spawn.Styles, width int) string {
+	chip, ok := q.historyChip(st, false)
+	if !ok {
+		return left
+	}
+	if ansi.StringWidth(chip) > width/2 {
+		chip, _ = q.historyChip(st, true)
+	}
+	chipWidth := min(ansi.StringWidth(chip), width)
+	left = ansi.Truncate(left, max(width-chipWidth-1, 0), "…")
+	start := width - chipWidth
+	q.hits = append(q.hits, Hit{Line: 0, X0: start, X1: width, Action: ClickHistoryChip, Entry: -1})
+	return left + strings.Repeat(" ", max(start-ansi.StringWidth(left), 0)) + ansi.Truncate(chip, chipWidth, "…")
+}
 
 // statusRow puts what a spawn launches with against the right edge of
 // the row: the CLI, model, effort, profile, environment and worktree, each a stretch a
@@ -132,6 +169,17 @@ func (q *Bar) statusRow(h Host, facts Facts, left string, width, line int) strin
 		worktree = lipgloss.NewStyle().Foreground(st.Accent2).Render(presentation.GlyphsFor(st.GlyphMode).WorktreeGlyph + " on")
 	}
 	segments = append(segments, segment{worktree, ClickWorktree})
+	if chip, ok := q.historyChip(st, false); ok {
+		segments = append(segments, segment{chip, ClickHistoryChip})
+		used := 3 * (len(segments) - 1)
+		for _, seg := range segments {
+			used += ansi.StringWidth(seg.text)
+		}
+		if used > max(width-ansi.StringWidth(left)-2, 0) {
+			chip, _ = q.historyChip(st, true)
+			segments[len(segments)-1].text = chip
+		}
+	}
 
 	var status strings.Builder
 	offsets := make([]int, len(segments))

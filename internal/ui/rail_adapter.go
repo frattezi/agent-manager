@@ -567,7 +567,7 @@ func (m *Model) runRailIntent(intent uirail.Intent) (tea.Model, tea.Cmd) {
 	case uirail.Delete:
 		m.prepareDelete()
 	case uirail.Prompt:
-		return m, m.openQuickMode()
+		return m, m.openQuickModeReadingHistory()
 	case uirail.CopyReply:
 		return m.copyReplySelected()
 	case uirail.OpenSurface:

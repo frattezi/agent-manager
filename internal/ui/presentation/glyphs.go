@@ -61,7 +61,7 @@ type GlyphSet struct {
 	ReorderGrip, InboxGlyph, BranchGlyph, GroupOpenGlyph, GroupClosedGlyph                          string
 	ShellGlyph, LoaderHead, LoaderTail, LoaderRest                                                  string
 	HeadsUpGlyph, TipGlyph, FeatureGlyph, FixGlyph, OtherGlyph, StartedGlyph, PeopleGlyph           string
-	SectionBarGlyph, UnreadGlyph, HighlightGlyph                                                    string
+	SectionBarGlyph, UnreadGlyph, HighlightGlyph, HistoryGlyph                                      string
 	StartupFrames                                                                                   []string
 }
 
@@ -78,7 +78,7 @@ func GlyphsFor(mode GlyphMode) GlyphSet {
 			WarningGlyph: "▲", CardErrorGlyph: "⚠", DiffErrorGlyph: "✖", DiffCleanGlyph: "✓", DiffDoneGlyph: "✔", DiffPendingGlyph: "○",
 			WorktreeGlyph: "⎇", AfterTurnArchiveGlyph: "↓", AfterTurnKillGlyph: "■", AskingGlyph: "?", BabysitGlyph: "🍼", LimitGlyph: "⚑",
 			HeadsUpGlyph: "▲", TipGlyph: "✧", FeatureGlyph: "✚", FixGlyph: "●", OtherGlyph: "◌", StartedGlyph: "◇", PeopleGlyph: "♥",
-			SectionBarGlyph: "▍", UnreadGlyph: "●", HighlightGlyph: "◆",
+			SectionBarGlyph: "▍", UnreadGlyph: "●", HighlightGlyph: "◆", HistoryGlyph: "⟲",
 			StartupFrames: advancedStartupFrames[:],
 		}
 	}
@@ -95,7 +95,7 @@ func GlyphsFor(mode GlyphMode) GlyphSet {
 		WorktreeGlyph: branchGlyph, AfterTurnArchiveGlyph: "A", AfterTurnKillGlyph: "K", AskingGlyph: "?", BabysitGlyph: "b", LimitGlyph: "!",
 		ShellGlyph: ">", LoaderHead: "*", LoaderTail: ":", LoaderRest: ".", StartupFrames: startupFrames[:],
 		HeadsUpGlyph: "!", TipGlyph: "?", FeatureGlyph: "+", FixGlyph: "*", OtherGlyph: "-", StartedGlyph: "o", PeopleGlyph: "&",
-		SectionBarGlyph: "|", UnreadGlyph: "*", HighlightGlyph: ">",
+		SectionBarGlyph: "|", UnreadGlyph: "*", HighlightGlyph: ">", HistoryGlyph: "~",
 	}
 }
 

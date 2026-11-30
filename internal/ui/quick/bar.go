@@ -253,10 +253,12 @@ func (q *Bar) openHistoryList() Request {
 // rows and steps once they land; with none recorded nothing happens.
 func (q *Bar) walkHistory(h Host, older bool) (tea.Cmd, Request) {
 	if !q.history.Loaded() {
-		if older && q.history.Ask() {
-			return nil, Request{LoadHistory: true}
+		if !older {
+			return nil, Request{}
 		}
-		return nil, Request{}
+		asked := q.history.Ask()
+		q.history.Wait()
+		return nil, Request{LoadHistory: asked}
 	}
 	q.stepHistory(h, older)
 	return nil, Request{}
@@ -268,6 +270,13 @@ func (q *Bar) stepHistory(h Host, older bool) {
 		prompt.Replace(text)
 	}
 }
+
+// HistoryListOpen says the Prompt History list is showing.
+func (q *Bar) HistoryListOpen() bool { return q.historyList.Open() }
+
+// PreloadHistory is the read the root makes as the bar opens, so the chip
+// knows the count; no step waits on it.
+func (q *Bar) PreloadHistory() { q.history.Preload() }
 
 // LoadHistory takes the rows a read found and takes the step that waited
 // for them.
@@ -533,6 +542,7 @@ const (
 	ClickSaved
 	ClickEnv
 	ClickHistory
+	ClickHistoryChip
 )
 
 func (q *Bar) Hits() []Hit { return q.hits }
@@ -570,6 +580,12 @@ func (q *Bar) Click(h Host, hit Hit) Request {
 		q.closePick(h)
 	case ClickSaved:
 		return savedRequest(q.savedList.Click(hit.Entry))
+	case ClickHistoryChip:
+		if q.historyList.Open() {
+			q.historyList.close()
+			return Request{}
+		}
+		return q.openHistoryList()
 	case ClickHistory:
 		if text, ok := q.historyList.click(hit.Entry); ok {
 			h.Prompt().Replace(text)
