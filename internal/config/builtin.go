@@ -20,19 +20,20 @@ const builtinTools = `# Rules are matched top-down against the visible pane text
 # decides finished versus waiting (question mark waits).
 
 [tools.claude]
-command = "claude"
+# Claude Code has no settings key for Claude in Chrome, only the flag
+command = "claude --chrome"
 # 2.1.80 is the first claude whose statusline input carries rate_limits.
 minimum_version = "2.1.80"
 session_report = "claude"
 # revive (v) launches a new session with this id, so it can later resume
 # that exact conversation regardless of what else ran in the directory
 session_id_flag = "--session-id"
-resume_by_id_command = "claude --resume {id}"
+resume_by_id_command = "claude --chrome --resume {id}"
 append_system_prompt_flag = "--append-system-prompt-file"
-resume_picker_command = "claude --resume"
-fork_command = "claude --resume {id} --fork-session --session-id {new_id} --name {name}"
+resume_picker_command = "claude --chrome --resume"
+fork_command = "claude --chrome --resume {id} --fork-session --session-id {new_id} --name {name}"
 # fallback when a session predates id tracking: resumes the last conversation there
-revive_command = "claude --continue"
+revive_command = "claude --chrome --continue"
 # safe mode keeps hooks and MCP servers out of the probe
 catalog = "claude"
 catalog_command = "claude -p --input-format stream-json --output-format stream-json --verbose --safe-mode --no-session-persistence"
