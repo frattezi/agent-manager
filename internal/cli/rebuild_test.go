@@ -40,7 +40,15 @@ func stubRebuild(t *testing.T, target string) *bool {
 				return os.WriteFile(output, []byte("new"), 0o755)
 			},
 			Version: func(string) (string, error) { return "1.0.0-1-gabc1234", nil },
-			Install: func(staged, target string) error { return os.Rename(staged, target) },
+			// A copy, not a rename: the real install leaves the staged
+			// build in place, which every install path after the first needs.
+			Install: func(staged, target string) error {
+				data, err := os.ReadFile(staged)
+				if err != nil {
+					return err
+				}
+				return os.WriteFile(target, data, 0o755)
+			},
 		}
 	}
 	return &built
@@ -99,5 +107,57 @@ func TestRebuildInstallsOverTheInvokedBinaryAndSaysToRestart(t *testing.T) {
 func TestRebuildTakesNoOperands(t *testing.T) {
 	if err := runRebuild(io.Discard, io.Discard, "dev", "am", []string{"extra"}, t.TempDir()); err == nil {
 		t.Fatal("rebuild took an operand")
+	}
+}
+
+func setRebuildInstalls(t *testing.T, configDir, value string) {
+	t.Helper()
+	st, err := openSettingsStore(configDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err := st.SetSetting(rebuild.InstallPathsSetting, value); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRebuildInstallsOverEveryConfiguredInstallPath(t *testing.T) {
+	configDir := t.TempDir()
+	setRebuildCheckout(t, configDir, t.TempDir())
+	dir := t.TempDir()
+	target, extra := filepath.Join(dir, "any-name"), filepath.Join(dir, "fractory-manager")
+	if err := os.WriteFile(target, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	setRebuildInstalls(t, configDir, extra)
+	stubRebuild(t, target)
+
+	var out bytes.Buffer
+	if err := runRebuild(&out, &out, "0.9.0", "am", nil, configDir); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(extra); err != nil || string(data) != "new" {
+		t.Fatalf("the install path holds %q (%v)", data, err)
+	}
+	for _, want := range []string{target, extra, "restart the manager"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("the output does not name %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestRebuildRefusesARelativeInstallPathBeforeItBuilds(t *testing.T) {
+	configDir := t.TempDir()
+	setRebuildCheckout(t, configDir, t.TempDir())
+	setRebuildInstalls(t, configDir, "bin/fractory-manager")
+	built := stubRebuild(t, filepath.Join(t.TempDir(), "manager"))
+
+	err := runRebuild(io.Discard, io.Discard, "0.9.0", "am", nil, configDir)
+	if err == nil || !strings.Contains(err.Error(), rebuild.InstallPathsSetting) {
+		t.Fatalf("a relative install path gave %v", err)
+	}
+	if *built {
+		t.Fatal("it built before refusing the setting")
 	}
 }

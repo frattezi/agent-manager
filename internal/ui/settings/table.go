@@ -111,6 +111,7 @@ var table = []Setting{
 		Flag: func(s *State) *bool { return &s.NotifyFinished }, True: "on", False: "off"},
 	{Spec: Spec{Key: NotifyCommandSetting}},
 	{Spec: Spec{Key: RebuildCheckoutSetting}},
+	{Spec: Spec{Key: RebuildInstallPathsSetting}},
 	{Spec: Spec{Key: InitPromptSetting}},
 	{Spec: Spec{Key: EditorSetting, Row: "editor"}, Field: FieldEditor},
 	{Spec: Spec{Key: HiddenToolsSetting, List: true, Row: "CLIs"}, Field: FieldCLIs},

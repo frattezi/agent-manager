@@ -26,8 +26,14 @@ func (m *Model) openRebuild() tea.Cmd {
 	if _, open := surfaceOf[*uirebuild.Surface](m); open {
 		return nil
 	}
+	paths, err := m.rebuildInstallPaths()
+	if err != nil {
+		// The setting is the owner's; a refused entry is said once, and the
+		// Rebuild goes ahead with the paths that are usable.
+		m.reportErr(err.Error())
+	}
 	m.gens.rebuild++
-	m.push(uirebuild.New(rebuildRoot{m}, m.gens.rebuild, m.workspace.rebuildCheckout, m.release.Version))
+	m.push(uirebuild.New(rebuildRoot{m}, m.gens.rebuild, m.workspace.rebuildCheckout, m.release.Version, len(paths)))
 	m.enqueueEffect(uirebuild.PrepareRequest{Gen: m.gens.rebuild, Checkout: m.workspace.rebuildCheckout, Outgoing: m.release.Version}, 0, false)
 	return m.nextEffectCmd()
 }
@@ -86,7 +92,15 @@ func (m *Model) rebuildServices() uirebuild.Services {
 		// Run reports the binary it cannot find as its own failure.
 		path = ""
 	}
-	return uirebuild.Services{Steps: steps, Target: path, Outgoing: m.release.Version, VersionsDir: rebuild.VersionsDir(m.services.configDir), LogsDir: rebuild.LogsDir(m.services.configDir)}
+	installs, _ := m.rebuildInstallPaths()
+	return uirebuild.Services{Steps: steps, Target: path, Installs: installs, Outgoing: m.release.Version, VersionsDir: rebuild.VersionsDir(m.services.configDir), LogsDir: rebuild.LogsDir(m.services.configDir)}
+}
+
+// rebuildInstallPaths is the rebuild_install_paths setting parsed: the
+// executables a Rebuild installs to besides the one running, and why an
+// entry was refused.
+func (m *Model) rebuildInstallPaths() ([]string, error) {
+	return rebuild.InstallPaths(m.workspace.rebuildInstalls)
 }
 
 func (m *Model) applyRebuildPrepare(request uirebuild.PrepareRequest, preview uirebuild.Preview, err error) tea.Cmd {

@@ -655,6 +655,10 @@ func (p *Runner) step(ctx context.Context) Result {
 	if err != nil {
 		return Result{Err: err}
 	}
+	rebuildInstalls, err := p.store.Setting(rebuild.InstallPathsSetting)
+	if err != nil {
+		return Result{Err: err}
+	}
 	envNames := make([]string, len(profiles))
 	envKeys := make(map[string][]string, len(profiles))
 	for i, profile := range profiles {
@@ -707,6 +711,7 @@ func (p *Runner) step(ctx context.Context) Result {
 		UsageReadings:   usageReadings,
 		SessionUsage:    sessionUsage,
 		RebuildCheckout: strings.TrimSpace(rebuildCheckout),
+		RebuildInstalls: strings.TrimSpace(rebuildInstalls),
 		ArchivedGroups:  archivedGroups,
 		Proc:            proc,
 		ProcFor:         selectedID,

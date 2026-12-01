@@ -12,7 +12,9 @@ type Services struct {
 	Steps rebuild.Steps
 	// Target is the executable to replace and Outgoing its version.
 	Target, Outgoing string
-	VersionsDir      string
+	// Installs are the further executables the new build is installed to.
+	Installs    []string
+	VersionsDir string
 	// LogsDir keeps the build logs.
 	LogsDir string
 }
@@ -68,7 +70,7 @@ func (r RunRequest) Run(s Services) (any, error) {
 		defer r.Journal.closeLog()
 	}
 	return rebuild.Run(s.Steps, rebuild.Request{
-		Checkout: r.Checkout, Main: r.Source != WorkingTree, Cached: r.Source == LastFetched, Context: r.Context, Target: s.Target,
+		Checkout: r.Checkout, Main: r.Source != WorkingTree, Cached: r.Source == LastFetched, Context: r.Context, Target: s.Target, Installs: s.Installs,
 		Outgoing: s.Outgoing, VersionsDir: s.VersionsDir,
 		Out: r.Journal, Errs: r.Journal, Progress: r.Journal.Report,
 	})

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/YoanWai/agent-manager/internal/rebuild"
 	uirebuild "github.com/YoanWai/agent-manager/internal/ui/rebuild"
@@ -15,6 +16,10 @@ type rebuildHandover struct {
 	Installed string `json:"installed"`
 	Source    string `json:"source"`
 	Archived  string `json:"archived"`
+	// Copies are the further executables the build was installed to, and
+	// CopyErr why one of them was not.
+	Copies  []string `json:"copies,omitempty"`
+	CopyErr string   `json:"copy_err,omitempty"`
 }
 
 // recordRebuildHandover stores what the restart is about to hand over. A
@@ -23,7 +28,16 @@ func (m *Model) recordRebuildHandover(source uirebuild.Source, result rebuild.Re
 	if m.services.store == nil {
 		return
 	}
-	raw, err := json.Marshal(rebuildHandover{Installed: result.Version, Source: source.String(), Archived: result.Archived.Version})
+	record := rebuildHandover{Installed: result.Version, Source: source.String(), Archived: result.Archived.Version}
+	for _, extra := range result.Copies {
+		if extra.Err == nil {
+			record.Copies = append(record.Copies, extra.Path)
+		}
+	}
+	if err := rebuild.CopyErr(result.Copies); err != nil {
+		record.CopyErr = err.Error()
+	}
+	raw, err := json.Marshal(record)
 	if err == nil {
 		err = m.services.store.SetSetting(rebuildHandoverSetting, string(raw))
 	}
@@ -51,6 +65,12 @@ func (m *Model) announceRebuildHandover() {
 		return
 	}
 	text := "rebuilt: now running " + h.Installed + " from " + h.Source
+	if len(h.Copies) > 0 {
+		text += "; also installed at " + strings.Join(h.Copies, ", ")
+	}
+	if h.CopyErr != "" {
+		text += "; " + h.CopyErr
+	}
 	if h.Archived != "" {
 		text += "; archived " + h.Archived + ", roll back with: agent-manager rollback " + h.Archived
 	}

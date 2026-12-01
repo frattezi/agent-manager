@@ -71,9 +71,12 @@ func TestRestoreCopiesTheBuildOverTheTargetAndLeavesTheArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	installed, err := Restore(entries[1], link)
+	installed, copies, err := Restore(entries[1], link, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(copies) != 0 {
+		t.Fatalf("copies without install paths: %v", copies)
 	}
 	if installed != target {
 		t.Fatalf("installed at %s, want %s", installed, target)
@@ -90,5 +93,34 @@ func TestRestoreCopiesTheBuildOverTheTargetAndLeavesTheArchive(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(filepath.Join(entries[1].Dir, entries[1].Binary)); string(data) != "build a" {
 		t.Fatalf("the archived copy reads %q", data)
+	}
+}
+
+func TestRestoreTakesTheInstallPathsBackWithTheTarget(t *testing.T) {
+	versions := t.TempDir()
+	archiveBuilds(t, versions, "a", "b")
+	entries, _ := Entries(versions)
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "launcher")
+	writeBinary(t, target, "current", time.Now())
+	extra := filepath.Join(dir, "fractory-manager")
+	writeBinary(t, extra, "current", time.Now())
+
+	// The target itself among the paths is installed once, not twice.
+	installed, copies, err := Restore(entries[1], target, []string{extra, target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if installed != target {
+		t.Fatalf("installed at %s, want %s", installed, target)
+	}
+	if len(copies) != 1 || copies[0].Path != extra || copies[0].Err != nil {
+		t.Fatalf("copies %+v", copies)
+	}
+	if data, _ := os.ReadFile(extra); string(data) != "build a" {
+		t.Fatalf("the install path holds %q", data)
 	}
 }

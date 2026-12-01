@@ -139,3 +139,26 @@ func TestRollbackRefusesAListWithAVersion(t *testing.T) {
 		t.Fatal("--list took a version")
 	}
 }
+
+func TestRollbackPutsTheBuildBackOverEveryInstallPath(t *testing.T) {
+	configDir := t.TempDir()
+	target := archiveForRollback(t, configDir, "1.0.0-1-gaaa", "1.0.0-2-gbbb")
+	extra := filepath.Join(t.TempDir(), "fractory-manager")
+	if err := os.WriteFile(extra, []byte("running"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	setRebuildInstalls(t, configDir, extra)
+
+	var out bytes.Buffer
+	if err := runRollback(&out, "1.0.0-3-gccc", "am", nil, configDir); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{target, extra} {
+		if data, _ := os.ReadFile(path); string(data) != "build 1.0.0-2-gbbb" {
+			t.Fatalf("%s holds %q", path, data)
+		}
+		if !strings.Contains(out.String(), path) {
+			t.Fatalf("the output does not name %s:\n%s", path, out.String())
+		}
+	}
+}
