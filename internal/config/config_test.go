@@ -116,7 +116,7 @@ func TestDefaultDefinesEveryShippedTool(t *testing.T) {
 	if got := commandCode.MCP; got != "" {
 		t.Fatalf("command-code mcp = %q want empty (style inferred from the tool key)", got)
 	}
-	if cfg.Tools["claude"].Command != "claude" {
+	if cfg.Tools["claude"].Command != "claude --chrome" {
 		t.Fatalf("claude command = %q", cfg.Tools["claude"].Command)
 	}
 	if got := cfg.Tools["opencode"].PromptFlag; got != "--prompt" {
@@ -125,7 +125,7 @@ func TestDefaultDefinesEveryShippedTool(t *testing.T) {
 	if got := cfg.Tools["claude"].PromptFlag; got != "" {
 		t.Fatalf("claude prompt_flag = %q want empty (positional prompt)", got)
 	}
-	if got := cfg.Tools["claude"].ForkCommand; got != "claude --resume {id} --fork-session --session-id {new_id} --name {name}" {
+	if got := cfg.Tools["claude"].ForkCommand; got != "claude --chrome --resume {id} --fork-session --session-id {new_id} --name {name}" {
 		t.Fatalf("claude fork_command = %q", got)
 	}
 	if got := cfg.Tools["codex"].ForkCommand; got != "codex fork {id}" {
@@ -352,7 +352,7 @@ func TestDefaultResumeByIDFields(t *testing.T) {
 	// The picker replaces the blind revive_command fallback for the tools
 	// whose native picker is validated; the rest keep the fallback.
 	for _, tc := range []struct{ name, want string }{
-		{"claude", "claude --resume"},
+		{"claude", "claude --chrome --resume"},
 		{"codex", "codex resume"},
 		{"command-code", "cmd --resume"},
 		{"grok", "grok"},
