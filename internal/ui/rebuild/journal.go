@@ -21,7 +21,10 @@ const tailLines = 6
 // the lock; it is also the writer the build's output goes to.
 type Journal struct {
 	// Source is what the Rebuild builds, which decides the phases it has.
-	Source  Source
+	Source Source
+	// Copies is set when the Rebuild installs to further executables, which
+	// gives it a copies phase.
+	Copies  bool
 	mu      sync.Mutex
 	events  map[rebuild.Phase]rebuild.Event
 	started map[rebuild.Phase]time.Time
@@ -140,9 +143,10 @@ func (j *Journal) Snapshot() Snapshot {
 			snap.Tail = snap.Tail[1:]
 		}
 	}
-	for _, phase := range []rebuild.Phase{rebuild.PhaseFetch, rebuild.PhaseExport, rebuild.PhaseBuild, rebuild.PhaseCheck, rebuild.PhaseArchive, rebuild.PhaseInstall} {
+	for _, phase := range []rebuild.Phase{rebuild.PhaseFetch, rebuild.PhaseExport, rebuild.PhaseBuild, rebuild.PhaseCheck, rebuild.PhaseArchive, rebuild.PhaseInstall, rebuild.PhaseCopy} {
 		if j.Source == WorkingTree && (phase == rebuild.PhaseFetch || phase == rebuild.PhaseExport) ||
-			j.Source == LastFetched && phase == rebuild.PhaseFetch {
+			j.Source == LastFetched && phase == rebuild.PhaseFetch ||
+			!j.Copies && phase == rebuild.PhaseCopy {
 			continue
 		}
 		event, ok := j.events[phase]

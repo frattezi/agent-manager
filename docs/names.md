@@ -25,6 +25,12 @@ list gives it. On the owner's machine the list installs this fork's build as
 different, older build, and a subcommand run against it may not exist or may behave
 as it did before this fork's changes.
 
+A rebuild or a rollback, from the card or from a shell, replaces the binary it is
+running as and every executable the `rebuild_install_paths` setting names, so the
+copies under other names stay on the same build (see
+[docs/usage.md](usage.md#other-copies-on-your-path)). A copy left out of that setting
+still goes stale.
+
 ## Which installed binary is current
 
 Do not guess from the name. Check:

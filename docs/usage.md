@@ -596,11 +596,31 @@ With none set, `rebuild` refuses and prints that command. Before it builds, it p
 
 `agent-manager rebuild --main` builds the fork's main branch instead. It fetches `origin/main` in the checkout, exports that commit with `git archive` into a temporary directory, builds there and installs it the same way, with the stamp carrying that commit and no `-dirty`. The fetch is the only write into the checkout: no branch moves, no index or working tree is touched, and uncommitted work and other worktrees are left alone. The export directory is removed however the rebuild ends. If the fetch fails, the error names the last fetched `origin/main`, its commit and how long ago it was fetched.
 
+### Other copies on your PATH
+
+A rebuild replaces the binary you invoked, so another copy of the manager elsewhere on your
+`PATH` stays on the build it was installed with. Name those copies once, from a shell, and every
+rebuild and every rollback installs the same verified build to each of them:
+
+```sh
+agent-manager settings set rebuild_install_paths ~/.local/bin/fractory-manager,~/.local/bin/agent-manager
+```
+
+Absolute paths, separated by commas or newlines; a leading `~/` is expanded. A relative entry is
+refused by name, and the paths that are absolute are still used. A path that is not there yet is
+created, with an executable's mode; a path that is already the binary being replaced is installed
+once, not twice.
+
+The copies are installed after the target, in a `copies` phase of its own, so a copy that cannot
+be written never undoes the install that succeeded: the rebuild stands, the phase names the path
+and why, and the toast after the restart carries it. With nothing set, a rebuild has no `copies`
+phase and behaves exactly as before.
+
 Before the new binary lands, the outgoing one is copied into `versions/` in the manager's config directory, under its version stamp with the time it was installed. The three most recent builds are kept and older ones are removed. A failed build leaves the installed binary and that archive as they were. A manager that is running keeps the build it started from until you restart it. The release path under [Updates](#updates) is unchanged.
 
-With `rebuild_checkout` set, the header carries a `b rebuild` chip after the version, reading `b rebuild · 3 behind` when the `origin/main` already fetched into the checkout is ahead of this build (the count never fetches), and `b` (rebindable in Settings under the list keys, action `rebuild`) opens the same `--main` Rebuild from inside the manager. The card fetches `origin/main` and states the commit, its subject, the stamp the build will carry and the version it will archive; `↵` starts it and `esc` closes it having changed nothing. A started Rebuild lists its phases (fetch, export, build, check, archive, install, restart) with how long each took and what it produced, above the last lines of the build's output, while the rest of the manager keeps painting. `esc` cancels until the install begins. A Rebuild that installs restarts the manager into the new binary; your sessions live on their own tmux socket and are not touched. With no checkout set there is no chip and the key does nothing, and on a narrow terminal the version drops first, then the chip, while the key still works.
+With `rebuild_checkout` set, the header carries a `b rebuild` chip after the version, reading `b rebuild · 3 behind` when the `origin/main` already fetched into the checkout is ahead of this build (the count never fetches), and `b` (rebindable in Settings under the list keys, action `rebuild`) opens the same `--main` Rebuild from inside the manager. The card fetches `origin/main` and states the commit, its subject, the stamp the build will carry and the version it will archive; `↵` starts it and `esc` closes it having changed nothing. A started Rebuild lists its phases (fetch, export, build, check, archive, install, copies, restart) with how long each took and what it produced, above the last lines of the build's output, while the rest of the manager keeps painting. `esc` cancels until the install begins. A Rebuild that installs restarts the manager into the new binary; your sessions live on their own tmux socket and are not touched. With no checkout set there is no chip and the key does nothing, and on a narrow terminal the version drops first, then the chip, while the key still works.
 
-`agent-manager rollback` puts an archived build back over the binary you invoked, under whatever name you invoked it. With no argument it installs the most recently installed archived build that is not the one running, which is the build you ran before the last `rebuild`; `rollback <version>` installs the build with that version stamp. `rollback --list` prints the archive newest first, each build with its version stamp and install time, and marks the one installed now with `*`. A version the archive does not hold fails and prints the list, and an empty archive fails and names `rebuild` as what fills it. A rollback builds nothing, runs no git command, needs no `rebuild_checkout`, and leaves the archive as it is. Like a rebuild, a manager that is running keeps the build it started from until you restart it.
+`agent-manager rollback` puts an archived build back over the binary you invoked, under whatever name you invoked it. With no argument it installs the most recently installed archived build that is not the one running, which is the build you ran before the last `rebuild`; `rollback <version>` installs the build with that version stamp. `rollback --list` prints the archive newest first, each build with its version stamp and install time, and marks the one installed now with `*`. A version the archive does not hold fails and prints the list, and an empty archive fails and names `rebuild` as what fills it. A rollback also puts that build back over every path in `rebuild_install_paths`, so the copies never outrun the binary you invoked. A rollback builds nothing, runs no git command, needs no `rebuild_checkout`, and leaves the archive as it is. Like a rebuild, a manager that is running keeps the build it started from until you restart it.
 
 ## Reporting a bug or an idea
 

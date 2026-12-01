@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,6 +88,10 @@ type Request struct {
 	Context context.Context
 	// Target is the executable to replace.
 	Target string
+	// Installs are further executables the new build is installed to once
+	// Target has it, from the InstallPathsSetting setting. Target is skipped
+	// however it appears among them.
+	Installs []string
 	// Outgoing is the version stamp of the binary at Target.
 	Outgoing    string
 	VersionsDir string
@@ -106,6 +111,7 @@ const (
 	PhaseCheck   Phase = "check"
 	PhaseArchive Phase = "archive"
 	PhaseInstall Phase = "install"
+	PhaseCopy    Phase = "copies"
 )
 
 // State is where a phase stands in an Event.
@@ -149,6 +155,9 @@ type Result struct {
 	Version  string
 	Target   string
 	Archived Entry
+	// Copies are the further executables the build was installed to, each
+	// carrying why it was not when it was not.
+	Copies []Copy
 }
 
 // Run builds the checkout, archives the binary at the target and installs
@@ -276,7 +285,24 @@ func Run(steps Steps, req Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Version: version, Target: target, Archived: entry}, nil
+	var copies []Copy
+	if len(req.Installs) > 0 {
+		// The phase reports a failed copy and the rebuild still stands: the
+		// target is installed, and returning an error here would discard
+		// the install the caller has to restart into.
+		_ = req.phase(PhaseCopy, func() (string, error) {
+			copies = installCopies(steps, staged, req.Installs, target)
+			for _, installed := range copies {
+				if installed.Err != nil {
+					fmt.Fprintf(req.Errs, "%v\n", installed.Err)
+					continue
+				}
+				fmt.Fprintf(req.Out, "installed %s at %s\n", version, installed.Path)
+			}
+			return CopyFact(copies), CopyErr(copies)
+		})
+	}
+	return Result{Version: version, Target: target, Archived: entry, Copies: copies}, nil
 }
 
 // FetchMain fetches origin/main and reads it. A failed fetch reports the last
@@ -523,13 +549,19 @@ func builtVersion(binary string) (string, error) {
 }
 
 // install copies the build beside the target, so the swap is a rename on
-// one filesystem, and keeps the target's permissions.
+// one filesystem, and keeps the target's permissions. A target that is not
+// there yet is a configured install path the owner has not populated, and
+// gets an executable's own mode.
 func install(staged, target string) error {
+	perm := os.FileMode(0o755)
 	info, err := os.Stat(target)
-	if err != nil {
+	switch {
+	case err == nil:
+		perm = info.Mode().Perm()
+	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
-	sibling, err := copyFile(staged, filepath.Dir(target), "."+filepath.Base(target)+".rebuild-*", info.Mode().Perm())
+	sibling, err := copyFile(staged, filepath.Dir(target), "."+filepath.Base(target)+".rebuild-*", perm)
 	if err != nil {
 		return err
 	}

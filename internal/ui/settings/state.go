@@ -55,6 +55,10 @@ const (
 	// RebuildCheckoutSetting is the checkout agent-manager rebuild builds
 	// from. It is a path, so the shell alone sets it.
 	RebuildCheckoutSetting = "rebuild_checkout"
+	// RebuildInstallPathsSetting lists the executables a rebuild installs to
+	// besides the one running, comma-separated. They are paths, so the shell
+	// alone sets it.
+	RebuildInstallPathsSetting = "rebuild_install_paths"
 	// InitPromptSetting is the first prompt every new session starts on. It
 	// is free text the shell alone sets.
 	InitPromptSetting = "init_prompt"

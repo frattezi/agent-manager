@@ -36,14 +36,17 @@ func Pick(entries []Entry, current, name string) (Entry, error) {
 
 // Restore copies the archived build over target the way a rebuild
 // installs one, so a manager already running keeps the image it started
-// from. It leaves the versions store as it is.
-func Restore(entry Entry, target string) (string, error) {
+// from. installs are the further executables a rebuild installs to, which
+// a rollback takes back as well so the copies never outrun the target.
+// It leaves the versions store as it is.
+func Restore(entry Entry, target string, installs []string) (string, []Copy, error) {
 	resolved, err := filepath.EvalSymlinks(target)
 	if err != nil {
-		return "", fmt.Errorf("finding the installed binary: %w", err)
+		return "", nil, fmt.Errorf("finding the installed binary: %w", err)
 	}
-	if err := install(filepath.Join(entry.Dir, entry.Binary), resolved); err != nil {
-		return "", fmt.Errorf("installing over %s: %w", resolved, err)
+	archived := filepath.Join(entry.Dir, entry.Binary)
+	if err := install(archived, resolved); err != nil {
+		return "", nil, fmt.Errorf("installing over %s: %w", resolved, err)
 	}
-	return resolved, nil
+	return resolved, installCopies(Steps{Install: install}, archived, installs, resolved), nil
 }

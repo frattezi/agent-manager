@@ -1862,6 +1862,17 @@ func TestSettingSpecsNameTheRebuildCheckoutWithNoRow(t *testing.T) {
 	}
 }
 
+// The install paths are a list of paths, so they stay off the modal too.
+func TestSettingSpecsNameTheRebuildInstallPathsWithNoRow(t *testing.T) {
+	spec, ok := specByKey(t)[rebuild.InstallPathsSetting]
+	if !ok {
+		t.Fatalf("SettingSpecs does not name %s", rebuild.InstallPathsSetting)
+	}
+	if spec.Row != "" || len(spec.Values) != 0 {
+		t.Fatalf("%s is %+v, want a shell-only key that takes any text", rebuild.InstallPathsSetting, spec)
+	}
+}
+
 // The dialog spells the keys the store reads the same way.
 func TestSettingKeysMatchTheStore(t *testing.T) {
 	for got, want := range map[string]string{

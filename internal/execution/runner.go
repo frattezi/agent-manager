@@ -65,7 +65,10 @@ type Snapshot struct {
 	SessionUsage []store.SessionUsage
 	// RebuildCheckout is the stored rebuild_checkout setting, read on every
 	// pass so one set from a shell shows the Rebuild chip without a restart.
-	RebuildCheckout        string
+	RebuildCheckout string
+	// RebuildInstalls is the stored rebuild_install_paths setting, raw: the
+	// UI parses it, so one bad entry never fails a poll.
+	RebuildInstalls        string
 	ArchivedGroups         map[string]bool
 	Snap                   sysstat.Snapshot
 	SnapOK                 bool

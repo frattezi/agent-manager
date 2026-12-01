@@ -26,7 +26,7 @@ func rebuildSection(version string) section {
 			{
 				name:  "rebuild",
 				usage: usageRebuild,
-				about: "build the checkout named by the " + rebuild.CheckoutSetting + " setting and install it over this binary, archiving the outgoing build; runs no git command that changes the checkout; with --main it fetches origin/main and builds that commit from a temporary export instead",
+				about: "build the checkout named by the " + rebuild.CheckoutSetting + " setting and install it over this binary, and over every executable the " + rebuild.InstallPathsSetting + " setting names, archiving the outgoing build; runs no git command that changes the checkout; with --main it fetches origin/main and builds that commit from a temporary export instead",
 				run: func(args []string, _ func() string, configDir string) error {
 					return runRebuild(os.Stdout, os.Stderr, version, programName(), args, configDir)
 				},
@@ -63,15 +63,40 @@ func runRebuild(out, errs io.Writer, version, program string, args []string, con
 	if err != nil {
 		return err
 	}
+	installs, err := rebuildInstalls(configDir)
+	if err != nil {
+		return fmt.Errorf("rebuild: %w", err)
+	}
 	result, err := rebuild.Run(rebuildSteps(), rebuild.Request{
-		Checkout: checkout, Main: *main, Target: target, Outgoing: version,
+		Checkout: checkout, Main: *main, Target: target, Installs: installs, Outgoing: version,
 		VersionsDir: rebuild.VersionsDir(configDir), Out: out, Errs: errs,
 	})
 	if err != nil {
 		return fmt.Errorf("rebuild: %w", err)
 	}
-	_, err = fmt.Fprintf(out, "installed %s at %s\nrestart the manager to run it\n", result.Version, result.Target)
+	if _, err := fmt.Fprintf(out, "installed %s at %s\n", result.Version, result.Target); err != nil {
+		return err
+	}
+	if err := rebuild.CopyErr(result.Copies); err != nil {
+		return fmt.Errorf("rebuild: the build is installed at %s, but %w", result.Target, err)
+	}
+	_, err = fmt.Fprint(out, "restart the manager to run it\n")
 	return err
+}
+
+// rebuildInstalls reads the executables a rebuild installs to besides the
+// one running, refusing a value that is not a list of absolute paths.
+func rebuildInstalls(configDir string) ([]string, error) {
+	st, err := openSettingsStore(configDir)
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	value, err := st.Setting(rebuild.InstallPathsSetting)
+	if err != nil {
+		return nil, err
+	}
+	return rebuild.InstallPaths(value)
 }
 
 func rebuildCheckout(configDir string) (string, error) {

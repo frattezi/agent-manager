@@ -17,7 +17,7 @@ func rollbackCommand(version string) command {
 	return command{
 		name:  "rollback",
 		usage: usageRollback,
-		about: "install an archived build over this binary: the one before the last rebuild, or the version named; --list prints the archive; builds nothing and runs no git command",
+		about: "install an archived build over this binary and over every executable the " + rebuild.InstallPathsSetting + " setting names: the build before the last rebuild, or the version named; --list prints the archive; builds nothing and runs no git command",
 		run: func(args []string, _ func() string, configDir string) error {
 			return runRollback(os.Stdout, version, programName(), args, configDir)
 		},
@@ -59,11 +59,28 @@ func runRollback(out io.Writer, version, program string, args []string, configDi
 	if err != nil {
 		return err
 	}
-	installed, err := rebuild.Restore(entry, target)
+	installs, err := rebuildInstalls(configDir)
 	if err != nil {
 		return fmt.Errorf("rollback: %w", err)
 	}
-	_, err = fmt.Fprintf(out, "installed %s at %s\nrestart the manager to run it\n", entry.Version, installed)
+	installed, copies, err := rebuild.Restore(entry, target, installs)
+	if err != nil {
+		return fmt.Errorf("rollback: %w", err)
+	}
+	if _, err := fmt.Fprintf(out, "installed %s at %s\n", entry.Version, installed); err != nil {
+		return err
+	}
+	for _, extra := range copies {
+		if extra.Err == nil {
+			if _, err := fmt.Fprintf(out, "installed %s at %s\n", entry.Version, extra.Path); err != nil {
+				return err
+			}
+		}
+	}
+	if err := rebuild.CopyErr(copies); err != nil {
+		return fmt.Errorf("rollback: %s is installed at %s, but %w", entry.Version, installed, err)
+	}
+	_, err = fmt.Fprint(out, "restart the manager to run it\n")
 	return err
 }
 

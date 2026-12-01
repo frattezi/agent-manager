@@ -368,3 +368,56 @@ func TestHeaderShowsTheReleaseAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestRebuildInstallsOverTheConfiguredPathsAndDrawsTheCopiesPhase(t *testing.T) {
+	m, stubs, target := rebuildModel(t, t.TempDir())
+	extra := filepath.Join(t.TempDir(), "fractory-manager")
+	// The second path has no directory, so its copy fails and the Rebuild
+	// still installs and restarts.
+	m.workspace.rebuildInstalls = extra + ",\n" + filepath.Join(t.TempDir(), "missing", "agent-manager")
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.drainEffects(t)
+	if card := frameText(m); !strings.Contains(card, "copies") {
+		t.Fatalf("the card lacks the copies phase:\n%s", card)
+	}
+
+	if got := strings.Join(stubs.calls, ","); got != "fetch,fetch,export,build,version,install,install,install" {
+		t.Fatalf("steps ran as %s", got)
+	}
+	for _, path := range []string{target, extra} {
+		if data, _ := os.ReadFile(path); string(data) != "new build 0.40.0-3-gdef5678" {
+			t.Fatalf("%s holds %q", path, data)
+		}
+	}
+	if m.RestartPath() == "" {
+		t.Fatal("a Rebuild with install paths did not set the restart path")
+	}
+}
+
+func TestAPollCarriesTheInstallPathsToTheRebuild(t *testing.T) {
+	m, _, _ := rebuildModel(t, t.TempDir())
+	extra := filepath.Join(t.TempDir(), "fractory-manager")
+	m.Update(refreshMsg{listedAt: m.freshListingAt(), rebuildCheckout: m.workspace.rebuildCheckout, rebuildInstalls: extra})
+	paths, err := m.rebuildInstallPaths()
+	if err != nil || len(paths) != 1 || paths[0] != extra {
+		t.Fatalf("paths %v, err %v", paths, err)
+	}
+	if got := m.rebuildServices().Installs; len(got) != 1 || got[0] != extra {
+		t.Fatalf("the services carry %v", got)
+	}
+}
+
+func TestRebuildSaysSoWhenAnInstallPathIsNotAbsolute(t *testing.T) {
+	m, _, _ := rebuildModel(t, t.TempDir())
+	m.workspace.rebuildInstalls = "bin/fractory-manager"
+	m.handleKey(key("b"))
+	m.drainEffects(t)
+	if _, open := surfaceOf[*uirebuild.Surface](m); !open {
+		t.Fatal("a refused install path closed the card")
+	}
+	if paths, err := m.rebuildInstallPaths(); err == nil || len(paths) != 0 {
+		t.Fatalf("paths %v, err %v", paths, err)
+	}
+}

@@ -75,6 +75,9 @@ type workspace struct {
 	// rebuildCheckout is the rebuild_checkout setting as the last pass read
 	// it; the Rebuild chip and key act only while it names a directory.
 	rebuildCheckout string
+	// rebuildInstalls is the rebuild_install_paths setting as the last pass
+	// read it, raw: the executables a Rebuild installs to besides this one.
+	rebuildInstalls string
 	// behind is how many commits the fetched origin/main is ahead of this
 	// build, zero when level or unknown; behindReading is set while a read
 	// is out so a slow checkout is never asked twice.
@@ -151,7 +154,7 @@ func pollMessage(result execution.Result) tea.Msg {
 	}
 	s := result.Snapshot
 	return refreshMsg{sessions: s.Sessions, listedAt: s.ListedAt, groups: s.Groups, groupPaths: s.GroupPaths,
-		groupWorktrees: s.GroupWorktrees, groupBases: s.GroupBases, groupEnvs: s.GroupEnvs, envProfiles: s.EnvProfiles, envKeys: s.EnvKeys, botProfiles: s.BotProfiles, usageReadings: s.UsageReadings, sessionUsage: s.SessionUsage, rebuildCheckout: s.RebuildCheckout, archivedGroups: s.ArchivedGroups, snap: s.Snap, snapOK: s.SnapOK,
+		groupWorktrees: s.GroupWorktrees, groupBases: s.GroupBases, groupEnvs: s.GroupEnvs, envProfiles: s.EnvProfiles, envKeys: s.EnvKeys, botProfiles: s.BotProfiles, usageReadings: s.UsageReadings, sessionUsage: s.SessionUsage, rebuildCheckout: s.RebuildCheckout, rebuildInstalls: s.RebuildInstalls, archivedGroups: s.ArchivedGroups, snap: s.Snap, snapOK: s.SnapOK,
 		proc: s.Proc, procFor: s.ProcFor, preview: s.Preview, agents: agentStats{count: s.Agents.Count, cpu: s.Agents.CPU, ram: s.Agents.RAM, rss: s.Agents.RSS},
 		queuedMessages: s.QueuedMessages, paneLines: s.PaneLines, panePrompts: s.PanePrompts, panes: s.Panes,
 		tmuxSocket: s.TmuxSocket, leadingManager: s.LeadingManager, focusID: s.FocusID, turnsEnded: s.TurnsEnded, followWarning: s.FollowWarning,
@@ -207,6 +210,9 @@ type refreshMsg struct {
 	usageReadings   []store.UsageReading
 	sessionUsage    []store.SessionUsage
 	rebuildCheckout string
+	// rebuildInstalls is the rebuild_install_paths setting as the last pass
+	// read it, raw: the executables a Rebuild installs to besides this one.
+	rebuildInstalls string
 	snap            sysstat.Snapshot
 	snapOK          bool
 	proc            sysstat.ProcStat
@@ -394,6 +400,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 				m.workspace.sessionUsage[u.SessionID] = u
 			}
 			m.workspace.rebuildCheckout = msg.rebuildCheckout
+			m.workspace.rebuildInstalls = msg.rebuildInstalls
 		}
 		m.endAfterTurns(msg.turnsEnded)
 		m.workspace.tmuxSocket = msg.tmuxSocket

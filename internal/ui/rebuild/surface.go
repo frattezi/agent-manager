@@ -52,20 +52,24 @@ type Surface struct {
 	checkout string
 	// outgoing is the version running now, which the build archives.
 	outgoing string
-	stage    stage
-	source   Source
-	preview  Preview
-	err      error
-	journal  *Journal
-	cancel   context.CancelFunc
+	// copies is how many further executables the build is installed to,
+	// which decides whether the card has a copies phase.
+	copies  int
+	stage   stage
+	source  Source
+	preview Preview
+	err     error
+	journal *Journal
+	cancel  context.CancelFunc
 	// installed is set once the Rebuild installed, when the root restarts.
 	installed bool
 }
 
-// New opens the card on the checkout and the version running now. The root
-// queues the fetch that fills it.
-func New(root Root, gen uint64, checkout, outgoing string) *Surface {
-	return &Surface{root: root, gen: gen, checkout: checkout, outgoing: outgoing}
+// New opens the card on the checkout and the version running now. copies is
+// how many executables the build is installed to besides the one running.
+// The root queues the fetch that fills it.
+func New(root Root, gen uint64, checkout, outgoing string, copies int) *Surface {
+	return &Surface{root: root, gen: gen, checkout: checkout, outgoing: outgoing, copies: copies}
 }
 
 func (s *Surface) Gen() uint64 { return s.gen }
@@ -155,7 +159,7 @@ func (s *Surface) Key(h surface.Host, msg tea.KeyMsg) (bool, tea.Cmd) {
 // start runs the Rebuild with a journal of its own, so a retry begins clean.
 func (s *Surface) start() tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
-	s.cancel, s.journal, s.stage, s.err = cancel, &Journal{Source: s.source}, running, nil
+	s.cancel, s.journal, s.stage, s.err = cancel, &Journal{Source: s.source, Copies: s.copies > 0}, running, nil
 	cmd := s.root.Start(RunRequest{Gen: s.gen, Checkout: s.checkout, Source: s.source, Context: ctx, Journal: s.journal})
 	return tea.Batch(cmd, Tick(s.gen))
 }
