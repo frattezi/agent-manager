@@ -76,6 +76,15 @@ func (h *History) Step(older bool, current string) (string, bool) {
 	return h.rows[next].Text, true
 }
 
+// Land puts the walk on rows[row], as a step onto it would. The draft kept
+// is the one the walk began from, else current.
+func (h *History) Land(row int, current string) {
+	if !h.walk {
+		h.draft, h.walk = current, true
+	}
+	h.pos, h.atDraft = row, false
+}
+
 // Preload marks the read as asked for without a step waiting on it.
 func (h *History) Preload() { h.asked = true }
 

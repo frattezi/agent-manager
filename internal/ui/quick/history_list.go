@@ -49,8 +49,8 @@ func (l *HistoryList) matches() []int {
 	return out
 }
 
-// key returns the text to recall when enter picked an entry.
-func (l *HistoryList) key(msg tea.KeyMsg) (cmd tea.Cmd, text string, picked bool) {
+// key returns the row to recall when enter picked an entry.
+func (l *HistoryList) key(msg tea.KeyMsg) (cmd tea.Cmd, row int, picked bool) {
 	switch msg.String() {
 	case "esc", HistoryKey:
 		l.close()
@@ -59,28 +59,29 @@ func (l *HistoryList) key(msg tea.KeyMsg) (cmd tea.Cmd, text string, picked bool
 	case "down":
 		l.cursor = min(l.cursor+1, max(len(l.matches())-1, 0))
 	case "enter":
-		text, picked = l.pick()
+		row, picked = l.pick()
 	default:
 		l.filter, cmd = l.filter.Update(msg)
 		l.cursor = 0
 	}
-	return cmd, text, picked
+	return cmd, row, picked
 }
 
-func (l *HistoryList) pick() (string, bool) {
+// pick closes the list and returns the index of the picked row.
+func (l *HistoryList) pick() (int, bool) {
 	matches := l.matches()
 	if l.loading || len(matches) == 0 {
-		return "", false
+		return 0, false
 	}
-	text := l.rows[matches[min(l.cursor, len(matches)-1)]].Text
+	row := matches[min(l.cursor, len(matches)-1)]
 	l.close()
-	return text, true
+	return row, true
 }
 
-func (l *HistoryList) click(line int) (string, bool) {
+func (l *HistoryList) click(line int) (int, bool) {
 	cursor, ok := l.lines.At(line)
 	if !ok {
-		return "", false
+		return 0, false
 	}
 	l.cursor = cursor
 	return l.pick()
