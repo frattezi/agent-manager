@@ -146,3 +146,51 @@ func TestQuickPromptHistoryEmptyDoesNothing(t *testing.T) {
 		t.Fatalf("prompt is %q", got)
 	}
 }
+
+func TestQuickPromptHistoryPickMovesTheWalk(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	createSession(t, m, "target", t.TempDir(), "")
+	m.selectSessionRow(t, "target")
+	for _, text := range []string{"first", "second", "third"} {
+		if err := m.services.store.RecordPrompt(text, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.openQuickMode()
+	m.quick().Input.SetValue("my draft")
+	press := func(msg tea.KeyMsg) {
+		t.Helper()
+		_, cmd := m.handleQuickKey(msg)
+		if cmd != nil {
+			m.applyTestMsg(t, cmd())
+		}
+	}
+	want := func(text string) {
+		t.Helper()
+		if got := m.quick().Input.Value(); got != text {
+			t.Fatalf("prompt is %q, want %q", got, text)
+		}
+	}
+	pick := func(downs int) {
+		t.Helper()
+		press(tea.KeyMsg{Type: tea.KeyCtrlP})
+		for range downs {
+			press(tea.KeyMsg{Type: tea.KeyDown})
+		}
+		press(tea.KeyMsg{Type: tea.KeyEnter})
+	}
+	pick(2)
+	want("first")
+	press(tea.KeyMsg{Type: tea.KeyShiftUp})
+	want("first")
+	press(tea.KeyMsg{Type: tea.KeyShiftDown})
+	want("second")
+	pick(0)
+	want("third")
+	press(tea.KeyMsg{Type: tea.KeyShiftUp})
+	want("second")
+	press(tea.KeyMsg{Type: tea.KeyShiftDown})
+	press(tea.KeyMsg{Type: tea.KeyShiftDown})
+	want("my draft")
+}

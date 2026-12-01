@@ -169,9 +169,9 @@ func (q *Bar) HandleKey(h Host, msg tea.KeyMsg) (tea.Cmd, Request) {
 		return cmd, savedRequest(pick)
 	}
 	if q.historyList.Open() {
-		cmd, text, picked := q.historyList.key(msg)
+		cmd, row, picked := q.historyList.key(msg)
 		if picked {
-			h.Prompt().Replace(text)
+			q.recall(h, row)
 		}
 		return cmd, Request{}
 	}
@@ -247,6 +247,14 @@ func (q *Bar) openHistoryList() Request {
 		return Request{LoadHistory: true}
 	}
 	return Request{}
+}
+
+// recall puts a picked history row in the prompt and moves the walk onto it.
+func (q *Bar) recall(h Host, row int) {
+	prompt := h.Prompt()
+	text := q.history.rows[row].Text
+	q.history.Land(row, prompt.Text())
+	prompt.Replace(text)
 }
 
 // walkHistory steps the Prompt History. The first walk asks the root for the
@@ -587,8 +595,8 @@ func (q *Bar) Click(h Host, hit Hit) Request {
 		}
 		return q.openHistoryList()
 	case ClickHistory:
-		if text, ok := q.historyList.click(hit.Entry); ok {
-			h.Prompt().Replace(text)
+		if row, ok := q.historyList.click(hit.Entry); ok {
+			q.recall(h, row)
 		}
 	}
 	return Request{}
