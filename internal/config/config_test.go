@@ -769,3 +769,25 @@ func TestWithChoiceAppendsTheOwnersFlagsToEveryLaunchLine(t *testing.T) {
 		}
 	}
 }
+
+func TestClaudeInteractiveLaunchLinesTurnChromeOn(t *testing.T) {
+	cfg, err := Default()
+	if err != nil {
+		t.Fatalf("Default: %v", err)
+	}
+	tool := cfg.Tools["claude"]
+	for name, line := range map[string]string{
+		"command":               tool.Command,
+		"revive_command":        tool.ReviveCommand,
+		"resume_by_id_command":  tool.ResumeByIDCommand,
+		"resume_picker_command": tool.ResumePickerCommand,
+		"fork_command":          tool.ForkCommand,
+	} {
+		if !strings.Contains(" "+line+" ", " --chrome ") {
+			t.Errorf("claude %s = %q, want --chrome", name, line)
+		}
+	}
+	if strings.Contains(tool.CatalogCommand, "--chrome") {
+		t.Errorf("claude catalog_command = %q, want no --chrome", tool.CatalogCommand)
+	}
+}
