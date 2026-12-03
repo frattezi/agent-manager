@@ -1,8 +1,5 @@
 package bots
 
-// CreateHint is how the empty Bots area tells the owner to make a Profile.
-const CreateHint = "agent-manager bots create --name <name> --tool <cli>"
-
 // Facts are the Profile's configuration as the detail column lists it,
 // label first, leaving out the fields it does not set.
 func (p Profile) Facts() [][2]string {

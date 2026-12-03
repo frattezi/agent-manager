@@ -215,16 +215,6 @@ func TestBotsHeaderShowsTheOverviewAtNarrowAndWideWidths(t *testing.T) {
 	}
 }
 
-func TestBotsOverviewWithNoProfilesKeepsTheHint(t *testing.T) {
-	t.Parallel()
-	m := buildModel(t)
-	listBots(t, m, nil, nil)
-	m.rail.Focus(uirail.Selection{Kind: uirail.BotsRow})
-	if text := overviewText(m, 100, 40); !strings.Contains(text, "No Bot Profiles yet") {
-		t.Fatalf("hint lost:\n%s", text)
-	}
-}
-
 func TestProfileRowStillShowsItsOwnDetail(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)

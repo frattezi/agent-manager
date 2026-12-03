@@ -475,12 +475,13 @@ func (m *Model) takeAutoscrollTick(t *testing.T, cmd tea.Cmd) (uirail.AutoScroll
 
 func TestDragRestingOnTheBottomEdgeScrollsTheRail(t *testing.T) {
 	m := tallRail(t)
+	preparedView(m)
+	before := m.layout.displayedRail.Window.Start
 	m, tick, ok := dragToBottomEdge(t, m, "s00")
 	if !ok {
 		t.Fatal("resting on the last rail line should start the scroll")
 	}
 	preparedView(m)
-	before := m.layout.displayedRail.Window.Start
 	for i := 0; i < 3; i++ {
 		updated, _ := m.Update(tick)
 		m = updated.(*Model)

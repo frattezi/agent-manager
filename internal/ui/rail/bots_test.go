@@ -68,8 +68,8 @@ func TestAProfileRowCarriesItsEmojiNameToolAndLiveBots(t *testing.T) {
 			t.Fatalf("frame lacks %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "watch runs") || strings.Contains(text, NoBotProfiles) {
-		t.Fatalf("a folded Profile lists its Bots, or a full area says it is empty:\n%s", text)
+	if strings.Contains(text, "watch runs") {
+		t.Fatalf("a folded Profile lists its Bots:\n%s", text)
 	}
 }
 
@@ -102,22 +102,26 @@ func TestAnUnfoldedProfileListsItsLiveBotsAsSessionRows(t *testing.T) {
 	}
 }
 
-func TestAnEmptyBotsAreaSaysHowToCreateAProfile(t *testing.T) {
+func TestNoBotsSectionWhileNoProfileExists(t *testing.T) {
 	model := New(nil)
 	model.Reconcile(Snapshot{Sessions: []Session{{ID: "work", Name: "work", Status: "idle"}}})
-	text := frameText(model.Render(hostsContext(64, 10), Frame{}))
-	if !strings.Contains(text, "Bots (0)") || !strings.Contains(text, NoBotProfiles) {
-		t.Fatalf("empty area:\n%s", text)
+	if text := frameText(model.Render(hostsContext(64, 10), Frame{})); strings.Contains(text, "Bots") {
+		t.Fatalf("a Bots header with no Profile:\n%s", text)
 	}
 
 	empty := New(nil)
 	empty.Reconcile(Snapshot{})
-	text = frameText(empty.Render(hostsContext(64, 14), Frame{}))
-	if !strings.Contains(text, "no sessions yet") || !strings.Contains(text, NoBotProfiles) {
-		t.Fatalf("an empty rail loses its own empty state or the Bots hint:\n%s", text)
+	text := frameText(empty.Render(hostsContext(64, 14), Frame{}))
+	if !strings.Contains(text, "no sessions yet") || strings.Contains(text, "Bots") {
+		t.Fatalf("an empty rail loses its own empty state or draws Bots:\n%s", text)
 	}
 	if selected, _ := empty.Selected(); selected.Kind != GroupRow {
 		t.Fatalf("an empty rail starts on %+v, not the root", selected)
+	}
+
+	model.Reconcile(botsSnapshot())
+	if text := frameText(model.Render(hostsContext(64, 14), Frame{})); !strings.Contains(text, "Bots (2)") {
+		t.Fatalf("the section does not return with Profiles:\n%s", text)
 	}
 }
 

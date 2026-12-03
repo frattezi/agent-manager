@@ -106,7 +106,7 @@ func (m *Model) botsLegend() (legendSection, bool) {
 	if selection.Kind == uirail.BotProfileRow {
 		pairs = append(pairs, [2]string{m.listGlyph(keybind.SpawnBot), "spawn a Bot"})
 	}
-	if selection.Kind == uirail.BotsRow && len(m.workspace.botProfiles) > 0 {
+	if selection.Kind == uirail.BotsRow {
 		pairs = append(pairs, [2]string{m.listGlyph(keybind.OverviewUp, keybind.OverviewDown), "scroll"})
 	}
 	title := "Bots"
@@ -136,12 +136,6 @@ func (m *Model) botsContentLines(width int) ([]contentLine, bool) {
 		wrap(uitheme.LabelStyle().Render(label) + " " + uitheme.ValueStyle().Render(value))
 	}
 	if selection.Kind == uirail.BotsRow {
-		if len(m.workspace.botProfiles) == 0 {
-			wrap(uitheme.LabelStyle().Render("No Bot Profiles yet. A Profile is a specialized session set up once; create one from a shell:"))
-			lines = append(lines, contentLine{})
-			wrap(uitheme.ValueStyle().Render(uibots.CreateHint))
-			return lines, true
-		}
 		live := 0
 		for _, profile := range m.workspace.botProfiles {
 			live += len(m.liveBots(profile.ID))

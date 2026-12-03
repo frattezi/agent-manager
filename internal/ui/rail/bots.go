@@ -19,9 +19,6 @@ type BotProfile struct {
 	Tool  string
 }
 
-// NoBotProfiles is what the empty Bots section says under its header.
-const NoBotProfiles = "none yet · agent-manager bots"
-
 // BotsFold is the Bots section's fold, saved the way RunsFold is.
 var BotsFold = HostFold{Path: "bots"}
 
@@ -99,11 +96,11 @@ func (m Model) listedBots() []listedBot {
 }
 
 // botRows is the Bots section: a header, one row per listed Profile and,
-// under an unfolded one, its live Bots. With no Profile stored the header
-// stays, saying how to make one; the archived view and a search or filter
-// that keeps nothing have no section.
+// under an unfolded one, its live Bots. With no Profile stored, in the
+// archived view, and for a search or filter that keeps nothing there is no
+// section.
 func (m Model) botRows() []treeRow {
-	if m.showArchived {
+	if m.showArchived || len(m.snapshot.Bots) == 0 {
 		return nil
 	}
 	listed := m.listedBots()
@@ -124,12 +121,6 @@ func (m Model) botRows() []treeRow {
 		}
 	}
 	return rows
-}
-
-// botsHinted reports whether the Bots header carries the line saying how to
-// make a Profile.
-func (m Model) botsHinted() bool {
-	return len(m.snapshot.Bots) == 0 && !m.hostFolds[BotsFold]
 }
 
 // liveBots are the listed Bots under a Profile, folded or not.
@@ -179,15 +170,6 @@ func (r renderer) renderBotsHeader(selected bool, width int, pad, background str
 	count := "(" + strconv.Itoa(len(r.model.listedBots())) + ")"
 	head := pad + r.palette.subtle.Render(marker) + " " + style.Render("Bots") + " " + r.palette.subtle.Render(count)
 	text := paint(head, width, background)
-	if r.model.botsHinted() {
-		full := width
-		if !r.ctx.MouseDisabled {
-			full += menuButtonWidth
-		}
-		indent := pad + "  "
-		hint := ansi.Truncate(NoBotProfiles, max(full-ansi.StringWidth(indent)-1, 0), "…")
-		text += "\n" + paint(indent+r.palette.muted.Render(hint), full, background)
-	}
 	return renderedTreeRow{text: text, handleX: -1, foldX: ansi.StringWidth(pad)}
 }
 
