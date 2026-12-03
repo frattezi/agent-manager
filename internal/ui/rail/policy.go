@@ -401,14 +401,11 @@ func filterSelectionDecision(previous Selection, previousOK bool, current Select
 }
 
 func (m *Model) toggleCollapse() Decision {
-	if m.showArchived {
-		return Decision{Consumed: true}
-	}
 	row, ok := m.row()
-	if !ok {
+	if !ok || m.showArchived && row.kind != OlderArchivedRow {
 		return Decision{Consumed: true}
 	}
-	if row.kind != RunsRow && row.kind != AutomationsRow && row.kind != AutomationRow && row.kind != BotsRow && row.kind != BotProfileRow && row.kind != PullRequestsRow && row.kind != PRProjectRow && !row.isFoot() && row.host == "" && row.foldPath() == "" {
+	if row.kind != RunsRow && row.kind != AutomationsRow && row.kind != AutomationRow && row.kind != BotsRow && row.kind != BotProfileRow && row.kind != PullRequestsRow && row.kind != PRProjectRow && row.kind != OlderArchivedRow && !row.isFoot() && row.host == "" && row.foldPath() == "" {
 		return Decision{Consumed: true}
 	}
 	m.setRowFolded(row, !m.rowFolded(row))

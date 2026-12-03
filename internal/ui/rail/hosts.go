@@ -74,6 +74,8 @@ var AutomationsFold = HostFold{Path: "automations"}
 
 func (m Model) rowFolded(row treeRow) bool {
 	switch row.kind {
+	case OlderArchivedRow:
+		return !m.olderOpen
 	case RunsRow:
 		return m.hostFolds[RunsFold]
 	case AutomationsRow:
@@ -98,6 +100,9 @@ func (m Model) rowFolded(row treeRow) bool {
 
 func (m *Model) setRowFolded(row treeRow, folded bool) {
 	switch row.kind {
+	case OlderArchivedRow:
+		m.olderOpen = !folded
+		return
 	case RunsRow:
 		m.hostFolds[RunsFold] = folded
 		return
@@ -216,6 +221,8 @@ func (m *Model) RestoreHostFolds(folds []HostFold) {
 
 func (m Model) SelectionCollapsed(selection Selection) bool {
 	switch selection.Kind {
+	case OlderArchivedRow:
+		return !m.olderOpen
 	case RunsRow:
 		return m.hostFolds[RunsFold]
 	case AutomationsRow:

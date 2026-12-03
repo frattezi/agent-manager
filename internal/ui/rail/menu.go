@@ -40,6 +40,8 @@ func (m *Model) openMenu(selection Selection, x, y int, held bool) Decision {
 		title = "Pull Requests"
 	case PRProjectRow:
 		title = row.project.Name
+	case OlderArchivedRow:
+		title = "Older archived"
 	case PullRequestRow:
 		title = "#" + strconv.Itoa(row.pr.Number) + " " + row.pr.Title
 	}
@@ -68,7 +70,7 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 		return m.runsHeaderMenuItems()
 	}
 	switch row.kind {
-	case PullRequestsRow, PRProjectRow:
+	case PullRequestsRow, PRProjectRow, OlderArchivedRow:
 		return pullRequestsHeaderMenuItems(m.rowFolded(row))
 	case PullRequestRow:
 		return m.pullRequestMenuItems()

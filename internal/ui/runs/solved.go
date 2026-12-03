@@ -73,6 +73,23 @@ func Solved(dir string) map[string]bool {
 	return sidecarIDs(dir, solvedSuffix)
 }
 
+// PruneSolved removes the solved marks whose Run record is gone and returns
+// the ids it kept. A Run's record is its `<id>.json`; the caller passes the
+// ids Load read, so an unreadable registry prunes nothing.
+func PruneSolved(dir string, records []Record) map[string]bool {
+	solved := Solved(dir)
+	known := make(map[string]bool, len(records))
+	for _, record := range records {
+		known[record.ID] = true
+	}
+	for id := range solved {
+		if !known[id] && os.Remove(SolvedPath(dir, id)) == nil {
+			delete(solved, id)
+		}
+	}
+	return solved
+}
+
 func sidecarIDs(dir, suffix string) map[string]bool {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
