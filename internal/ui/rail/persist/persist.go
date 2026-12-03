@@ -40,7 +40,11 @@ type Labels interface {
 func Load(st Store) uirail.Model {
 	rail := uirail.New(Collapsed(st))
 	raw, err := st.Setting(HostCollapsedSetting)
-	if err != nil || raw == "" {
+	if err != nil {
+		return rail
+	}
+	if raw == "" {
+		rail.RestoreHostFolds([]uirail.HostFold{uirail.ComputerFold})
 		return rail
 	}
 	var folds []uirail.HostFold

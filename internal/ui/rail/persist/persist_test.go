@@ -89,3 +89,16 @@ func TestSavedRunsFoldComesBackWithoutTouchingAGroupNamedRuns(t *testing.T) {
 		t.Fatal("the Runs fold folded a local group named like it")
 	}
 }
+
+func TestComputerUsageStartsFoldedOnAFreshStoreOnly(t *testing.T) {
+	st := openStore(t)
+	if !Load(st).ComputerFolded() {
+		t.Fatal("a fresh store should start Computer usage folded")
+	}
+	if err := SaveFolds(st, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if Load(st).ComputerFolded() {
+		t.Fatal("a stored choice of unfolded should win")
+	}
+}
