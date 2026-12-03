@@ -30,7 +30,7 @@ func TestRunsSectionFollowsTheSessions(t *testing.T) {
 	for _, row := range model.Rows() {
 		got = append(got, row.Kind)
 	}
-	want := []rail.RowKind{rail.GroupRow, rail.SessionRow, rail.RunsRow, rail.RunRow, rail.RunRow, rail.BotsRow}
+	want := []rail.RowKind{rail.GroupRow, rail.SessionRow, rail.RunsRow, rail.RunRow, rail.RunRow}
 	if len(got) != len(want) {
 		t.Fatalf("kinds = %v, want %v", got, want)
 	}
@@ -422,8 +422,8 @@ func TestClickingTheRunsFoldMarkTogglesTheFold(t *testing.T) {
 	model.Reconcile(runsSnapshot())
 	frame := model.Render(renderContext(48, 8), rail.Frame{})
 	x, ok := frame.Folds["runs"]
-	if !ok || len(frame.Folds) != 2 {
-		t.Fatalf("fold marks = %v; want the Runs and Bots headers'", frame.Folds)
+	if !ok || len(frame.Folds) != 1 {
+		t.Fatalf("fold marks = %v; want the Runs header's", frame.Folds)
 	}
 	for _, line := range frame.Lines {
 		if line.HitOK && line.Hit.Kind == rail.RunsRow {

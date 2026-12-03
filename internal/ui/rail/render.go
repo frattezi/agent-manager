@@ -212,7 +212,7 @@ func (r *renderer) entryLines(height int) []Line {
 }
 
 func (r renderer) entryHeight(row treeRow) int {
-	if row.kind == AutomationRow || row.kind == BotsRow && r.model.botsHinted() {
+	if row.kind == AutomationRow {
 		return 2
 	}
 	if row.kind != SessionRow || !r.ctx.ComfortableRows {

@@ -8,7 +8,6 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
-	uibots "github.com/YoanWai/agent-manager/internal/ui/bots"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -79,15 +78,11 @@ func TestAProfileDetailShowsItsConfigurationAndLiveBots(t *testing.T) {
 	}
 }
 
-func TestAnEmptyBotsAreaSaysHowToCreateAProfile(t *testing.T) {
+func TestNoBotsHeaderWithoutProfiles(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
 	listBots(t, m, nil, []store.Session{{ID: "plain", Name: "plain", Tool: "claude", Cwd: "/tmp", Status: status.Idle}})
-	text := botsDetail(t, m, uirail.Selection{Kind: uirail.BotsRow})
-	if !strings.Contains(text, "No Bot Profiles yet") || !strings.Contains(text, uibots.CreateHint) {
-		t.Fatalf("empty Bots detail:\n%s", text)
-	}
-	if view := ansi.Strip(preparedView(m)); !strings.Contains(view, "Bots (0)") {
-		t.Fatalf("the rail lacks the empty Bots area:\n%s", view)
+	if view := ansi.Strip(preparedView(m)); strings.Contains(view, "Bots") {
+		t.Fatalf("the rail draws Bots with no Profile:\n%s", view)
 	}
 }
