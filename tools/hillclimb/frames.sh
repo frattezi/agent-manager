@@ -13,7 +13,7 @@ shot() { sleep 1; tmux -L outer capture-pane -p -e -t cap > "$out/$1.ansi"; tmux
 scene() { # width name
   tmux -L outer new-session -d -s cap -x "$1" -y 40 "$root/bin/agent-manager"
   sleep 4; shot "$2-root"
-  tmux -L outer send-keys -t cap w; sleep 1; tmux -L outer send-keys -t cap Down; shot "$2-run-failed"
+  tmux -L outer send-keys -t cap w; sleep 1; tmux -L outer send-keys -t cap Down Down; shot "$2-run-failed"
   tmux -L outer send-keys -t cap Down Down; shot "$2-run-asks"
   tmux -L outer send-keys -t cap w; sleep 1; shot "$2-all"
   tmux -L outer kill-session -t cap
