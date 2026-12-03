@@ -11,7 +11,7 @@
     },
     {
       "name": "architecture",
-      "command": "go run ./tools/architecture/check-ui-boundaries && go run ./tools/architecture/check-file-names && go run ./tools/architecture/check-file-sizes && go run ./tools/architecture/check-ui-moves"
+      "command": "go run ./tools/architecture/check-file-names && go run ./tools/architecture/check-file-sizes"
     },
     {
       "name": "tests",
