@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/git"
-	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
@@ -60,7 +59,7 @@ func TestRunsLoadListsRunsAfterTheSessionTree(t *testing.T) {
 			kinds = append(kinds, row.Kind)
 		}
 	}
-	if n := len(kinds); n < 3 || kinds[n-3] != uirail.RunsRow || kinds[n-2] != uirail.RunRow || kinds[n-1] != uirail.RunRow {
+	if n := len(kinds); n < 5 || kinds[n-5] != uirail.RunsRow || kinds[n-4] != uirail.RunStageRow || kinds[n-3] != uirail.RunRow || kinds[n-2] != uirail.RunStageRow || kinds[n-1] != uirail.RunRow {
 		t.Fatalf("rows = %v; want the Runs header and both Runs last", kinds)
 	}
 }
@@ -461,7 +460,7 @@ func TestEnterFoldsTheRunsSectionAndTheFoldSurvivesARestart(t *testing.T) {
 	loadRuns(t, m, finishedRuns())
 	m.rail.Focus(uirail.Selection{Kind: uirail.RunsRow})
 	legend, _ := m.runLegend()
-	if !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Open), "fold"}) {
+	if legend.Primary[1] != "folds the Runs" {
 		t.Fatalf("open header legend = %+v", legend)
 	}
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -475,7 +474,7 @@ func TestEnterFoldsTheRunsSectionAndTheFoldSurvivesARestart(t *testing.T) {
 		t.Fatalf("folded header lost its counts:\n%s", view)
 	}
 	legend, _ = m.runLegend()
-	if !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Open), "unfold"}) || !slices.Contains(legend.Pairs, [2]string{"click ▸", "unfold"}) ||
+	if legend.Primary[1] != "unfolds the Runs" || !slices.Contains(legend.Pairs, [2]string{"click ▸", "unfold"}) ||
 		!slices.Contains(legend.Pairs, [2]string{"H", "show finished"}) {
 		t.Fatalf("folded header legend = %+v", legend)
 	}

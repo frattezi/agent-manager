@@ -1,6 +1,7 @@
 package rail_test
 
 import (
+	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	"slices"
 	"strings"
 	"testing"
@@ -17,8 +18,8 @@ func runsSnapshot() rail.Snapshot {
 	return rail.Snapshot{
 		Sessions: []rail.Session{{ID: "one", Name: "one"}},
 		Runs: []rail.Run{
-			{ID: "r1", Ticket: "jira:ABC-1", Status: "needs-human", Branch: "fractory/abc-1"},
-			{ID: "r2", Ticket: "github:o/r#2", Status: "done", Branch: "fractory/r-2"},
+			{ID: "r1", Ticket: "jira:ABC-1", Status: "needs-human", Stage: runs.StageNeedsYou, Branch: "fractory/abc-1"},
+			{ID: "r2", Ticket: "github:o/r#2", Status: "running", Stage: runs.StageRunning, Branch: "fractory/r-2"},
 		},
 	}
 }
@@ -30,7 +31,7 @@ func TestRunsSectionFollowsTheSessions(t *testing.T) {
 	for _, row := range model.Rows() {
 		got = append(got, row.Kind)
 	}
-	want := []rail.RowKind{rail.GroupRow, rail.SessionRow, rail.RunsRow, rail.RunRow, rail.RunRow}
+	want := []rail.RowKind{rail.GroupRow, rail.SessionRow, rail.RunsRow, rail.RunStageRow, rail.RunRow, rail.RunStageRow, rail.RunRow}
 	if len(got) != len(want) {
 		t.Fatalf("kinds = %v, want %v", got, want)
 	}
@@ -97,7 +98,7 @@ func TestRunRowsPaintTicketAndStatus(t *testing.T) {
 	for _, line := range frame.Lines {
 		text += ansi.Strip(line.Text) + "\n"
 	}
-	for _, want := range []string{"Runs", "jira:ABC-1", "needs-human", "github:o/r#2", "done"} {
+	for _, want := range []string{"Runs", "jira:ABC-1", "needs-human", "github:o/r#2", "running"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("frame lacks %q:\n%s", want, text)
 		}
@@ -107,9 +108,9 @@ func TestRunRowsPaintTicketAndStatus(t *testing.T) {
 func TestRunRowsPaintTheModeBadge(t *testing.T) {
 	model := rail.New(nil)
 	model.Reconcile(rail.Snapshot{Runs: []rail.Run{
-		{ID: "w", Ticket: "jira:W-1", Status: "done", Mode: "work"},
-		{ID: "p", Ticket: "jira:P-1", Status: "done", Mode: "personal"},
-		{ID: "u", Ticket: "jira:U-1", Status: "done"},
+		{ID: "w", Ticket: "jira:W-1", Status: "done", Stage: runs.StageRunning, Mode: "work"},
+		{ID: "p", Ticket: "jira:P-1", Status: "done", Stage: runs.StageRunning, Mode: "personal"},
+		{ID: "u", Ticket: "jira:U-1", Status: "done", Stage: runs.StageRunning},
 	}})
 	frame := model.Render(renderContext(48, 8), rail.Frame{})
 	got := map[string]string{}
@@ -133,9 +134,9 @@ func TestRunRowsPaintTheModeBadge(t *testing.T) {
 
 func TestRunRowsPaintTheRerunMarkerPerGlyphMode(t *testing.T) {
 	snapshot := rail.Snapshot{Runs: []rail.Run{
-		{ID: "a", Ticket: "jira:A-1", Status: "failed", Reruns: 2},
-		{ID: "b", Ticket: "jira:B-1", Status: "failed", RerunPending: true},
-		{ID: "c", Ticket: "jira:C-1", Status: "failed"},
+		{ID: "a", Ticket: "jira:A-1", Status: "failed", Stage: runs.StageFailed, Reruns: 2},
+		{ID: "b", Ticket: "jira:B-1", Status: "failed", Stage: runs.StageFailed, RerunPending: true},
+		{ID: "c", Ticket: "jira:C-1", Status: "failed", Stage: runs.StageFailed},
 	}}
 	rowFor := func(mode presentation.GlyphMode, ticket string) string {
 		model := rail.New(nil)
@@ -422,8 +423,8 @@ func TestClickingTheRunsFoldMarkTogglesTheFold(t *testing.T) {
 	model.Reconcile(runsSnapshot())
 	frame := model.Render(renderContext(48, 8), rail.Frame{})
 	x, ok := frame.Folds["runs"]
-	if !ok || len(frame.Folds) != 1 {
-		t.Fatalf("fold marks = %v; want the Runs header's", frame.Folds)
+	if !ok || len(frame.Folds) != 3 {
+		t.Fatalf("fold marks = %v; want the Runs header and two stage headings'", frame.Folds)
 	}
 	for _, line := range frame.Lines {
 		if line.HitOK && line.Hit.Kind == rail.RunsRow {

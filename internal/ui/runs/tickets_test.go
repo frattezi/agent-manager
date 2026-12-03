@@ -56,7 +56,7 @@ func TestTicketsPendingUntilTheRerunRunExists(t *testing.T) {
 	}
 }
 
-func TestListedHidesOnlyDoneTicketsThatWereCleanedUp(t *testing.T) {
+func TestFinishedIsOnlyADoneTicketThatWasCleanedUp(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	cleaned := func(r Record) Record { r.CleanedAt = t0.Add(time.Hour); return r }
 	list := []Record{
@@ -71,20 +71,14 @@ func TestListedHidesOnlyDoneTicketsThatWereCleanedUp(t *testing.T) {
 		run("x2", "jira:X", "jira:X:ci:x", StatusRunning, t0.Add(time.Minute)),
 	}
 	tickets := Tickets(list, nil, nil)
-	refs := func(tickets []Ticket) []string {
-		var out []string
-		for _, ticket := range tickets {
-			out = append(out, ticket.Ref)
+	var finished []string
+	for _, ticket := range tickets {
+		if ticket.Finished() {
+			finished = append(finished, ticket.Ref)
 		}
-		return out
 	}
-	listed, finished := Listed(tickets, false)
-	if got, want := refs(listed), []string{"jira:Q", "jira:R", "jira:F", "jira:N", "jira:O", "jira:X"}; !slices.Equal(got, want) || finished != 1 {
-		t.Fatalf("hidden: listed %v finished %d; want %v and 1", got, finished, want)
-	}
-	listed, finished = Listed(tickets, true)
-	if got, want := refs(listed), refs(tickets); !slices.Equal(got, want) || finished != 1 {
-		t.Fatalf("shown: listed %v finished %d; want %v and 1", got, finished, want)
+	if want := []string{"jira:D"}; !slices.Equal(slices.Sorted(slices.Values(finished)), want) {
+		t.Fatalf("finished = %v, want %v", finished, want)
 	}
 	if len(tickets[6].Runs) != 2 {
 		t.Fatalf("history of jira:X = %d Runs, want both", len(tickets[6].Runs))
@@ -98,12 +92,6 @@ func TestSolvedLatestRunFinishesTheTicketUntilANewerRun(t *testing.T) {
 	tickets := Tickets([]Record{failed}, nil, solved)
 	if !tickets[0].Solved || !tickets[0].Finished() {
 		t.Fatalf("solved=%v finished=%v; want a solved failed Ticket finished", tickets[0].Solved, tickets[0].Finished())
-	}
-	if listed, finished := Listed(tickets, false); len(listed) != 0 || finished != 1 {
-		t.Fatalf("hidden: listed %d finished %d; want 0 and 1", len(listed), finished)
-	}
-	if listed, finished := Listed(tickets, true); len(listed) != 1 || finished != 1 {
-		t.Fatalf("shown: listed %d finished %d; want 1 and 1", len(listed), finished)
 	}
 	newer := run("f2", "jira:A-1", "jira:A-1:ci:f", StatusRunning, t0.Add(time.Minute))
 	tickets = Tickets([]Record{failed, newer}, nil, solved)

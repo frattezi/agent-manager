@@ -28,6 +28,7 @@ import (
 	uieffects "github.com/YoanWai/agent-manager/internal/ui/effects"
 	uifocus "github.com/YoanWai/agent-manager/internal/ui/focus"
 	uigeometry "github.com/YoanWai/agent-manager/internal/ui/geometry"
+	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
 	uiworkspace "github.com/YoanWai/agent-manager/internal/ui/workspace"
 	tea "github.com/charmbracelet/bubbletea"
@@ -346,6 +347,9 @@ func (m *Model) applyTestMsg(t *testing.T, msg tea.Msg) {
 	}
 	if msg == nil {
 		return
+	}
+	if _, ok := msg.(runsLoadedMsg); ok {
+		m.rail.RestoreHostFolds([]uirail.HostFold{{Path: "runs-open:queued"}, {Path: "runs-open:finished"}})
 	}
 	updated, _ := m.Update(msg)
 	*m = *updated.(*Model)

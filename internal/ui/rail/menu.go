@@ -26,6 +26,8 @@ func (m *Model) openMenu(selection Selection, x, y int, held bool) Decision {
 		title = row.run.name()
 	case RunsRow:
 		title = "Runs"
+	case RunStageRow:
+		title = row.stage.Label()
 	case AutomationsRow:
 		title = "Automations"
 	case AutomationRow:
@@ -85,6 +87,9 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 	}
 	if row.kind == RunsRow {
 		return m.runsHeaderMenuItems()
+	}
+	if row.kind == RunStageRow {
+		return menuSections(pullRequestsHeaderMenuItems(m.rowFolded(row)), m.finishedRunsMenuItems())
 	}
 	switch row.kind {
 	case PullRequestsRow, PRProjectRow, OlderArchivedRow:

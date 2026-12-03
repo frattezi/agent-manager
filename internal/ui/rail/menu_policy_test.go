@@ -1,6 +1,7 @@
 package rail
 
 import (
+	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	"slices"
 	"testing"
 
@@ -306,9 +307,11 @@ func TestStepInFollowsTheArrowStepValue(t *testing.T) {
 func TestRunMenuOffersRerunOnlyWhenPossible(t *testing.T) {
 	model := New(nil)
 	model.Reconcile(Snapshot{Runs: []Run{
-		{ID: "f", Ticket: "jira:F-1", Status: "failed", CanRerun: true},
-		{ID: "d", Ticket: "jira:D-1", Status: "done"},
+		{ID: "f", Ticket: "jira:F-1", Status: "failed", Stage: runs.StageFailed, CanRerun: true},
+		{ID: "d", Ticket: "jira:D-1", Status: "done", Stage: runs.StageFinished},
 	}})
+	model.setRunStageFolded(runs.StageFinished, false)
+	model.rebuildRows()
 	items := func(id string) []menuItem {
 		return model.rowMenuItems(model.rows[model.rowIndex(Selection{Kind: RunRow, Run: id}.key())])
 	}
@@ -323,8 +326,8 @@ func TestRunMenuOffersRerunOnlyWhenPossible(t *testing.T) {
 func TestRunMenuMarksAndUnmarksTheTicketSolved(t *testing.T) {
 	model := New(nil)
 	model.Reconcile(Snapshot{Runs: []Run{
-		{ID: "f", Ticket: "jira:F-1", Status: "failed", CanRerun: true},
-		{ID: "s", Ticket: "jira:S-1", Status: "failed", CanRerun: true, Solved: true},
+		{ID: "f", Ticket: "jira:F-1", Status: "failed", Stage: runs.StageFailed, CanRerun: true},
+		{ID: "s", Ticket: "jira:S-1", Status: "failed", Stage: runs.StageFailed, CanRerun: true, Solved: true},
 	}})
 	last := func(id string) menuItem {
 		items := model.rowMenuItems(model.rows[model.rowIndex(Selection{Kind: RunRow, Run: id}.key())])
@@ -343,8 +346,10 @@ func TestRunMenuMarksAndUnmarksTheTicketSolved(t *testing.T) {
 
 func TestRunsMenusOfferTheFinishedToggleWhenThereAreFinished(t *testing.T) {
 	model := New(nil)
-	snapshot := Snapshot{Runs: []Run{{ID: "d", Ticket: "jira:D-1", Status: "done"}}}
+	snapshot := Snapshot{Runs: []Run{{ID: "d", Ticket: "jira:D-1", Status: "done", Stage: runs.StageFinished}}}
 	model.Reconcile(snapshot)
+	model.setRunStageFolded(runs.StageFinished, false)
+	model.rebuildRows()
 	header := func() []menuItem {
 		return model.rowMenuItems(model.rows[model.rowIndex(Selection{Kind: RunsRow}.key())])
 	}
@@ -369,7 +374,7 @@ func TestRunsMenusOfferTheFinishedToggleWhenThereAreFinished(t *testing.T) {
 
 func TestRunsHeaderMenuFoldsAndUnfolds(t *testing.T) {
 	model := New(nil)
-	model.Reconcile(Snapshot{Runs: []Run{{ID: "d", Ticket: "jira:D-1", Status: "done"}}})
+	model.Reconcile(Snapshot{Runs: []Run{{ID: "d", Ticket: "jira:D-1", Status: "done", Stage: runs.StageFinished}}})
 	for _, want := range []struct {
 		label  string
 		folded bool
@@ -388,9 +393,9 @@ func TestRunsHeaderMenuFoldsAndUnfolds(t *testing.T) {
 func TestANeedsHumanRunMenuOffersTheAnswer(t *testing.T) {
 	model := New(nil)
 	model.Reconcile(Snapshot{Runs: []Run{
-		{ID: "asks", Ticket: "jira:A-1", Status: "needs-human", CanAnswer: true, CanRerun: true},
-		{ID: "answered", Ticket: "jira:A-2", Status: "needs-human", CanAnswer: true, Answered: true},
-		{ID: "failed", Ticket: "jira:A-3", Status: "failed", CanRerun: true},
+		{ID: "asks", Ticket: "jira:A-1", Status: "needs-human", Stage: runs.StageNeedsYou, CanAnswer: true, CanRerun: true},
+		{ID: "answered", Ticket: "jira:A-2", Status: "needs-human", Stage: runs.StageNeedsYou, CanAnswer: true, Answered: true},
+		{ID: "failed", Ticket: "jira:A-3", Status: "failed", Stage: runs.StageFailed, CanRerun: true},
 	}})
 	for _, tc := range []struct {
 		id, want string
