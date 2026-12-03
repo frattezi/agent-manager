@@ -191,6 +191,21 @@ One attempt by the factory at a Ticket: it is raised, it works on a branch of it
 ends done, failed, or waiting on a human.
 _Avoid_: Build, job, execution, attempt
 
+**Stage**:
+Where a Ticket stands in the Runs section, read from its latest Run: needs you, failed,
+running, queued or finished. A Ticket has one Stage, and the section lists Tickets by it.
+_Avoid_: Status, state, bucket, column
+
+**Activity**:
+The step a running Run is on, as Fractory wrote it on the Run. The manager draws the name it
+is given and keeps no list of its own.
+_Avoid_: Phase, stage, step name
+
+**Recovery Run**:
+A Run Fractory starts by itself after a failure an agent can fix. Its Ticket stays under
+running while one is possible, and never counts as needing the owner.
+_Avoid_: Retry, re-run, auto-retry
+
 **Project**:
 The repository a Run's work belongs to. One owner has many Projects; neither the owner nor the
 forge is part of a Project's name.
