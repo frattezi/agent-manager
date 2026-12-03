@@ -66,8 +66,12 @@ func runsLoadCmd() tea.Cmd {
 			return runsLoadedMsg{}
 		}
 		// An unreadable registry lists nothing; the next poll tries again.
-		list, _ := runs.Load(dir)
-		return runsLoadedMsg{dir: dir, list: list, requested: runs.Requested(dir), solved: runs.Solved(dir), answers: runs.Answers(dir), host: runs.LoadHost(dir)}
+		list, err := runs.Load(dir)
+		solved := runs.Solved(dir)
+		if err == nil {
+			solved = runs.PruneSolved(dir, list)
+		}
+		return runsLoadedMsg{dir: dir, list: list, requested: runs.Requested(dir), solved: solved, answers: runs.Answers(dir), host: runs.LoadHost(dir)}
 	}
 }
 

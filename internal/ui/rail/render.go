@@ -315,7 +315,7 @@ func (r *renderer) entryRowLines(row treeRow, index int, tone string) []Line {
 	if rendered.handleX >= 0 {
 		r.frame.Handles[row.key()] = 1 + rendered.handleX
 	}
-	if (row.kind == RunsRow || row.kind == AutomationsRow || row.kind == AutomationRow || row.kind == BotsRow || row.kind == BotProfileRow || row.kind == PullRequestsRow || row.kind == PRProjectRow) && !r.ctx.MouseDisabled {
+	if (row.kind == RunsRow || row.kind == AutomationsRow || row.kind == AutomationRow || row.kind == BotsRow || row.kind == BotProfileRow || row.kind == PullRequestsRow || row.kind == PRProjectRow || row.kind == OlderArchivedRow) && !r.ctx.MouseDisabled {
 		r.frame.Folds[row.key()] = 1 + rendered.foldX
 	}
 	var lines []Line
@@ -379,6 +379,8 @@ func (r renderer) renderTreeRow(row treeRow, selected bool, width, index int, ba
 		return r.renderBotsHeader(selected, width, pad, background)
 	case BotProfileRow:
 		return r.renderBotProfile(row, selected, width, pad, guides, background)
+	case OlderArchivedRow:
+		return r.renderOlderArchived(row, selected, width, pad, background)
 	case ConnectionRow:
 		return r.renderConnection(row, selected, width, pad, background)
 	case GroupRow:

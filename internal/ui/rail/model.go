@@ -123,6 +123,9 @@ const (
 	// UsageRow is the AI usage header; it sits over the Computer usage
 	// header at the foot and folds the Logins' Usage Windows.
 	UsageRow
+	// OlderArchivedRow folds the archived Sessions past ArchivedFoldAfter
+	// under one line at the end of a host's archived tree.
+	OlderArchivedRow
 )
 
 // Selection names a row without exposing Rail's cursor or row storage.
@@ -184,6 +187,8 @@ func (s Selection) key() string {
 		return "pc:" + s.PullRequest + "/" + s.Child
 	case ConnectionRow:
 		return "c:" + s.Host
+	case OlderArchivedRow:
+		return "older:" + s.Host
 	case GroupRow:
 		if s.Host != "" {
 			return "rg:" + remote.Ref{Host: s.Host, ID: s.Group}.String()
@@ -252,6 +257,8 @@ type treeRow struct {
 	project PRProject
 	pr      PullRequest
 	child   PRChild
+	// older is the count the OlderArchivedRow folds.
+	older int
 }
 
 func (r treeRow) selection() Selection {
@@ -284,6 +291,8 @@ func (r treeRow) selection() Selection {
 		return Selection{Kind: PRChildRow, Project: r.project.Name, PullRequest: r.pr.URL, Child: r.child.key()}
 	case ConnectionRow:
 		return Selection{Kind: ConnectionRow, Host: r.host}
+	case OlderArchivedRow:
+		return Selection{Kind: OlderArchivedRow, Host: r.host}
 	case GroupRow:
 		return Selection{Kind: GroupRow, Group: r.group, Host: r.host}
 	}
@@ -302,7 +311,7 @@ func (r treeRow) isRoot() bool { return r.kind == GroupRow && r.group == "" && r
 // a Bot Profile over its live Bots.
 func (r treeRow) folds() bool {
 	switch r.kind {
-	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, PullRequestsRow, PRProjectRow, ComputerRow, UsageRow:
+	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, PullRequestsRow, PRProjectRow, ComputerRow, UsageRow, OlderArchivedRow:
 		return true
 	}
 	return false
@@ -326,6 +335,8 @@ type Model struct {
 	listClickKey  string
 	clickFocusKey string
 	showArchived  bool
+	// olderOpen lists the archived Sessions the older-archived row folds.
+	olderOpen bool
 	// showHidden lists the Pull Requests section's hidden pull requests in
 	// place of the followed ones.
 	showHidden      bool
@@ -551,7 +562,7 @@ func (m Model) listed(host string, sessions []Session) []Session {
 func (m Model) eligibleSessions(host string, sessions []Session, archivedGroups map[string]bool) []Session {
 	visible := make([]Session, 0, len(sessions))
 	for _, session := range sessions {
-		if session.Archived == m.showArchived && (m.showArchived || !effectivelyArchived(archivedGroups, session.Group)) {
+		if session.Archived == m.showArchived && (m.showArchived || !effectivelyArchived(archivedGroups, session.Group)) && !m.foldedAway(session) {
 			visible = append(visible, session)
 		}
 	}
@@ -620,6 +631,21 @@ func (m *Model) rebuildRows() {
 	if m.cursor < 0 {
 		m.cursor = 0
 	}
+}
+
+// ArchivedFoldAfter is how long a Session stays archived before the archived
+// view folds it under one line. The store keeps no archive time, so the age
+// is the Session's last status change, which stops once it is archived.
+const ArchivedFoldAfter = 30 * 24 * time.Hour
+
+func (m Model) olderArchived(session Session) bool {
+	return session.Archived && !session.LastStatusAt.IsZero() && time.Since(session.LastStatusAt) > ArchivedFoldAfter
+}
+
+// foldedAway is whether the folded older-archived row hides the Session. A
+// search or filter lists everything it matches, folded or not.
+func (m Model) foldedAway(session Session) bool {
+	return m.showArchived && !m.olderOpen && !m.pruned() && m.olderArchived(session)
 }
 
 func (m Model) pruned() bool {
@@ -736,6 +762,17 @@ func (m Model) treeRows(host string, all []Session, groups []string, archivedGro
 	}
 	for _, root := range children[""] {
 		walk(root, depth)
+	}
+	if m.showArchived && !m.pruned() {
+		older := 0
+		for _, session := range all {
+			if m.olderArchived(session) {
+				older++
+			}
+		}
+		if older > 0 {
+			rows = append(rows, treeRow{kind: OlderArchivedRow, depth: depth, host: host, older: older})
+		}
 	}
 	return rows
 }

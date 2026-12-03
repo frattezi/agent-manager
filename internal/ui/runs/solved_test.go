@@ -58,3 +58,27 @@ func TestSolvedMarkRefusesABadRunID(t *testing.T) {
 		}
 	}
 }
+
+func TestPruneSolvedRemovesOnlyMarksWithoutARunRecord(t *testing.T) {
+	dir := t.TempDir()
+	writeRun(t, dir, "a.json", record("a", "failed", "2026-01-02T00:00:00Z", ""))
+	now := time.Now()
+	for _, id := range []string{"a", "gone"} {
+		if _, err := MarkSolved(dir, id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := PruneSolved(dir, list); len(got) != 1 || !got["a"] {
+		t.Fatalf("kept = %v, want only a", got)
+	}
+	if _, err := os.Stat(SolvedPath(dir, "gone")); !os.IsNotExist(err) {
+		t.Fatalf("orphaned mark still on disk: %v", err)
+	}
+	if _, err := os.Stat(SolvedPath(dir, "a")); err != nil {
+		t.Fatalf("mark with a record was removed: %v", err)
+	}
+}
