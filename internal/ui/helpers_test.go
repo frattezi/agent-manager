@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	uirelease "github.com/YoanWai/agent-manager/internal/ui/notices/release"
+	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uilifecycle "github.com/YoanWai/agent-manager/internal/ui/session/lifecycle"
 	"os"
 	"os/exec"
@@ -28,7 +29,6 @@ import (
 	uieffects "github.com/YoanWai/agent-manager/internal/ui/effects"
 	uifocus "github.com/YoanWai/agent-manager/internal/ui/focus"
 	uigeometry "github.com/YoanWai/agent-manager/internal/ui/geometry"
-	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
 	uiworkspace "github.com/YoanWai/agent-manager/internal/ui/workspace"
 	tea "github.com/charmbracelet/bubbletea"
@@ -349,6 +349,7 @@ func (m *Model) applyTestMsg(t *testing.T, msg tea.Msg) {
 		return
 	}
 	if _, ok := msg.(runsLoadedMsg); ok {
+		// Queued and Finished start folded; the tests reach the rows under them.
 		m.rail.RestoreHostFolds([]uirail.HostFold{{Path: "runs-open:queued"}, {Path: "runs-open:finished"}})
 	}
 	updated, _ := m.Update(msg)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/git"
+	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
@@ -59,8 +60,9 @@ func TestRunsLoadListsRunsAfterTheSessionTree(t *testing.T) {
 			kinds = append(kinds, row.Kind)
 		}
 	}
-	if n := len(kinds); n < 5 || kinds[n-5] != uirail.RunsRow || kinds[n-4] != uirail.RunStageRow || kinds[n-3] != uirail.RunRow || kinds[n-2] != uirail.RunStageRow || kinds[n-1] != uirail.RunRow {
-		t.Fatalf("rows = %v; want the Runs header and both Runs last", kinds)
+	want := []uirail.RowKind{uirail.RunsRow, uirail.RunStageRow, uirail.RunRow, uirail.RunStageRow, uirail.RunRow}
+	if n := len(kinds); n < len(want) || !slices.Equal(kinds[n-len(want):], want) {
+		t.Fatalf("rows = %v; want the Runs header, then a heading over each Run, last", kinds)
 	}
 }
 
@@ -149,7 +151,7 @@ func TestRunLegendNamesTheLogKey(t *testing.T) {
 	loadRuns(t, m, testRuns())
 	selectRun(t, m, "r2")
 	legend, ok := m.runLegend()
-	if !ok || legend.Title != "Run" || legend.Primary[1] != "opens the log" || len(legend.Pairs) != 1 || legend.Pairs[0] != [2]string{".", "mark solved"} {
+	if !ok || legend.Title != "Run" || len(legend.Pairs) != 2 || legend.Pairs[0][1] != "open log" || legend.Pairs[1] != [2]string{".", "mark solved"} {
 		t.Fatalf("legend = %+v, %v", legend, ok)
 	}
 }
@@ -269,8 +271,8 @@ func TestRerunKeyWritesOneRequestAndShowsPending(t *testing.T) {
 	m.applyTestMsg(t, runsLoadedMsg{dir: dir, list: ticketRuns()})
 	selectRun(t, m, "r3")
 	legend, _ := m.runLegend()
-	if legend.Primary[1] != "re-runs it" {
-		t.Fatalf("legend = %+v; want the re-run to lead for a failed Run", legend)
+	if len(legend.Pairs) != 3 || legend.Pairs[1][1] != "re-run" {
+		t.Fatalf("legend = %+v; want the re-run hint for a failed Run", legend)
 	}
 	intent := uirail.Intent{Kind: uirail.Restart, Target: m.railSelection()}
 	if _, taken := m.runIntent(intent); !taken {
@@ -428,7 +430,6 @@ func TestRunsHeaderAndLegendNameTheFinishedTickets(t *testing.T) {
 	if !slices.Contains(legend.Pairs, [2]string{"H", "show finished"}) {
 		t.Fatalf("header legend = %+v", legend)
 	}
-	m.layout.width = 160
 	preparedView(m)
 	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "show finished") {
 		t.Fatalf("footer lacks the hint:\n%s", footer)
@@ -460,7 +461,7 @@ func TestEnterFoldsTheRunsSectionAndTheFoldSurvivesARestart(t *testing.T) {
 	loadRuns(t, m, finishedRuns())
 	m.rail.Focus(uirail.Selection{Kind: uirail.RunsRow})
 	legend, _ := m.runLegend()
-	if legend.Primary[1] != "folds the Runs" {
+	if !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Open), "fold"}) {
 		t.Fatalf("open header legend = %+v", legend)
 	}
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -474,7 +475,7 @@ func TestEnterFoldsTheRunsSectionAndTheFoldSurvivesARestart(t *testing.T) {
 		t.Fatalf("folded header lost its counts:\n%s", view)
 	}
 	legend, _ = m.runLegend()
-	if legend.Primary[1] != "unfolds the Runs" || !slices.Contains(legend.Pairs, [2]string{"click ▸", "unfold"}) ||
+	if !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Open), "unfold"}) || !slices.Contains(legend.Pairs, [2]string{"click ▸", "unfold"}) ||
 		!slices.Contains(legend.Pairs, [2]string{"H", "show finished"}) {
 		t.Fatalf("folded header legend = %+v", legend)
 	}

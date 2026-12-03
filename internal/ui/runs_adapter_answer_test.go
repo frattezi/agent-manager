@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/keybind"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	uianswer "github.com/YoanWai/agent-manager/internal/ui/runs/answer"
@@ -63,7 +64,7 @@ func TestPromptKeyAnswersANeedsHumanRunAndWritesTheFile(t *testing.T) {
 	dir := t.TempDir()
 	m.applyTestMsg(t, runsLoadedMsg{dir: dir, list: testRuns()})
 	selectRun(t, m, "r1")
-	if legend, _ := m.runLegend(); legend.Primary[1] != "answers the question" {
+	if legend, _ := m.runLegend(); !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Prompt), "answer"}) {
 		t.Fatalf("legend = %+v; want the answer key", legend)
 	}
 	if detail := runDetail(m); !strings.Contains(detail, "Which table owns the column?") || !strings.Contains(detail, "answers the question") {
@@ -93,12 +94,12 @@ func TestPromptKeyAnswersANeedsHumanRunAndWritesTheFile(t *testing.T) {
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 		t.Fatalf("dir holds %d files, want only the answer", len(entries))
 	}
-	if m.rail.Focus(uirail.Selection{Kind: uirail.RunRow, Run: "r1"}) {
-		t.Fatal("the answered Run stayed in Needs you")
+	if slices.Contains(listedRuns(m), "r1") {
+		t.Fatal("an answered Run stayed in the list")
 	}
 }
 
-func TestAnAnsweredRunLeavesTheList(t *testing.T) {
+func TestAnAnsweredRunOnDiskIsNotListed(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
 	dir := t.TempDir()
@@ -106,8 +107,8 @@ func TestAnAnsweredRunLeavesTheList(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.applyTestMsg(t, runsLoadCmdFor(dir, testRuns()))
-	if m.rail.Focus(uirail.Selection{Kind: uirail.RunRow, Run: "r1"}) {
-		t.Fatal("an answered needs-human Run is still listed")
+	if got := listedRuns(m); !slices.Equal(got, []string{"r2"}) {
+		t.Fatalf("listed %v; want the answered Run gone and the done Run kept", got)
 	}
 }
 
