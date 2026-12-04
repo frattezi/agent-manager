@@ -17,8 +17,9 @@ func runRowAt(t *testing.T, run rail.Run, width int) string {
 	t.Helper()
 	model := rail.New(nil)
 	model.Reconcile(rail.Snapshot{Runs: []rail.Run{run, {ID: "o", Ticket: "jira:O-1", Status: "queued", Stage: runs.StageRunning, Project: "other"}}})
+	first := string([]rune(run.Title + run.Ticket)[:4])
 	for _, line := range model.Render(renderContext(width, 8), rail.Frame{}).Lines {
-		if text := ansi.Strip(line.Text); strings.Contains(text, "done") {
+		if text := ansi.Strip(line.Text); strings.Contains(text, first) {
 			return strings.TrimRight(text, " ")
 		}
 	}
@@ -29,7 +30,7 @@ func runRowAt(t *testing.T, run rail.Run, width int) string {
 func TestRunRowReadsAsWork(t *testing.T) {
 	run := rail.Run{ID: "r", Ticket: "github:o/r#270", Status: "done", Stage: runs.StageRunning, Mode: "work", Project: "esquerda", Title: "Wire the favicon into the footer", Number: "PR 293"}
 	wide := runRowAt(t, run, 80)
-	for _, want := range []string{"esquerda", "Wire the favicon into the footer", "PR 293", "W done"} {
+	for _, want := range []string{"esquerda", "Wire the favicon into the footer", "PR 293"} {
 		if !strings.Contains(wide, want) {
 			t.Errorf("wide row lacks %q: %q", want, wide)
 		}
@@ -41,8 +42,8 @@ func TestRunRowReadsAsWork(t *testing.T) {
 	if strings.Contains(narrow, "esquerda") {
 		t.Errorf("narrow row keeps the Project: %q", narrow)
 	}
-	if !strings.Contains(narrow, "W done") || !strings.Contains(narrow, "Wire") {
-		t.Errorf("narrow row lost badge, status or Title: %q", narrow)
+	if !strings.Contains(narrow, "Wire") || strings.Contains(narrow, "done") || strings.HasSuffix(narrow, " W") {
+		t.Errorf("narrow row lost its Title or repeats the state: %q", narrow)
 	}
 	if got := ansi.StringWidth(narrow); got > 30 {
 		t.Errorf("narrow row is %d columns: %q", got, narrow)
@@ -52,7 +53,7 @@ func TestRunRowReadsAsWork(t *testing.T) {
 func TestRunRowDropsNumberBeforeTruncatingTitle(t *testing.T) {
 	run := rail.Run{ID: "r", Ticket: "github:o/r#270", Status: "done", Stage: runs.StageRunning, Mode: "work", Title: "A very long title that cannot fit", Number: "#270"}
 	row := runRowAt(t, run, 30)
-	if strings.Contains(row, "#270") || !strings.Contains(row, "…") || !strings.Contains(row, "W done") {
+	if strings.Contains(row, "#270") || !strings.Contains(row, "…") {
 		t.Errorf("row = %q", row)
 	}
 }
@@ -183,8 +184,8 @@ func TestRunRowsSayActivityFailureKindAndRecovering(t *testing.T) {
 		t.Errorf("failed row = %q", got)
 	}
 	failed.Failure = ""
-	if got := row(failed, presentation.GlyphModeAdvanced); !strings.Contains(got, "failed") {
-		t.Errorf("failed row without a kind = %q", got)
+	if got := row(failed, presentation.GlyphModeAdvanced); strings.Contains(got, "failed") {
+		t.Errorf("failed row without a kind repeats its heading = %q", got)
 	}
 	recovering := rail.Run{ID: "c", Ticket: "x", Title: "Ticket", Status: "failed", Stage: runs.StageRunning, Recovering: "recovering 1 of 2"}
 	if got := row(recovering, presentation.GlyphModeAdvanced); !strings.Contains(got, "↻") || !strings.Contains(got, "recovering 1 of 2") {

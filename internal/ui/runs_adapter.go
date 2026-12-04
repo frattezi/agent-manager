@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"github.com/YoanWai/agent-manager/internal/fractoryhome"
 	"maps"
 	"path/filepath"
@@ -26,6 +27,7 @@ import (
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -505,23 +507,34 @@ func (m *Model) runContentLines(width int) ([]contentLine, bool) {
 	if !ok {
 		return nil, false
 	}
-	add := func(label, value string) {
-		if value == "" {
-			return
+	// A Run that needs the owner leads with its title and what to act on; its facts follow, dimmed.
+	valueStyle := uitheme.ValueStyle()
+	needsOwner := run.CanAnswer() || run.Status == runs.StatusFailed
+	if needsOwner {
+		for _, line := range uitheme.SplitLines(ansi.Wrap(run.RunTitle(), inner, "")) {
+			if line != "" {
+				lines = append(lines, contentLine{Text: gutter + uitheme.ValueStyle().Render(line)})
+			}
 		}
-		text := uitheme.LabelStyle().Render(label) + " " + uitheme.ValueStyle().Render(value)
-		for _, line := range uitheme.SplitLines(ansi.Wrap(text, inner, "")) {
-			lines = append(lines, contentLine{Text: gutter + line})
-		}
+		lines = append(lines, m.runActionLines(run, gutter, inner)...)
+		lines = append(lines, contentLine{})
+		valueStyle = uitheme.MutedStyle()
 	}
-	add("Ticket", run.TicketRef)
-	add("Project", run.Project())
-	add("Title", run.RunTitle())
-	add("Status", run.Status)
-	add("Branch", run.Branch)
-	add("PR", run.PRURL)
-	add("Worktree", run.WorktreePath)
-	add("Log", run.LogPath)
+	home := userHome()
+	ticket := run.TicketRef
+	if project := run.Project(); project != "" && !strings.Contains(run.TicketRef, project) {
+		ticket += " (" + project + ")"
+	}
+	identity := []runFact{{label: "Ticket", value: ticket}}
+	if !needsOwner {
+		identity = append(identity, runFact{label: "Title", value: run.RunTitle()})
+	}
+	identity = append(identity,
+		runFact{label: "Branch", value: run.Branch},
+		runFact{label: "PR", value: run.PRURL},
+		runFact{label: "Worktree", value: run.WorktreePath, path: true},
+		runFact{label: "Log", value: run.LogPath, path: true})
+	lines = append(lines, factLines(identity, gutter, inner, valueStyle, home)...)
 	orUnknown := func(value string) string {
 		if value == "" {
 			return runs.Unknown
@@ -529,31 +542,71 @@ func (m *Model) runContentLines(width int) ([]contentLine, bool) {
 		return value
 	}
 	rules := run.Rules()
-	agents := strings.Join(run.Agents, ", ")
 	lines = append(lines, contentLine{})
-	add("Mode", orUnknown(run.EffectiveMode()))
-	add("Flow", orUnknown(run.EffectiveFlow()))
-	add("Agents", orUnknown(agents))
+	lines = append(lines, factLines([]runFact{
+		{label: "Mode", value: orUnknown(run.EffectiveMode())},
+		{label: "Flow", value: orUnknown(run.EffectiveFlow())},
+		{label: "Agents", value: orUnknown(strings.Join(run.Agents, ", "))},
+	}, gutter, inner, valueStyle, home)...)
 	lines = append(lines, contentLine{Text: gutter + uitheme.LabelStyle().Render("Workflow rules")})
-	add("Merge", rules.Merge)
-	add("Ticket Gate", rules.TicketGate)
-	add("Allowed agents", rules.Agents)
-	if question := run.Question(); question != "" {
-		lines = append(lines, contentLine{}, contentLine{Text: gutter + uitheme.WarnStyle().Render("Needs a human")})
-		for _, line := range uitheme.SplitLines(ansi.Wrap(question, inner, "")) {
-			lines = append(lines, contentLine{Text: gutter + line})
-		}
-	}
-	if run.CanAnswer() {
-		lines = append(lines, m.answerLines(run, gutter, inner)...)
-	}
+	lines = append(lines, factLines([]runFact{
+		{label: "Merge", value: rules.Merge},
+		{label: "Ticket Gate", value: rules.TicketGate},
+		{label: "Allowed agents", value: rules.Agents},
+	}, gutter, inner, valueStyle, home)...)
 	if ticket, ok := m.selectedTicket(); ok && len(ticket.Runs) > 1 {
 		lines = append(lines, contentLine{}, contentLine{Text: gutter + uitheme.LabelStyle().Render("Runs of this Ticket, newest first")})
 		for _, past := range ticket.Runs {
-			add(cmp.Or(past.Trigger.Kind, "run")+" "+runClock(past), runResult(past)+" "+past.LogPath)
+			lines = append(lines, factLines([]runFact{{label: cmp.Or(past.Trigger.Kind, "run") + " " + runClock(past), value: runResult(past) + " " + tildePath(past.LogPath, home)}}, gutter, inner, valueStyle, home)...)
 		}
 	}
 	return lines, true
+}
+
+// runActionLines is the lead of a Run that needs the owner: the question and
+// the way to answer it, or the Failure Kind, its summary, the recovery
+// attempts and the keys that re-run or open the log.
+func (m *Model) runActionLines(run runs.Record, gutter string, inner int) []contentLine {
+	var lines []contentLine
+	wrap := func(style lipgloss.Style, text string) {
+		for _, line := range uitheme.SplitLines(ansi.Wrap(text, inner, "")) {
+			lines = append(lines, contentLine{Text: gutter + style.Render(line)})
+		}
+	}
+	if run.CanAnswer() {
+		lines = append(lines, contentLine{Text: gutter + uitheme.WarnStyle().Render("Needs a human")})
+		wrap(uitheme.ValueStyle(), run.Question())
+		return append(lines, m.answerLines(run, gutter, inner)...)
+	}
+	heading := "Failed"
+	if run.Failure != nil && run.Failure.Kind != "" {
+		heading += ": " + run.Failure.Kind
+	}
+	lines = append(lines, contentLine{Text: gutter + uitheme.ErrStyle().Render(heading)})
+	if run.Result != nil && run.Result.Summary != "" {
+		wrap(uitheme.ValueStyle(), run.Result.Summary)
+	}
+	if recovery := run.Failure; recovery != nil && recovery.Recovery != nil {
+		text := fmt.Sprintf("Recovery attempt %d of %d", recovery.Recovery.Attempt, recovery.Recovery.Of)
+		if recovery.Recovery.Spent {
+			text += ", spent"
+		}
+		wrap(uitheme.LabelStyle(), text)
+	}
+	var hints []string
+	for _, hint := range []string{
+		m.listKeyHint(keybind.Restart, "%s re-runs it"),
+		m.listKeyHint(keybind.RunLog, "%s opens the log"),
+	} {
+		if hint != "" {
+			hints = append(hints, hint)
+		}
+	}
+	if len(hints) > 0 {
+		lines = append(lines, contentLine{})
+		wrap(uitheme.LabelStyle(), strings.Join(hints, "  "))
+	}
+	return lines
 }
 
 const runCommentsSavedNotice = "Comments saved; the factory will pick them up on the next tick"

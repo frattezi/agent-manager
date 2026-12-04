@@ -105,37 +105,32 @@ func TestRunRowsPaintTicketAndStatus(t *testing.T) {
 	for _, line := range frame.Lines {
 		text += ansi.Strip(line.Text) + "\n"
 	}
-	for _, want := range []string{"Runs", "jira:ABC-1", "needs-human", "github:o/r#2", "running"} {
+	for _, want := range []string{"Runs", "jira:ABC-1", "github:o/r#2"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("frame lacks %q:\n%s", want, text)
 		}
 	}
 }
 
-func TestRunRowsPaintTheModeBadge(t *testing.T) {
+func TestRunRowsLeaveTheModeBadgeAndStateWordToTheDetail(t *testing.T) {
 	model := rail.New(nil)
 	model.Reconcile(rail.Snapshot{Runs: []rail.Run{
-		{ID: "w", Ticket: "jira:W-1", Status: "done", Stage: runs.StageRunning, Mode: "work"},
-		{ID: "p", Ticket: "jira:P-1", Status: "done", Stage: runs.StageRunning, Mode: "personal"},
-		{ID: "u", Ticket: "jira:U-1", Status: "done", Stage: runs.StageRunning},
+		{ID: "w", Ticket: "jira:W-1", Status: "needs-human", Stage: runs.StageNeedsYou, Mode: "work"},
+		{ID: "p", Ticket: "jira:P-1", Status: "running", Stage: runs.StageRunning, Mode: "personal"},
 	}})
-	frame := model.Render(renderContext(48, 8), rail.Frame{})
-	got := map[string]string{}
-	for _, line := range frame.Lines {
-		text := ansi.Strip(line.Text)
-		for _, ticket := range []string{"W-1", "P-1", "U-1"} {
-			if strings.Contains(text, ticket) {
-				got[ticket] = strings.TrimSpace(text)
-			}
+	seen := 0
+	for _, line := range model.Render(renderContext(48, 10), rail.Frame{}).Lines {
+		text := strings.TrimRight(ansi.Strip(line.Text), " ")
+		if !strings.Contains(text, "W-1") && !strings.Contains(text, "P-1") {
+			continue
+		}
+		seen++
+		if strings.Contains(text, "needs-human") || strings.Contains(text, "running") || strings.HasSuffix(text, " W") || strings.HasSuffix(text, " P") {
+			t.Errorf("row repeats its heading or shows the Mode: %q", text)
 		}
 	}
-	for ticket, badge := range map[string]string{"W-1": "W done", "P-1": "P done"} {
-		if !strings.Contains(got[ticket], badge) {
-			t.Fatalf("row %s = %q; want %q", ticket, got[ticket], badge)
-		}
-	}
-	if strings.Contains(got["U-1"], " done") && strings.ContainsAny(strings.Fields(got["U-1"])[len(strings.Fields(got["U-1"]))-2], "WP") {
-		t.Fatalf("row without a mode shows a badge: %q", got["U-1"])
+	if seen != 2 {
+		t.Fatalf("saw %d rows", seen)
 	}
 }
 

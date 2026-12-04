@@ -11,6 +11,13 @@ const (
 	// MinSplitSide is the narrowest a panel gets on a terminal wide enough
 	// to hold two of them.
 	MinSplitSide = 30
+	// WideSplitFrom is the terminal width from which the unset split grows
+	// with the terminal instead of staying at DefaultSplitRatio.
+	WideSplitFrom = 140
+	// WideSplitRatio and WideSplitMax size the unset split at and above
+	// WideSplitFrom: the share of the width, capped in cells.
+	WideSplitRatio = 0.4
+	WideSplitMax   = 60
 	// SplitHitSlop is how many columns past the panel junction count as the
 	// divider hit target, on top of the junction itself. Wide enough to grab
 	// without hunting, and one-sided on purpose: see OnDivider.
@@ -27,17 +34,30 @@ func ParseRatio(raw string) float64 {
 	return ratio
 }
 
+// UnsetLeft is the sessions panel's width when the owner never resized it:
+// DefaultSplitRatio of the width under WideSplitFrom columns, and from there
+// WideSplitRatio of it, capped at WideSplitMax, so Run titles fit. A step
+// at WideSplitFrom, not an interpolation, keeps the rule one line.
+func UnsetLeft(width int) int {
+	if width < WideSplitFrom {
+		return int(float64(width)*DefaultSplitRatio + 0.5)
+	}
+	return min(int(float64(width)*WideSplitRatio+0.5), WideSplitMax)
+}
+
 // Widths is the body's horizontal split: the sessions panel takes ratio of
 // the width, floored so both sides stay usable when the window is wide
-// enough.
+// enough. A ratio outside (0, 1) is the unset one and takes UnsetLeft; a
+// stored ratio always wins.
 func Widths(ratio float64, width int) (int, int) {
 	if width <= 0 {
 		return 0, 0
 	}
-	if ratio <= 0 || ratio >= 1 {
-		ratio = DefaultSplitRatio
+	left := UnsetLeft(width)
+	if ratio > 0 && ratio < 1 {
+		left = int(float64(width)*ratio + 0.5)
 	}
-	left := ClampSplitLeft(int(float64(width)*ratio+0.5), width)
+	left = ClampSplitLeft(left, width)
 	return left, width - left
 }
 

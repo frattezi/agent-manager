@@ -89,6 +89,11 @@ counterpart in the same number of cells; and it is read out of `GlyphsFor` or
   the name takes the slack, so a narrow terminal loses the facts, not the state.
   Selection is a `Surface` fill with a `Bright` name, never a gutter mark alone.
   A child row is drawn with `├─` / `╰─`, not by indentation alone.
+- **Rail width** (`internal/ui/geometry`). A width the owner set by dragging or
+  resizing is stored as a ratio and always wins. Unset, the rail takes 30% of
+  the terminal under 140 columns, and from 140 columns 40% of it, capped at 60
+  cells, so Run titles and their right-hand fact both fit and the detail column
+  gives up the width. The rule is a step at 140, not an interpolation.
 - **Card** (`internal/ui/surface` and each feature package). Rounded border,
   `Accent` while it has the keyboard; a title that reads as one (`⚙ Settings`,
   `◆ New Session`); one field per line as cursor column, label column, value;
