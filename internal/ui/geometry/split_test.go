@@ -73,3 +73,23 @@ func TestOnDividerReachesRightOnly(t *testing.T) {
 		t.Fatal("past the slop is the workspace's")
 	}
 }
+
+func TestUnsetLeftGrowsFromWideSplitFrom(t *testing.T) {
+	for width, want := range map[int]int{100: 30, 120: 36, 139: 42, 140: 56, 150: 60, 200: 60} {
+		if got := UnsetLeft(width); got != want {
+			t.Fatalf("UnsetLeft(%d) = %d want %d", width, got, want)
+		}
+		if left, _ := Widths(0, width); left != want {
+			t.Fatalf("Widths(0, %d) left = %d want %d", width, left, want)
+		}
+	}
+}
+
+func TestWidthsStoredRatioWinsWhenWide(t *testing.T) {
+	for _, width := range []int{140, 150, 200} {
+		want := int(float64(width)*DefaultSplitRatio + 0.5)
+		if left, _ := Widths(DefaultSplitRatio, width); left != want {
+			t.Fatalf("stored 0.3 at %d = %d want %d", width, left, want)
+		}
+	}
+}

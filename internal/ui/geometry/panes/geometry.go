@@ -102,14 +102,18 @@ type Root interface {
 	ErrorIs(text string) bool
 }
 
-// Load restores the sessions/sidebar ratio, or the default when nothing
-// usable is stored.
+// Load restores the sessions/sidebar ratio, or 0, the unset ratio that
+// geometry.Widths sizes by the terminal, when nothing usable is stored.
 func Load(st Store) float64 {
 	raw, err := st.Setting(uigeometry.SplitRatioSetting)
 	if err != nil {
-		return uigeometry.DefaultSplitRatio
+		return 0
 	}
-	return uigeometry.ParseRatio(raw)
+	ratio, err := strconv.ParseFloat(raw, 64)
+	if err != nil || ratio <= 0 || ratio >= 1 {
+		return 0
+	}
+	return ratio
 }
 
 // RatioText is a ratio as the store keeps it, fixed to four places.

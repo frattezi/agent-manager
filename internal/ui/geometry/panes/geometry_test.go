@@ -81,13 +81,13 @@ func (r *fakeRoot) ErrorIs(text string) bool {
 }
 
 func TestLoadFallsBackForUnreadableOrUnusableRatios(t *testing.T) {
-	if got := Load(&fakeStore{readErr: errors.New("locked")}); got != uigeometry.DefaultSplitRatio {
+	if got := Load(&fakeStore{readErr: errors.New("locked")}); got != 0 {
 		t.Fatalf("unreadable row gave %v, want the default", got)
 	}
 	if got := Load(&fakeStore{settings: map[string]string{uigeometry.SplitRatioSetting: "0.42"}}); got != 0.42 {
 		t.Fatalf("stored ratio gave %v, want 0.42", got)
 	}
-	if got := Load(&fakeStore{settings: map[string]string{uigeometry.SplitRatioSetting: "nope"}}); got != uigeometry.DefaultSplitRatio {
+	if got := Load(&fakeStore{settings: map[string]string{uigeometry.SplitRatioSetting: "nope"}}); got != 0 {
 		t.Fatalf("garbage ratio gave %v, want the default", got)
 	}
 }
