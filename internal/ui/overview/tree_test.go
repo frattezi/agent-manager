@@ -182,9 +182,14 @@ func TestDrawRunningTicketShowsProgressAndLogLine(t *testing.T) {
 			text := ansi.Strip(strings.Join(Draw(progressSample(), width, "W", mode, testPalette).Lines, "\n"))
 			flat := strings.Join(strings.Fields(strings.ReplaceAll(text, "│", " ")), " ")
 			if width == 100 {
-				for _, want := range []string{"11m of 22m", "writing seed.sql", "Postgres or SQLite?"} {
+				for _, want := range []string{"11m", "Postgres or SQLite?"} {
 					if !strings.Contains(flat, want) {
 						t.Errorf("mode %v width %d: lacks %q:\n%s", mode, width, want, text)
+					}
+				}
+				for _, not := range []string{"11m of", "over usual", "writing seed.sql"} {
+					if strings.Contains(flat, not) {
+						t.Errorf("mode %v width %d: has %q:\n%s", mode, width, not, text)
 					}
 				}
 				if strings.Contains(flat, "The spec says both") {
@@ -317,6 +322,60 @@ func TestCriticalPathIsNamedAndMarkedInEveryGlyphSet(t *testing.T) {
 		}
 		if !strings.Contains(text, edge) && !strings.Contains(text, "┗━") && !strings.Contains(text, "`=") {
 			t.Errorf("%v: no critical connector:\n%s", mode, text)
+		}
+	}
+}
+
+func TestRunningRowSaysOverOnlyPastTheUsualTimeAndLogsOnlyWhenSelected(t *testing.T) {
+	o := progressSample()
+	text := func(o Runs) string {
+		return ansi.Strip(strings.Join(Draw(o, 100, "W", presentation.GlyphModeAdvanced, testPalette).Lines, "\n"))
+	}
+	o.Selected = "api\x00o/api#3"
+	if got := text(o); !strings.Contains(got, "writing seed.sql") {
+		t.Errorf("selected running row has no log line:\n%s", got)
+	}
+	o.Selected = "api\x00o/api#4"
+	if got := text(o); strings.Contains(got, "writing seed.sql") {
+		t.Errorf("unselected running row shows its log line:\n%s", got)
+	}
+	o.Projects[0].Usual = 5 * time.Minute
+	if got := text(o); !strings.Contains(got, "11m over usual 5m") {
+		t.Errorf("running row past the usual time does not say so:\n%s", got)
+	}
+}
+
+func queuedSample() Runs {
+	list := []runs.Record{
+		run("1", "o/api#1", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) { r.Title = "Add the schema" }),
+		run("2", "o/api#2", "api", runs.StatusQueued, time.Hour, func(r *runs.Record) {
+			r.Title, r.CreatedAt, r.BlockedBy = "Wire the client", now.Add(-time.Hour), []string{"o/api#1"}
+		}),
+		run("3", "o/api#3", "api", runs.StatusQueued, time.Hour, func(r *runs.Record) {
+			r.Title, r.CreatedAt, r.BlockedBy = "Document it", now.Add(-2*time.Hour), []string{"o/api#1"}
+		}),
+	}
+	return Compute(list, WindowAll, now, nil, nil)
+}
+
+func TestQueuedRowsFoldToOneLineNamingTheNextTicket(t *testing.T) {
+	d := Draw(queuedSample(), 100, "W", presentation.GlyphModeAdvanced, testPalette)
+	text := ansi.Strip(strings.Join(d.Lines, "\n"))
+	if !strings.Contains(text, "2 queued · next #3 Document it") || strings.Contains(text, "Wire the client") {
+		t.Errorf("queued rows are not folded to one line:\n%s", text)
+	}
+	if len(d.Lanes) != 1 || !strings.Contains(ansi.Strip(d.Lines[d.Lanes[0].Row]), "2 queued") {
+		t.Fatalf("lanes = %+v, want the queued line", d.Lanes)
+	}
+	o := queuedSample()
+	o.OpenLanes = map[string]bool{d.Lanes[0].Key: true}
+	open := Draw(o, 100, "W", presentation.GlyphModeAdvanced, testPalette)
+	if got := ansi.Strip(strings.Join(open.Lines, "\n")); !strings.Contains(got, "Wire the client") || !strings.Contains(got, "Document it") {
+		t.Errorf("opened queued fold lacks its rows:\n%s", got)
+	}
+	for _, row := range open.Rows {
+		if row.Ref == "o/api#2" && !strings.Contains(ansi.Strip(open.Lines[row.Row]), "Wire the client") {
+			t.Errorf("row %d is %q, want the Wire the client row", row.Row, ansi.Strip(open.Lines[row.Row]))
 		}
 	}
 }

@@ -76,17 +76,30 @@ func (p painter) project(project Project, folded map[string]bool, open map[strin
 			continue
 		}
 		topicRow := len(rows)
+		var shown []*Node
 		for _, root := range topic.Roots {
-			if root.Finished && !showFinished {
-				continue
+			if !root.Finished || showFinished {
+				shown = append(shown, root)
 			}
-			marks := &marker{project: project.Name, topic: topic.Key}
-			at := len(d.Lines) + len(rows)
+		}
+		shown, queued := splitQueued(shown)
+		marks := &marker{project: project.Name, topic: topic.Key}
+		at := len(d.Lines) + len(rows)
+		base := len(rows)
+		for _, root := range shown {
+			start := len(rows) - base
+			before, beforeLanes := len(marks.rows), len(marks.lanes)
 			rows = append(rows, p.node(root, "    ", "    ", "", project.Usual, showFinished, width, marks)...)
-			for _, row := range marks.rows {
-				row.Row += at
-				d.Rows = append(d.Rows, row)
-			}
+			shift(marks, before, beforeLanes, start)
+		}
+		rows = append(rows, p.queuedFold(queued, "    ", "    ", marks.project+"\x00"+marks.topic, len(rows)-base, width, marks)...)
+		for _, row := range marks.rows {
+			row.Row += at
+			d.Rows = append(d.Rows, row)
+		}
+		for _, lane := range marks.lanes {
+			lane.Row += at
+			d.Lanes = append(d.Lanes, lane)
 		}
 		if easing && len(rows) > topicRow+1 {
 			rows = rows[:topicRow+1]
@@ -150,6 +163,9 @@ func (p painter) heavyEdges() (branch, last string) {
 type marker struct {
 	project, topic string
 	rows           []WorkRow
+	// lanes are the queued folds drawn, at their row relative to the rows
+	// the node returns.
+	lanes []LaneLine
 }
 
 // node draws n as one work row led by lead, then the lines of what it is
@@ -209,7 +225,7 @@ func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, s
 	if len(n.Children) == 0 {
 		more = blank
 	}
-	for _, text := range p.lines(n) {
+	for _, text := range p.lines(n, marks.project+"\x00"+n.Ref == p.selected) {
 		rows = append(rows, fit(rest+more+text, width))
 	}
 	var shown []*Node
@@ -218,19 +234,80 @@ func (p painter) node(n *Node, lead, rest, parent string, usual time.Duration, s
 			shown = append(shown, child)
 		}
 	}
+	shown, queued := splitQueued(shown)
 	for i, child := range shown {
 		piece, heavy, next := branch, heavyBranch, pass
-		if i == len(shown)-1 {
+		if i == len(shown)-1 && len(queued) == 0 {
 			piece, heavy, next = last, heavyLast, blank
 		}
 		if child.Critical {
 			piece = heavy
 		}
-		at, first := len(rows), len(marks.rows)
+		at, first, firstLane := len(rows), len(marks.rows), len(marks.lanes)
 		rows = append(rows, p.node(child, rest+piece, rest+next, n.Ref, usual, showFinished, width, marks)...)
-		for i := first; i < len(marks.rows); i++ {
-			marks.rows[i].Row += at
+		shift(marks, first, firstLane, at)
+	}
+	return append(rows, p.queuedFold(queued, rest+last, rest+blank, marks.project+"\x00"+marks.topic+"\x00"+n.Ref, len(rows), width, marks)...)
+}
+
+// shift moves the rows and folds a node added since first and firstLane down
+// by at.
+func shift(marks *marker, first, firstLane, at int) {
+	for i := first; i < len(marks.rows); i++ {
+		marks.rows[i].Row += at
+	}
+	for i := firstLane; i < len(marks.lanes); i++ {
+		marks.lanes[i].Row += at
+	}
+}
+
+// splitQueued parts the leaves whose Run waits to start from the rest, which
+// keep their order.
+func splitQueued(nodes []*Node) (rest, queued []*Node) {
+	for _, n := range nodes {
+		if n.Run != nil && n.Run.Status == runs.StatusQueued && len(n.Children) == 0 && !n.Join {
+			queued = append(queued, n)
+		} else {
+			rest = append(rest, n)
 		}
+	}
+	return rest, queued
+}
+
+// queuedFold draws Runs that wait to start as one line naming the one that
+// starts next, the way the rail folds its Queued stage. It opens in place, and
+// is a stop of the cursor like a Worktrees lane. at is its row in the rows the
+// caller returns.
+func (p painter) queuedFold(queued []*Node, lead, rest, key string, at, width int, marks *marker) []string {
+	if len(queued) == 0 {
+		return nil
+	}
+	key = "queued\x00" + key
+	open := p.open[key]
+	mark := p.glyphs.GroupClosedGlyph
+	if open {
+		mark = p.glyphs.GroupOpenGlyph
+	}
+	next := queued[0]
+	for _, n := range queued {
+		if created(*n.Run).Before(created(*next.Run)) {
+			next = n
+		}
+	}
+	title := next.Run.RunTitle()
+	if title == "" {
+		title = next.Run.TicketRef
+	}
+	line := lead + p.fg(p.palette.Bright).Render(mark+" "+fmt.Sprintf("%d queued", len(queued))) + p.label(p.sep()+"next "+number(next.Ref)+" "+title)
+	marks.lanes = append(marks.lanes, LaneLine{Row: at, Key: key})
+	rows := []string{fit(line, width)}
+	if !open {
+		return rows
+	}
+	for _, n := range queued {
+		first, firstLane, start := len(marks.rows), len(marks.lanes), len(rows)
+		rows = append(rows, p.node(n, rest+"   ", rest+"   ", "", 0, false, width, marks)...)
+		shift(marks, first, firstLane, at+start)
 	}
 	return rows
 }
@@ -260,8 +337,8 @@ func (p painter) track(stage int) string {
 func (p painter) detail(n *Node, parent string, usual time.Duration) string {
 	if n.Run != nil && n.Run.Status == runs.StatusRunning {
 		text := span(n.Elapsed)
-		if usual > 0 {
-			text += " of " + span(usual)
+		if usual > 0 && n.Elapsed > usual {
+			text += " over usual " + span(usual)
 		}
 		text = p.fg(p.palette.Working).Render(text)
 		if a := n.Run.Activity; a != nil && len(a.Steps) > 0 {
@@ -293,9 +370,10 @@ func (p painter) detail(n *Node, parent string, usual time.Duration) string {
 	return p.fg(p.status(n.Run.Status)).Render(n.Run.Status)
 }
 
-// lines are the lines under a row: the last line of a running Run's log, or the
+// lines are the lines under a row: the last line of a running Run's log when
+// the row is the selected one, or the
 // question of a needs-human Run.
-func (p painter) lines(n *Node) []string {
+func (p painter) lines(n *Node, selected bool) []string {
 	if n.Run == nil {
 		return nil
 	}
@@ -303,7 +381,7 @@ func (p painter) lines(n *Node) []string {
 	case runs.StatusFailed:
 		return p.failureLines(n)
 	case runs.StatusRunning:
-		if n.Run.LogTail != "" {
+		if selected && n.Run.LogTail != "" {
 			return []string{p.label(n.Run.LogTail)}
 		}
 	case runs.StatusNeedsHuman:

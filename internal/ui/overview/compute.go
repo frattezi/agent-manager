@@ -91,6 +91,9 @@ type Runs struct {
 	// Easing holds the Keys of the topics caught between folded and
 	// unfolded: drawn as their topic line and first row, the fold's middle frame.
 	Easing map[string]bool
+	// Selected is the Key of the work row under the Overview's cursor; only
+	// that row shows its running Run's last log line.
+	Selected string
 }
 
 // NoProject names the Runs whose record carries no checkout path.
