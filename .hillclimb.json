@@ -1,5 +1,5 @@
 {
-  "base": "hillclimb/base",
+  "base": "hillclimb/runs-base",
   "candidates": 3,
   "target": 9,
   "plateau": 2,
@@ -11,15 +11,15 @@
     },
     {
       "name": "architecture",
-      "command": "go run ./tools/architecture/check-file-names && go run ./tools/architecture/check-file-sizes"
+      "command": "go run ./tools/architecture/check-file-names && go run ./tools/architecture/check-file-sizes && go run ./tools/architecture/check-ui-boundaries"
     },
     {
       "name": "tests",
-      "command": "mkdir -p /tmp/amhct && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui/frame/... ./internal/ui/rail/... ./internal/ui/help/..."
+      "command": "mkdir -p /tmp/amhct && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui/frame/... ./internal/ui/rail/... ./internal/ui/help/... ./internal/ui/runs/... ./internal/ui/overview/... && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui -run 'Runs|Overview|Legend|Footer'"
     }
   ],
   "frames": {
-    "command": "tools/hillclimb/frames.sh docs/design/hillclimb/frames /private/tmp/claude-501/s/517185273653/scratchpad/frames/fh",
+    "command": "tools/hillclimb/frames-runs.sh docs/design/hillclimb/frames /private/tmp/claude-501/s/517185273653/scratchpad/fh3",
     "dir": "docs/design/hillclimb/frames"
   }
 }
