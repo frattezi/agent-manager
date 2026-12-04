@@ -10,10 +10,12 @@ import (
 	"github.com/YoanWai/agent-manager/internal/git"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
+	uiframe "github.com/YoanWai/agent-manager/internal/ui/frame"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uirailpersist "github.com/YoanWai/agent-manager/internal/ui/rail/persist"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
+	uistatusbar "github.com/YoanWai/agent-manager/internal/ui/statusbar"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -513,7 +515,7 @@ func TestMarkHandledKeySolvesATicketAndUnmarksIt(t *testing.T) {
 	m.applyTestMsg(t, runsLoadedMsg{dir: dir, list: list})
 	selectRun(t, m, "open")
 	mark := uirail.Intent{Kind: uirail.MarkIdle, Target: m.railSelection()}
-	if _, taken := m.runIntent(mark); !taken || m.errBar.text != "" {
+	if _, taken := m.runIntent(mark); !taken || !strings.Contains(m.errBar.text, "solved, moved to Finished") {
 		t.Fatalf(". on a Ticket: taken %v, status %q", taken, m.errBar.text)
 	}
 	if _, err := os.Stat(runs.SolvedPath(dir, "open")); err != nil {
@@ -559,5 +561,35 @@ func TestANewerRunListsASolvedTicketAgain(t *testing.T) {
 	m.applyTestMsg(t, runsLoadedMsg{dir: "/registry", list: append([]runs.Record{newer}, list...), solved: map[string]bool{"open": true}})
 	if got := listedRuns(m); strings.Join(got, ",") != "open-ci" {
 		t.Fatalf("listed %v; want the newer Run back in the rail", got)
+	}
+}
+
+func TestSolvedToastOffersTheUndoByKeyAndClick(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	dir := t.TempDir()
+	list := finishedRuns()
+	list[0].Status = runs.StatusFailed
+	m.applyTestMsg(t, runsLoadedMsg{dir: dir, list: list})
+	selectRun(t, m, "open")
+	m.runIntent(uirail.Intent{Kind: uirail.MarkIdle, Target: m.railSelection()})
+	if !m.undoShowing() || !strings.Contains(m.errBar.text, "Marked jira:OPEN-1") || !strings.Contains(m.errBar.text, "undo") {
+		t.Fatalf("toast = %q", m.errBar.text)
+	}
+	m.undoSolved()
+	if _, err := os.Stat(runs.SolvedPath(dir, "open")); !os.IsNotExist(err) {
+		t.Fatalf("undo left the mark: %v", err)
+	}
+	if !strings.Contains(m.errBar.text, "Unmarked jira:OPEN-1") {
+		t.Fatalf("toast after undo = %q", m.errBar.text)
+	}
+	box := m.statusToast()
+	if len(box) == 0 {
+		t.Fatal("no toast drawn")
+	}
+	x := m.layout.width - uiframe.MaxLineWidth(box) - uistatusbar.Margin + 2
+	y := m.listChromeRows() + 2
+	if !m.onUndoToast(x, y) || m.onUndoToast(0, 0) {
+		t.Fatal("the toast is not where it is drawn")
 	}
 }
