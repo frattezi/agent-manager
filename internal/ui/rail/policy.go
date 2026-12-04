@@ -188,6 +188,9 @@ func (m *Model) action(action string, ctx KeyContext) Decision {
 		if row, ok := m.row(); ok && row.folds() {
 			return m.toggleCollapse()
 		}
+		if row, ok := m.row(); ok && row.kind == RunRow {
+			return Decision{Consumed: true}
+		}
 		if ctx.EnterFocuses {
 			return m.intent(Focus)
 		}
@@ -291,6 +294,11 @@ func (m *Model) action(action string, ctx KeyContext) Decision {
 			return Decision{Consumed: true}
 		}
 		return m.intent(ToggleFinishedRuns)
+	case keybind.RunLog:
+		if row, ok := m.row(); !ok || row.kind != RunRow {
+			return Decision{Consumed: true}
+		}
+		return m.intent(OpenRunLog)
 	case keybind.Search:
 		m.searching = true
 		return Decision{Consumed: true}

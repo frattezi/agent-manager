@@ -98,7 +98,7 @@ func TestOpeningARunQueuesALogTail(t *testing.T) {
 	m := buildModel(t)
 	loadRuns(t, m, testRuns())
 	selectRun(t, m, "r1")
-	cmd, taken := m.runIntent(uirail.Intent{Kind: uirail.Attach, Target: m.railSelection()})
+	cmd, taken := m.runIntent(uirail.Intent{Kind: uirail.OpenRunLog, Target: m.railSelection()})
 	if !taken || cmd == nil {
 		t.Fatalf("attach on a run: taken %v, cmd %v", taken, cmd)
 	}
@@ -164,7 +164,7 @@ func TestRunLegendNamesTheLogKey(t *testing.T) {
 	loadRuns(t, m, testRuns())
 	selectRun(t, m, "r2")
 	legend, ok := m.runLegend()
-	if !ok || legend.Title != "Run" || legend.Primary[1] != "opens the log" || len(legend.Pairs) != 2 || legend.Pairs[0] != [2]string{".", "mark solved"} || legend.Pairs[1] != [2]string{"m", "metrics"} {
+	if !ok || legend.Title != "Run" || legend.Primary[0] != "l" || legend.Primary[1] != "opens the log" || len(legend.Pairs) != 2 || legend.Pairs[0] != [2]string{".", "mark solved"} || legend.Pairs[1] != [2]string{"m", "metrics"} {
 		t.Fatalf("legend = %+v, %v", legend, ok)
 	}
 }

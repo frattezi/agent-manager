@@ -187,6 +187,7 @@ func sharedVerbHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]st
 
 func runRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
 	h := helpRows{list: list, mode: mode}
+	h.action("open the Run's log in a terminal tab (↵ only selects it)", keybind.RunLog)
 	h.action("answer a needs-human Run", keybind.Prompt)
 	h.action("mark the Ticket solved (hidden as finished) / unmark it", keybind.MarkIdle)
 	h.action("show / hide the finished Tickets (merged, or marked solved)", keybind.FinishedRuns)

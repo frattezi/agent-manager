@@ -335,7 +335,7 @@ func numberWidth(number string) int {
 }
 
 func runMenuItems(run Run) []menuItem {
-	items := []menuItem{{label: "Open log", action: Attach}}
+	items := []menuItem{{label: "Open log", action: OpenRunLog}}
 	if run.CanAnswer {
 		answer := menuItem{label: "Answer", action: Prompt}
 		if run.Answered {

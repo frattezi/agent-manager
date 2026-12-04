@@ -141,6 +141,8 @@ func (r renderer) menuGlyph(action ActionKind) string {
 		binding = keybind.CancelEnd
 	case ToggleFinishedRuns:
 		binding = keybind.FinishedRuns
+	case OpenRunLog:
+		binding = keybind.RunLog
 	case MarkIdle:
 		binding = keybind.MarkIdle
 	case ToggleFold, Focus:

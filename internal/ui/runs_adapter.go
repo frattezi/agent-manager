@@ -272,7 +272,7 @@ func (m *Model) selectedRun() (runs.Record, bool) {
 }
 
 // runIntent runs a rail intent aimed at the Runs section and reports whether
-// it took it. Enter opens a Run's log; the keys that change a session refuse,
+// it took it. The log key opens a Run's log; the keys that change a session refuse,
 // since a Run belongs to Fractory.
 func (m *Model) runIntent(intent uirail.Intent) (tea.Cmd, bool) {
 	if intent.Target.Kind != uirail.RunRow && intent.Target.Kind != uirail.RunsRow && intent.Target.Kind != uirail.RunStageRow {
@@ -287,7 +287,7 @@ func (m *Model) runIntent(intent uirail.Intent) (tea.Cmd, bool) {
 		return nil, false
 	case uirail.Quit, uirail.OpenSettings, uirail.Resize, uirail.OpenMessages, uirail.OpenHelp, uirail.NewSession, uirail.NewGroup, uirail.NewConnection:
 		return nil, false
-	case uirail.Focus, uirail.Attach:
+	case uirail.Focus, uirail.Attach, uirail.OpenRunLog:
 		run, ok := m.selectedRun()
 		if !ok {
 			return nil, true
@@ -416,7 +416,7 @@ func (m *Model) runLegend() (legendSection, bool) {
 			[2]string{m.listGlyph(keybind.OverviewUp, keybind.OverviewDown), "scroll"})
 		return legendSection{Title: "Runs", Primary: primary, Pairs: append(pairs, finished...)}, true
 	}
-	openLog := [2]string{m.listGlyph(keybind.Open, keybind.Attach), "open log"}
+	openLog := [2]string{m.listGlyph(keybind.RunLog), "open log"}
 	primary := [2]string{openLog[0], "opens the log"}
 	var pairs [][2]string
 	ticket, hasTicket := m.selectedTicket()
