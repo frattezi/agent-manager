@@ -87,7 +87,8 @@ func (m *Model) routeRunsMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			m.rebuildRows()
 			m.noteRunStates()
 		}
-		return routed(m, tea.Batch(tea.Tick(runsPollInterval, func(time.Time) tea.Msg { return runsTickMsg{} }), m.overviewMotionCmd()))
+		alert := m.noteRunAlerts()
+		return routed(m, tea.Batch(alert, tea.Tick(runsPollInterval, func(time.Time) tea.Msg { return runsTickMsg{} }), m.overviewMotionCmd()))
 	case runsTickMsg:
 		return routed(m, runsLoadCmd())
 	case overviewMotionTickMsg:

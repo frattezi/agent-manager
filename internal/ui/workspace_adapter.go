@@ -27,6 +27,8 @@ type workspace struct {
 	sessions []store.Session
 	// runs is Fractory's Run registry, listed read-only beside the sessions.
 	runs runsState
+	// runAlerts is each Ticket's Stage at the last load, for the banners.
+	runAlerts runAlerts
 	// prs is Fractory's Pull Request Snapshots, listed read-only after the Runs.
 	prs pullRequestsState
 	// tickets is Fractory's Ticket Snapshots, whose stage counts the Runs Overview draws.
