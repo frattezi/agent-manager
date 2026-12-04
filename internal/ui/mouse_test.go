@@ -2306,9 +2306,7 @@ func TestSettingsWheelReachesSymbolsAndDocsInShortWindows(t *testing.T) {
 			if paints(m, "symbols") {
 				t.Fatal("symbols should start below this viewport")
 			}
-			for range uisettings.FieldGlyphs {
-				m = wheelOnCard(m, tea.MouseButtonWheelDown)
-			}
+			stepSettingsTo(m, uisettings.FieldGlyphs, func() { m = wheelOnCard(m, tea.MouseButtonWheelDown) })
 			if m.settingsCard().State().Field != uisettings.FieldGlyphs || !paints(m, "symbols") {
 				t.Fatal("wheel did not reveal symbols")
 			}
@@ -2316,9 +2314,8 @@ func TestSettingsWheelReachesSymbolsAndDocsInShortWindows(t *testing.T) {
 				t.Fatal("revealed symbols row was not clickable")
 			}
 			// The environments row between them waits for a profile.
-			for range uisettings.FieldDocs - uisettings.FieldGlyphs - 1 {
-				m = wheelOnCard(m, tea.MouseButtonWheelDown)
-			}
+			m.settingsCard().State().Folded = nil
+			stepSettingsTo(m, uisettings.FieldDocs, func() { m = wheelOnCard(m, tea.MouseButtonWheelDown) })
 			if m.settingsCard().State().Field != uisettings.FieldDocs || !paints(m, "docs") {
 				t.Fatal("wheel did not reveal docs")
 			}
@@ -2331,9 +2328,7 @@ func TestSettingsWheelReachesSymbolsAndDocsInShortWindows(t *testing.T) {
 				t.Fatal("docs click did not follow the scrolled row")
 			}
 			// The environments row between them waits for a profile.
-			for range uisettings.FieldDocs - uisettings.FieldGlyphs - 1 {
-				m = wheelOnCard(m, tea.MouseButtonWheelUp)
-			}
+			stepSettingsTo(m, uisettings.FieldGlyphs, func() { m = wheelOnCard(m, tea.MouseButtonWheelUp) })
 			if m.settingsCard().State().Field != uisettings.FieldGlyphs || !paints(m, "symbols") {
 				t.Fatal("wheel up did not return to symbols")
 			}

@@ -63,12 +63,15 @@ type Result struct {
 	Cmd          tea.Cmd
 }
 
-// step moves the cursor a row, past the environments row while it is off.
+// step moves the cursor a painted line, past the rows of a folded group and
+// the environments row while it is off.
 func (s *State) step(delta int) {
-	s.Field = (s.Field + delta + FieldCount) % FieldCount
-	if s.Field == FieldEnvs && s.envsHidden {
-		s.Field = (s.Field + delta + FieldCount) % FieldCount
+	order := s.order()
+	at := slices.Index(order, s.Field)
+	if at < 0 {
+		at = 0
 	}
+	s.Field = order[(at+delta+len(order))%len(order)]
 }
 
 // Key runs one key on the open dialog.
@@ -90,11 +93,29 @@ func (s *State) Key(msg tea.KeyMsg, ctx Context) Result {
 		s.step(-1)
 	case "down", "j":
 		s.step(1)
+	case "tab":
+		s.stepGroup(1)
+	case "shift+tab":
+		s.stepGroup(-1)
+	case " ":
+		s.toggleGroup(groupOf(s.Field))
 	case "left", "h":
+		if s.Field >= FieldCount {
+			s.setFolded(groupOf(s.Field), true)
+			return Result{}
+		}
 		return s.Cycle(-1)
 	case "right", "l":
+		if s.Field >= FieldCount {
+			s.setFolded(groupOf(s.Field), false)
+			return Result{}
+		}
 		return s.Cycle(1)
 	case "enter":
+		if s.Field >= FieldCount {
+			s.toggleGroup(groupOf(s.Field))
+			return Result{}
+		}
 		switch s.Field {
 		case FieldSetup:
 			return Result{Exit: OpenSetup}
@@ -130,6 +151,9 @@ func (s *State) Key(msg tea.KeyMsg, ctx Context) Result {
 // Cycle steps the focused setting by one. The theme applies as it is
 // stepped so the picker doubles as a live preview of the palette.
 func (s *State) Cycle(step int) Result {
+	if s.Field >= FieldCount {
+		return Result{}
+	}
 	switch s.Field {
 	case FieldTool:
 		count := len(s.ToolNames)

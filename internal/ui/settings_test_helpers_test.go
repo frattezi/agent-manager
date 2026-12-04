@@ -49,3 +49,14 @@ func (m *Model) closeSettings() (tea.Model, tea.Cmd) {
 	m.Pop()
 	return m, m.nextEffectCmd()
 }
+
+// stepSettingsTo presses step until the Settings cursor rests on field,
+// whatever headings and folded groups lie between.
+func stepSettingsTo(m *Model, field int, step func()) {
+	for range 80 {
+		if m.settingsCard().State().Field == field {
+			return
+		}
+		step()
+	}
+}

@@ -37,13 +37,8 @@ func TestSettingsTogglesReviewLayout(t *testing.T) {
 	if !m.settingsCard().State().LayoutSplit {
 		t.Fatal("settings should open on split by default")
 	}
-	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown})
-	if m.settingsCard().State().Field != uisettings.FieldTheme {
-		t.Fatalf("first down should focus theme field, got %d", m.settingsCard().State().Field)
-	}
-	for i := uisettings.FieldTheme; i < uisettings.FieldLayout; i++ {
-		m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown})
-	}
+	m.settingsCard().State().Folded = nil
+	stepSettingsTo(m, uisettings.FieldLayout, func() { m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown}) })
 	if m.settingsCard().State().Field != uisettings.FieldLayout {
 		t.Fatalf("stepping down should reach the layout field, got %d", m.settingsCard().State().Field)
 	}
@@ -114,9 +109,8 @@ func TestSettingsNotificationsPersist(t *testing.T) {
 	if m.settingsCard().State().NotifyFinished {
 		t.Fatal("notify on finish should open off by default")
 	}
-	for m.settingsCard().State().Field != uisettings.FieldNotify {
-		m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown})
-	}
+	m.settingsCard().State().Folded = nil
+	stepSettingsTo(m, uisettings.FieldNotify, func() { m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown}) })
 	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRight})
 	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown})
 	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRight})
@@ -303,6 +297,7 @@ func TestSettingsBugReportRowIsHighlighted(t *testing.T) {
 	m.openSettings()
 	// Keep focus off the CTA rows so the accent2 unfocused styling is what paints.
 	m.settingsCard().State().Field = uisettings.FieldTool
+	m.settingsCard().State().Folded = nil
 	card := ansi.Strip(m.viewSettings())
 	if !strings.Contains(card, "report a bug") {
 		t.Fatalf("settings should show the bug report row: %q", card)
@@ -1483,9 +1478,7 @@ func TestSavedPromptsPanelByMouseInASmallTerminal(t *testing.T) {
 		savePrompt(t, m, fmt.Sprintf("Role %02d", i), "text")
 	}
 	m.runBatch(t, m.openSettings())
-	for range uisettings.FieldPrompts {
-		m = wheelOnCard(m, tea.MouseButtonWheelDown)
-	}
+	stepSettingsTo(m, uisettings.FieldPrompts, func() { m = wheelOnCard(m, tea.MouseButtonWheelDown) })
 	frame := m.viewSettings()
 	if m.settingsCard().State().Field != uisettings.FieldPrompts || len(strings.Split(frame, "\n")) > m.layout.height {
 		t.Fatalf("the wheel stopped on field %d", m.settingsCard().State().Field)

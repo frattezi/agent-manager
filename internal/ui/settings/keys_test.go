@@ -40,6 +40,10 @@ func key(k string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyEnter}
 	case "esc":
 		return tea.KeyMsg{Type: tea.KeyEsc}
+	case "tab":
+		return tea.KeyMsg{Type: tea.KeyTab}
+	case "shift+tab":
+		return tea.KeyMsg{Type: tea.KeyShiftTab}
 	case " ":
 		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune(" ")}
 	}
@@ -175,6 +179,8 @@ func TestViewReadsReleaseFacts(t *testing.T) {
 	s := openState(testContext())
 	ctx := viewContext()
 	ctx.Latest = "v2.0.0"
+	ctx.Height = 60
+	s.Folded = nil
 	frame := s.View(ctx)
 	if frame.Card != Flex || !strings.Contains(frame.Body, "version v1.0.0") || !strings.Contains(frame.Body, "update to v2.0.0") {
 		t.Fatalf("version row did not read the release:\n%s", frame.Body)

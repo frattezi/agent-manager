@@ -33,6 +33,8 @@ func clickText(t *testing.T, s *State, ctx Context, view ViewContext, text strin
 func TestClickMovesThenRunsTheRow(t *testing.T) {
 	ctx, view := testContext(), viewContext()
 	s := openState(ctx)
+	s.Folded = nil
+	view.Height = 60
 	s.Field = FieldTool
 	if result := clickText(t, &s, ctx, view, "background"); result.Background || s.Field != FieldBackground || s.TerminalBackground {
 		t.Fatalf("first click = %+v, field %d, background %v", result, s.Field, s.TerminalBackground)
@@ -57,6 +59,8 @@ func TestClickMovesThenRunsTheRow(t *testing.T) {
 func TestClickOnTheButtonRowsRunsAtOnce(t *testing.T) {
 	ctx, view := testContext(), viewContext()
 	s := openState(ctx)
+	s.Folded = nil
+	view.Height = 60
 	if strings.Contains(s.View(view).Body, "save and close") {
 		t.Fatal("save belongs in the footer, not the rows")
 	}
@@ -195,7 +199,7 @@ func TestWheelStepsTheListThatIsUp(t *testing.T) {
 	ctx := testContext()
 	s := openState(ctx)
 	s.Field = FieldTool
-	if s.Wheel(1, ctx); s.Field != FieldTool+1 {
+	if s.Wheel(1, ctx); s.Field != FieldFocusKey {
 		t.Fatalf("wheel down should move a field, field %d", s.Field)
 	}
 	s.Field = FieldKeybindings

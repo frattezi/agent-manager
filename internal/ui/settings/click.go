@@ -45,6 +45,10 @@ func (s *State) clickRow(col, line int, ctx Context) Result {
 	switch {
 	case !ok:
 		return Result{}
+	case field >= FieldCount:
+		s.Field = field
+		s.toggleGroup(groupOf(field))
+		return Result{}
 	case field == FieldGlyphs && col < s.glyphWidth:
 		s.Field = field
 		return s.Cycle(1)
