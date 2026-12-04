@@ -3,9 +3,11 @@ package ui
 import (
 	"time"
 
+	uiframe "github.com/YoanWai/agent-manager/internal/ui/frame"
 	uigeometry "github.com/YoanWai/agent-manager/internal/ui/geometry"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
+	uistatusbar "github.com/YoanWai/agent-manager/internal/ui/statusbar"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -98,6 +100,7 @@ const (
 	targetBody
 	targetEdge
 	targetBackdrop
+	targetToast
 )
 
 // clickTargetAt is the target of a left press or release that lands on a
@@ -110,6 +113,9 @@ func (m *Model) clickTargetAt(msg tea.MouseMsg) (clickTarget, bool) {
 		return clickTarget{kind: targetKey, x: hit.X0, line: hit.Y, key: hit.Key.String()}, true
 	}
 	if !m.cardOpen() {
+		if m.base == baseList && m.onUndoToast(msg.X, msg.Y) {
+			return clickTarget{kind: targetToast}, true
+		}
 		return clickTarget{}, false
 	}
 	card := m.layout.card
@@ -130,6 +136,8 @@ func (m *Model) click(msg tea.MouseMsg, target clickTarget) (tea.Model, tea.Cmd)
 	case targetKey:
 		hit, _ := m.paintedKeyAt(msg.X, msg.Y)
 		return m.handleKey(hit.Key)
+	case targetToast:
+		m.undoSolved()
 	case targetBody:
 		col, line, _ := m.layout.card.bodyAt(msg.X, msg.Y)
 		return m.clickCard(col, line)
@@ -415,4 +423,16 @@ func (m *Model) focusFromPreview() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	return m.focusSelected()
+}
+
+// onUndoToast reports whether x, y is on the solved toast while it offers the
+// undo, where overlayTopRight draws it.
+func (m *Model) onUndoToast(x, y int) bool {
+	if !m.undoShowing() {
+		return false
+	}
+	box := m.statusToast()
+	left := max(m.layout.width-uiframe.MaxLineWidth(box)-uistatusbar.Margin, 0)
+	top := m.listChromeRows() + 1
+	return x >= left && x < left+uiframe.MaxLineWidth(box) && y >= top && y < top+len(box)
 }

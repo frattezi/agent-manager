@@ -39,6 +39,8 @@ type runsState struct {
 	requested map[string]bool
 	// solved holds the ids of Runs whose Ticket the owner marked solved.
 	solved map[string]bool
+	// undo is the toast of the last solved mark.
+	undo solvedUndo
 	// answers maps the ids of Runs with an answer waiting for the next tick
 	// to its text.
 	answers map[string]string
@@ -79,7 +81,7 @@ func runsLoadCmd() tea.Cmd {
 func (m *Model) routeRunsMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case runsLoadedMsg:
-		next := runsState{dir: msg.dir, list: msg.list, requested: msg.requested, solved: msg.solved, answers: msg.answers, host: msg.host, showFinished: m.workspace.runs.showFinished}
+		next := runsState{dir: msg.dir, list: msg.list, requested: msg.requested, solved: msg.solved, answers: msg.answers, host: msg.host, showFinished: m.workspace.runs.showFinished, undo: m.workspace.runs.undo}
 		if !reflect.DeepEqual(m.workspace.runs, next) {
 			m.workspace.runs = next
 			m.rebuildRows()
@@ -228,6 +230,30 @@ func (m *Model) toggleSolved() {
 	if !ok {
 		return
 	}
+	m.toggleTicketSolved(ticket)
+}
+
+// solvedUndo is the toast a solved mark raised: the Ticket it changed and the
+// text, which names it while it is on the status bar.
+type solvedUndo struct{ ref, text string }
+
+// undoShowing reports whether the toast of the last solved mark is still up.
+func (m *Model) undoShowing() bool {
+	return m.workspace.runs.undo.text != "" && m.errBar.text == m.workspace.runs.undo.text
+}
+
+// undoSolved flips the Ticket of the toast back while the toast shows.
+func (m *Model) undoSolved() {
+	for _, ticket := range m.runTickets() {
+		if ticket.Ref == m.workspace.runs.undo.ref {
+			m.toggleTicketSolved(ticket)
+			return
+		}
+	}
+	m.clearErr()
+}
+
+func (m *Model) toggleTicketSolved(ticket runs.Ticket) {
 	if m.workspace.runs.dir == "" {
 		m.reportErr("no Run registry to write a solved mark to")
 		return
@@ -255,6 +281,17 @@ func (m *Model) toggleSolved() {
 	}
 	m.workspace.runs.solved = solved
 	m.rebuildRows()
+	key := m.listGlyph(keybind.MarkIdle)
+	number := runs.Record{TicketRef: ticket.Ref}.Number().String()
+	if number == "" {
+		number = ticket.Ref
+	}
+	text := "Marked " + number + " solved, moved to Finished. " + key + " or click to undo"
+	if ticket.Solved {
+		text = "Unmarked " + number + " solved. " + key + " or click to mark again"
+	}
+	m.reportDone(text)
+	m.workspace.runs.undo = solvedUndo{ref: ticket.Ref, text: text}
 }
 
 // selectedRun is the Run the cursor is on.
@@ -300,6 +337,10 @@ func (m *Model) runIntent(intent uirail.Intent) (tea.Cmd, bool) {
 		m.requestRerun()
 		return nil, true
 	case uirail.MarkIdle:
+		if m.undoShowing() {
+			m.undoSolved()
+			return nil, true
+		}
 		m.toggleSolved()
 		return nil, true
 	case uirail.ToggleFinishedRuns:
