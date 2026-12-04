@@ -22,7 +22,7 @@
               │   S                 new Automation: work Fractory runs on a schedule                     │
               │   /                 search the list by name                                              │
               │   w                 filter to what needs attention (waiting, finished, errored)          │
-              │   t                 archived view                                                        │
+              │   ]                 jump to the next row that needs you, in any section                  │
               │   v more below…                                                                          │
               │                                                                                          │
               ├──────────────────────────────────────────────────────────────────────────────────────────┤

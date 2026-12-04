@@ -11,6 +11,7 @@ import (
 	"time"
 
 	remote "github.com/YoanWai/agent-manager/internal/remote/value"
+	"github.com/YoanWai/agent-manager/internal/ui/attention"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
 )
 
@@ -354,8 +355,13 @@ type Model struct {
 	showHidden      bool
 	hideEmptyGroups bool
 	filter          statusFilter
-	collapsed       map[string]bool
-	hostFolds       map[HostFold]bool
+	// attention is the shared list of rows that need the owner, mapped from
+	// the snapshot on every rebuild.
+	attention attention.List
+	// expandAll builds the rows with every fold open, to find what hides a row.
+	expandAll bool
+	collapsed map[string]bool
+	hostFolds map[HostFold]bool
 	// openAutomations holds the Automations whose firings are listed; an
 	// Automation starts folded, so the section stays one row each.
 	openAutomations map[string]bool
@@ -586,7 +592,7 @@ func (m Model) eligibleSessions(host string, sessions []Session, archivedGroups 
 	held, _ := m.Selected()
 	listed := make([]Session, 0, len(visible))
 	for _, session := range visible {
-		if attentionStatus(session.Status) || session.Asking || held.Kind == SessionRow && held.Host == host && held.SessionID == session.ID {
+		if m.needsYou(Selection{Kind: SessionRow, SessionID: session.ID, Host: host}.key()) || held.Kind == SessionRow && held.Host == host && held.SessionID == session.ID {
 			listed = append(listed, session)
 		}
 	}
@@ -602,6 +608,14 @@ func (m *Model) rebuildRows() {
 	if row, ok := m.row(); ok {
 		previous = row.key()
 	}
+	m.attention = m.mapAttention()
+	rows := m.buildRows()
+	m.rows = rows
+	m.settleCursor(previous)
+}
+
+// buildRows is every row of the view, top to bottom.
+func (m Model) buildRows() []treeRow {
 	rows := []treeRow{{kind: GroupRow}}
 	rows = append(rows, m.treeRows("", m.treeSessions(), m.snapshot.Groups, m.snapshot.ArchivedGroups, 0)...)
 	rows = append(rows, m.runRows()...)
@@ -621,8 +635,13 @@ func (m *Model) rebuildRows() {
 	if m.snapshot.Computer {
 		rows = append(rows, treeRow{kind: ComputerRow})
 	}
+	return rows
+}
 
-	m.rows = rows
+// settleCursor puts the cursor back on the row it was on, or on the nearest
+// sensible one.
+func (m *Model) settleCursor(previous string) {
+	rows := m.rows
 	if previous != "" {
 		found := false
 		for i, row := range rows {
@@ -666,7 +685,7 @@ func (m Model) pruned() bool {
 	return strings.TrimSpace(m.search) != "" || m.filter != statusFilterAll
 }
 
-func (m Model) honorFolds() bool { return !m.pruned() && !m.showArchived }
+func (m Model) honorFolds() bool { return !m.expandAll && !m.pruned() && !m.showArchived }
 
 // treeRows lays out one host's groups and sessions from depth on: the
 // local host's under the root row, a connection's under its own row.

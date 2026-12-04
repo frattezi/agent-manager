@@ -86,7 +86,7 @@ func (m Model) listedProjects() []PRProject {
 			if pr.Hidden != m.showHidden {
 				continue
 			}
-			if m.filter == statusFilterAttention && pr.Mark > pullrequests.NeedsYou {
+			if m.filter == statusFilterAttention && !m.needsYou(Selection{Kind: PullRequestRow, PullRequest: pr.URL}.key()) {
 				continue
 			}
 			if query != "" && !strings.Contains(strings.ToLower(project.Name+" #"+strconv.Itoa(pr.Number)+" "+pr.Title+" "+pr.Author+" "+pr.Mark.Label()), query) {

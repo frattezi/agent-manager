@@ -303,6 +303,9 @@ func (m *Model) railLegendContext() uirail.LegendContext {
 func (m *Model) rowLegend() legendSection {
 	legend := m.rowLegendTier()
 	legend.OneLine = true
+	if next := m.listGlyph(keybind.NextAttention); next != "" && m.rail.Attention().Counted() > 0 && len(legend.ActionPairs) == 0 {
+		legend.Pairs = append(slices.Clone(legend.Pairs), [2]string{next, "next that needs you"})
+	}
 	legend.More = m.listGlyph(keybind.RowMenu)
 	if glyph := m.listGlyph(keybind.Help); glyph != "" {
 		legend.Pin = [2]string{glyph, "keys"}

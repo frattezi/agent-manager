@@ -29,6 +29,7 @@ const uiRoot = "internal/ui"
 // besides the older ones in rootExtras.
 var packaged = map[string]string{
 	"a2ui":         "the Agent Surfaces format, which the surfaces card draws through",
+	"attention":    "the attention adapter: the header chip that counts the rows that need the owner and the hit that jumps to the next",
 	"automations":  "the Automations adapter: the poll, the rail rows, the detail column, the log tab and the Debug Session intent",
 	"bots":         "the Bots adapter: the Profiles' fields in SettingSpecs, the area, the spawn, and the dialog with the store effect it saves through",
 	"composer":     "the prompt box adapter: which box a paste lands in, its painters and the pastes sweep",

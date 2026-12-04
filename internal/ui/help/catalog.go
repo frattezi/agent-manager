@@ -68,6 +68,7 @@ func listHelpRows(list keybind.Table, arrowStep, arrowAttach bool, glyphs Glyphs
 	h.action("new Automation: work Fractory runs on a schedule", keybind.NewAutomation)
 	h.action("search the list by name", keybind.Search)
 	h.action("filter to what needs attention (waiting, finished, errored)", keybind.Filter)
+	h.action("jump to the next row that needs you, in any section", keybind.NextAttention)
 	h.action("archived view", keybind.Archived)
 	h.action("hide / show empty groups", keybind.EmptyGroups)
 	h.action("Runs: show / hide the finished Tickets (merged, or marked solved)", keybind.FinishedRuns)

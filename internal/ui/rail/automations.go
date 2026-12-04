@@ -73,12 +73,12 @@ func (m Model) automationRows() []treeRow {
 }
 
 // listedAutomations is every Automation the search and the filter let
-// through; the attention filter keeps the ones whose last firing failed.
+// through; the attention filter keeps the ones in the shared attention list.
 func (m Model) listedAutomations() []Automation {
 	query := strings.ToLower(strings.TrimSpace(m.search))
 	var listed []Automation
 	for _, automation := range m.snapshot.Automations {
-		if m.filter == statusFilterAttention && automation.LastStatus != "failed" && automation.LastStatus != "needs-human" {
+		if m.filter == statusFilterAttention && !m.needsYou(Selection{Kind: AutomationRow, Automation: automation.ID}.key()) {
 			continue
 		}
 		if query != "" && !strings.Contains(strings.ToLower(automation.Name+" "+automation.Mode+" "+automation.Last), query) {

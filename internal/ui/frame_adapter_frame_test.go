@@ -209,7 +209,7 @@ func TestHeaderShowsUpdateBadgeBesideWordmark(t *testing.T) {
 		release: uirelease.State{Version: "0.8.1", Latest: "v0.9.0"},
 	}
 	header := ansi.Strip(m.viewHeaderRows()[0])
-	if !strings.Contains(header, " v0.8.1  ↑ v0.9.0 available") {
+	if !strings.Contains(header, " v0.8.1 ") || !strings.Contains(header, "nothing needs you   ↑ v0.9.0 available") {
 		t.Errorf("header missing running version and update badge: %q", header)
 	}
 	if strings.Index(header, "available") > strings.Index(header, "agents") {
