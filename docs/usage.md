@@ -33,7 +33,7 @@ Tell your agent what you want to review in Agent Manager. Your agent will set up
 | click | Focus the session from its row or its preview (the full-screen layout selects the row) |
 | double click | Fold the group / focus the session in the full-screen layout |
 | drag `⠿` / `=` | Reorder the row, drop it into another group, or nest a terminal under an agent |
-| `[…]` / right click | The row's actions |
+| `[…]` / right click / `,` | The row's actions. The footer's `… more` presses `,`, so every action it had no room for is here |
 | click the list / mouse back | Focused: back to the list |
 | `A` | Attach session full screen (Settings can swap it with `enter`) |
 | `.` | Mark a finished or waiting session idle without entering it |
