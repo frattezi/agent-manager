@@ -133,11 +133,12 @@ func Draw(o Runs, width int, windowKey string, mode presentation.GlyphMode, pale
 // pulse is the Overview's first line: the window, what is in flight and what
 // the window finished.
 func (p painter) pulse(o Runs, windowKey string, width int) string {
-	var queued, running, needs, finished int
+	var queued, running, needs, failed, finished int
 	for _, project := range o.Projects {
-		queued += project.Queued
-		running += project.Running
-		needs += project.NeedsHuman
+		queued += project.Stages[runs.StageQueued]
+		running += project.Stages[runs.StageRunning]
+		needs += project.Stages[runs.StageNeedsYou]
+		failed += project.Stages[runs.StageFailed]
 		for _, b := range project.Buckets {
 			finished += b.Done + b.Failed
 		}
@@ -148,11 +149,11 @@ func (p painter) pulse(o Runs, windowKey string, width int) string {
 		hint = windowKey + " or click"
 	}
 	flight := "nothing in flight"
-	if queued+running+needs > 0 {
-		flight = fmt.Sprintf("%d running"+sep+"%d queued"+sep+"%d needs-human", running, queued, needs)
+	if queued+running+needs+failed > 0 {
+		flight = fmt.Sprintf("%d needs you"+sep+"%d failed"+sep+"%d running"+sep+"%d queued", needs, failed, running, queued)
 	}
 	line := p.fg(p.palette.Dim).Render("Window ") + p.fg(p.palette.Bright).Bold(true).Render(o.Window.Label()) +
-		p.fg(p.palette.Dim).Render("  "+hint+" for "+o.Window.Next().Label()+"  "+sep+"  "+flight+fmt.Sprintf(sep+"%d finished", finished))
+		p.fg(p.palette.Dim).Render("  "+hint+" for "+o.Window.Next().Label()+"  "+sep+"  "+flight+fmt.Sprintf(sep+"%d finished in window", finished))
 	return fit(line, width)
 }
 
@@ -244,7 +245,7 @@ func (p painter) throughput(project Project, width int) []string {
 		done, failed, needs = done+b.Done, failed+b.Failed, needs+b.NeedsHuman
 	}
 	if done+failed+needs == 0 {
-		return []string{p.label("Finished   ") + "nothing finished"}
+		return []string{p.label("History   ") + "no Run finished"}
 	}
 	bars, factor := merge(project.Buckets, project.Hourly, width)
 	unit := "day"
@@ -260,7 +261,7 @@ func (p painter) throughput(project Project, width int) []string {
 	}
 	legend := fmt.Sprintf("%s %d done  %s %d failed  %s %d needs-human",
 		p.fg(p.palette.Finished).Render(p.cell()), done, p.fg(p.palette.Errored).Render(p.cell()), failed, p.fg(p.palette.Waiting).Render(p.cell()), needs)
-	rows := []string{p.label("Finished per " + unit)}
+	rows := []string{p.label("Run history: finished per " + unit)}
 	rows = append(rows, wrap(legend, width)...)
 	chart := barchart.New(len(bars), 4, barchart.WithNoAxis(), barchart.WithNoAutoBarWidth(), barchart.WithBarWidth(1), barchart.WithBarGap(0))
 	for _, b := range bars {
@@ -275,7 +276,7 @@ func (p painter) throughput(project Project, width int) []string {
 }
 
 func (p painter) funnel(f Funnel, width int) []string {
-	rows := []string{p.label("Pull requests, counted in Tickets")}
+	rows := []string{p.label("Pull requests, counted in Tickets (history)")}
 	stages := []struct {
 		name  string
 		n     int
@@ -294,9 +295,9 @@ func (p painter) funnel(f Funnel, width int) []string {
 
 func (p painter) durations(list []time.Duration, width int) string {
 	if len(list) == 0 {
-		return p.label("Run time  ") + "no finished Run with a recorded end"
+		return p.label("Run history: time  ") + "no finished Run with a recorded end"
 	}
-	const prefix = "Run time  "
+	const prefix = "Run history: time  "
 	suffix := fmt.Sprintf("  latest %s · longest %s", span(list[len(list)-1]), span(maxOf(list)))
 	room := max(width-len(prefix)-ansi.StringWidth(suffix), 4)
 	if len(list) > room {

@@ -32,7 +32,7 @@ func TestMetricsCardOpensStepsAndCloses(t *testing.T) {
 		t.Fatalf("m did not open the card")
 	}
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"Metrics", "1/2", "Finished per", "Pull requests", "Run time", "Rules", "Ticket Gate", "previous Project"} {
+	for _, want := range []string{"Metrics", "1/2", "Run history: finished per", "Pull requests", "Run history: time", "Rules", "Ticket Gate", "previous Project"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("card lacks %q:\n%s", want, view)
 		}

@@ -313,6 +313,7 @@ func (m *Model) overviewDrawing(width int, now time.Time) uioverview.Drawing {
 		drawing = uioverview.DrawAutomations(computed, width, key.key, m.prefs.glyphMode.Effective(), palette)
 	} else {
 		computed := uioverview.Compute(m.workspace.runs.list, state.window, now, m.heldTickets(), m.workspace.runs.solved)
+		computed = uioverview.WithStages(computed, m.stageCounts())
 		computed = uioverview.WithBoards(computed, m.workspace.tickets.snapshots, now)
 		computed = uioverview.WithWorktrees(computed, m.workspace.runs.list, m.workspace.worktrees.readings, m.worktreeSessions(), now)
 		computed.Folded = state.folded
