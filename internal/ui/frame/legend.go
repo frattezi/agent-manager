@@ -50,6 +50,10 @@ type Section struct {
 	OneLine bool
 	// Faint paints the tier's words in the subtle token.
 	Faint bool
+	// More is the key that opens the row's action menu. A OneLine tier that
+	// cannot show every key ends in a clickable "… more" that presses it, so
+	// a cut key still has a mouse path to its action.
+	More string
 	// Pin is a key pinned at the first row's right edge, kept whole before
 	// any other key of the tier is painted.
 	Pin [2]string
@@ -168,6 +172,42 @@ func scopePart(scope [3]string, cap Cap) Part {
 	}
 	key := presentation.KeyLabel(cap.Mode, scope[1])
 	return Part{text + "  " + cap.faintCap(key, scope[2]), scope[1], cap.Key.Render(presentation.KeyLabel(cap.Mode, bareKey(scope[1]))), Action}
+}
+
+func (s Section) morePart(cap Cap) (Part, bool) {
+	if !s.OneLine || s.More == "" {
+		return Part{}, false
+	}
+	return Part{cap.Key.Render("…") + " " + cap.Muted.Render("more"), s.More, cap.Key.Render("…"), Action}, true
+}
+
+// fitMore keeps the parts that leave room for more on one row starting at
+// column start, and ends the row in more when any part was dropped. The
+// first part always stays: the row's primary phrase is cut last.
+func fitMore(parts []Part, more Part, start, width, gap int) []Part {
+	total := start
+	for i, part := range parts {
+		if i > 0 {
+			total += gap
+		}
+		total += ansi.StringWidth(part.Text)
+	}
+	if total <= width {
+		return parts
+	}
+	used, kept := start, 0
+	for i, part := range parts {
+		next := used + ansi.StringWidth(part.Text)
+		if i > 0 {
+			next += gap
+		}
+		if kept > 0 && next+gap+ansi.StringWidth(more.Text) > width {
+			break
+		}
+		used = next
+		kept++
+	}
+	return append(parts[:kept:kept], more)
 }
 
 func (s Section) pin(cap Cap) (Part, bool) {
@@ -298,6 +338,12 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 			pinWidth = ansi.StringWidth(pin.Text)
 			limit = max(width-pinWidth-Gap-RailGutter, 0)
 		}
+		// A tier that ends in "… more" has no cut marker to leave room for.
+		reserve := 1 + ansi.StringWidth(more)
+		if morePart, ok := section.morePart(cap); ok {
+			parts = fitMore(parts, morePart, lineWidth, limit, gapWidth)
+			reserve = 0
+		}
 		for _, part := range parts {
 			full := ansi.StringWidth(part.Text)
 			partWidth := full
@@ -305,7 +351,7 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 			// marker, so the marker never lands past the terminal edge.
 			avail := limit
 			if len(out) >= maxRows-1 {
-				avail = limit - 1 - ansi.StringWidth(more)
+				avail = limit - reserve
 			}
 			x := 0
 			switch {
@@ -328,7 +374,7 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 			// A wrapped part is the first part on its new row, too.
 			avail = limit
 			if len(out) >= maxRows-1 {
-				avail = limit - 1 - ansi.StringWidth(more)
+				avail = limit - reserve
 			}
 			text := ansi.Truncate(part.Text, max(avail-x, 0), "…")
 			partWidth = ansi.StringWidth(text)
@@ -429,7 +475,6 @@ func PaintUntitledLegend(sections []Section, width int, cap Cap, mode LegendMode
 	indent := strings.Repeat(" ", indentWidth)
 	gap := strings.Repeat(" ", Gap)
 	more := cap.Muted.Render("…")
-	markWidth := 1 + ansi.StringWidth(more)
 	tiers := untitledTiers(sections, cap, mode)
 
 	var out []string
@@ -438,6 +483,15 @@ func PaintUntitledLegend(sections []Section, width int, cap Cap, mode LegendMode
 		if len(tier) == 0 || len(out) >= rows {
 			continue
 		}
+		mark, markPart := more, Part{}
+		if morePart, ok := sections[i].morePart(cap); ok {
+			markPart = morePart
+			mark = morePart.Text
+			if mode == Bare {
+				mark = morePart.Bare
+			}
+		}
+		markWidth := 1 + ansi.StringWidth(mark)
 		later := 0
 		for _, next := range tiers[i+1:] {
 			if len(next) > 0 {
@@ -486,7 +540,11 @@ func PaintUntitledLegend(sections []Section, width int, cap Cap, mode LegendMode
 			}
 		}
 		if cut {
-			line += ansi.Truncate(" "+more, max(width-lineWidth, 0), "")
+			marked := ansi.Truncate(" "+mark, max(width-lineWidth, 0), "")
+			if markPart.Label != "" && ansi.StringWidth(marked) == markWidth {
+				hits = hits.addPart(lineWidth+1, lineWidth+markWidth, len(out), markPart)
+			}
+			line += marked
 		}
 		out = append(out, line)
 	}

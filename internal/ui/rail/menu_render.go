@@ -143,7 +143,7 @@ func (r renderer) menuGlyph(action ActionKind) string {
 		binding = keybind.FinishedRuns
 	case MarkIdle:
 		binding = keybind.MarkIdle
-	case ToggleFold:
+	case ToggleFold, Focus:
 		binding = keybind.Open
 	case ToggleHidden:
 		binding = keybind.Archived

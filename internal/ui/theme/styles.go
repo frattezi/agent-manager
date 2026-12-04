@@ -77,7 +77,6 @@ func newThemeStyles(t Theme) *themeStyles {
 		working  = completeColor(t.Working)
 		finished = completeColor(t.Finished)
 		errored  = completeColor(t.Errored)
-		lead     = completeColor(Mix(t.Bg, t.Accent, 0.28))
 	)
 	return &themeStyles{
 		theme: t,
@@ -117,8 +116,8 @@ func newThemeStyles(t Theme) *themeStyles {
 		legendAlert: lipgloss.NewStyle().
 			Foreground(bg).Background(working).Bold(true).Padding(0, 1),
 		legendLabel: lipgloss.NewStyle().Foreground(text),
-		leadKey:     lipgloss.NewStyle().Foreground(accent).Background(lead).Bold(true).PaddingLeft(1),
-		leadLabel:   lipgloss.NewStyle().Foreground(bright).Background(lead).Padding(0, 1),
+		leadKey:     lipgloss.NewStyle().Foreground(accent).Bold(true),
+		leadLabel:   lipgloss.NewStyle().Foreground(bright).Bold(true).Padding(0, 1),
 	}
 }
 

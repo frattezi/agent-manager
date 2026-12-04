@@ -94,7 +94,10 @@ func TestAnUnfoldedProfileListsItsLiveBotsAsSessionRows(t *testing.T) {
 	if got, want := pressOn(&model, bot, "a").Intent, pressOn(&model, plain, "a").Intent; got.Kind != want.Kind || got.Target != bot {
 		t.Fatalf("a on a Bot = %+v; a session takes %+v", got, want)
 	}
-	if !slices.Equal(menuLabels(model, bot), menuLabels(model, plain)) {
+	withoutIdle := func(labels []string) []string {
+		return slices.DeleteFunc(slices.Clone(labels), func(l string) bool { return l == "Mark idle" })
+	}
+	if !slices.Equal(withoutIdle(menuLabels(model, bot)), withoutIdle(menuLabels(model, plain))) {
 		t.Fatalf("a Bot's menu %v differs from a session's", menuLabels(model, bot))
 	}
 	if decision := pressOn(&model, bot, "K"); decision.Error == "" || len(decision.Mutations) != 0 {

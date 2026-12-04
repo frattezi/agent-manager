@@ -65,7 +65,7 @@ func TestThemeStylesApplyReplacement(t *testing.T) {
 			checks := []struct{ got, want string }{
 				{KeyCap("?", "help"), key.Render("?") + " " + label.Render("help")},
 				{HintCap("o", "docs"), raw(s.legendBadge, palette.Bg, palette.Accent).Render("o docs")},
-				{KeyCapLead("f", "focus"), raw(s.leadKey, palette.Accent, Mix(palette.Bg, palette.Accent, 0.28)).Render("f") + raw(s.leadLabel, palette.Bright, Mix(palette.Bg, palette.Accent, 0.28)).Render("focus")},
+				{KeyCapLead("f", "focus"), raw(s.leadKey, palette.Accent, "").Render("f") + raw(s.leadLabel, palette.Bright, "").Render("focus")},
 				{ImageChip("image"), raw(s.imageChip, palette.Bright, palette.Surface).Render("image")},
 				{ImageChipPasting("image"), raw(s.imageChipPasting, palette.Working, palette.Surface).Render("image")},
 			}

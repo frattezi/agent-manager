@@ -416,3 +416,36 @@ func TestANeedsHumanRunMenuOffersTheAnswer(t *testing.T) {
 		}
 	}
 }
+
+func TestTheRowMenuKeyOpensTheCursorRowsMenuBesideIt(t *testing.T) {
+	model := New(nil)
+	model.Reconcile(Snapshot{Sessions: []Session{{ID: "a", Name: "a", Status: "finished"}, {ID: "b", Name: "b", Status: "finished"}}})
+	target := Selection{Kind: SessionRow, SessionID: "b"}
+	model.Focus(target)
+	frame := Frame{Lines: []Line{{}, {Hit: Selection{Kind: SessionRow, SessionID: "a"}, HitOK: true}, {Hit: target, HitOK: true}}}
+	model.Key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(",")}, frame, KeyContext{ListKeys: keybind.DefaultList(), BodyOriginY: 3})
+	if !model.MenuOpen() || model.menu.anchorY != 5 || model.menu.key != target.key() {
+		t.Fatalf("menu = %+v; want it open on b, beside its row", model.menu)
+	}
+}
+
+func TestEveryActionTheRowTiersNameIsInTheRowMenu(t *testing.T) {
+	model := New(nil)
+	model.Reconcile(Snapshot{
+		Groups:   []string{"work"},
+		Sessions: []Session{{ID: "s", Name: "s", Status: "finished", Group: "work"}},
+		Runs:     []Run{{ID: "r1", Ticket: "jira:ABC-1", Status: "needs-human", CanAnswer: true, CanRerun: true}},
+	})
+	want := map[Selection][]string{
+		{Kind: SessionRow, SessionID: "s", Group: "work"}: {"Focus", "Attach", "Mark idle", "Quick prompt mode", "Copy last reply", "Fork", "Open in editor", "Rename", "Move to group", "Restart", "Archive", "Kill", "Delete"},
+		{Kind: GroupRow, Group: "work"}:                   {"Fold", "Quick prompt mode", "New session", "Open in editor", "Rename", "Move to group", "Archive", "Delete"},
+	}
+	for selection, labels := range want {
+		got := menuLabels(model, selection)
+		for _, label := range labels {
+			if !slices.Contains(got, label) {
+				t.Errorf("%v menu %v lacks %q", selection, got, label)
+			}
+		}
+	}
+}

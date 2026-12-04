@@ -10,7 +10,6 @@ type styleColorCase struct {
 
 func styleColorCases(s *themeStyles) []styleColorCase {
 	t := s.theme
-	lead := Mix(t.Bg, t.Accent, 0.28)
 	return []styleColorCase{
 		{"section", s.section, t.Accent, ""},
 		{"selectedRow", s.selectedRow, t.Bright, t.Surface},
@@ -35,8 +34,8 @@ func styleColorCases(s *themeStyles) []styleColorCase {
 		{"legendBadge", s.legendBadge, t.Bg, t.Accent},
 		{"legendAlert", s.legendAlert, t.Bg, t.Working},
 		{"legendLabel", s.legendLabel, t.Text, ""},
-		{"leadKey", s.leadKey, t.Accent, lead},
-		{"leadLabel", s.leadLabel, t.Bright, lead},
+		{"leadKey", s.leadKey, t.Accent, ""},
+		{"leadLabel", s.leadLabel, t.Bright, ""},
 	}
 }
 

@@ -149,7 +149,7 @@ func (m Model) HasWorkingLoader() bool {
 	return false
 }
 
-func (m *Model) Key(msg tea.KeyMsg, _ Frame, ctx KeyContext) Decision {
+func (m *Model) Key(msg tea.KeyMsg, frame Frame, ctx KeyContext) Decision {
 	switch m.InputMode() {
 	case ReorderMode:
 		return m.reorderKey(msg, ctx)
@@ -163,6 +163,9 @@ func (m *Model) Key(msg tea.KeyMsg, _ Frame, ctx KeyContext) Decision {
 		return m.clearSearch()
 	}
 	action, _ := ctx.ListKeys.ActionFor(key)
+	if action == keybind.RowMenu {
+		return m.openMenuAtCursor(frame, ctx)
+	}
 	return m.action(action, ctx)
 }
 

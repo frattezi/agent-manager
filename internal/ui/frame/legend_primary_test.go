@@ -10,7 +10,7 @@ import (
 
 func primaryTiers() []Section {
 	return []Section{
-		{Title: "Run", OneLine: true, Pin: [2]string{"?", "keys"}, Primary: [2]string{"space", "answers the question"}, Pairs: [][2]string{
+		{Title: "Run", OneLine: true, More: ",", Pin: [2]string{"?", "keys"}, Primary: [2]string{"space", "answers the question"}, Pairs: [][2]string{
 			{"↵/A", "open log"}, {"R", "re-run"}, {".", "mark solved"}, {"H", "show finished"},
 		}},
 	}
@@ -37,11 +37,45 @@ func TestThePrimaryPhraseLeadsTheRowTierWhole(t *testing.T) {
 	}
 }
 
-func TestANarrowRowTierDropsSecondaryKeysBeforeThePrimary(t *testing.T) {
-	legend := PaintLegend(primaryTiers(), 60, plainCap(), plainTitle, plainTitle, " · ")
-	first := strings.Split(ansi.Strip(legend.Text), "\n")[0]
-	if strings.Contains(first, "show finished") || !strings.Contains(first, "…") {
-		t.Fatalf("the last secondary key should go first, marked: %q", first)
+func TestANarrowRowTierCollapsesCutKeysIntoAClickableMore(t *testing.T) {
+	for _, width := range []int{60, 70} {
+		legend := PaintLegend(primaryTiers(), width, plainCap(), plainTitle, plainTitle, " · ")
+		first := strings.Split(ansi.Strip(legend.Text), "\n")[0]
+		if strings.Contains(first, "show finished") || !strings.HasSuffix(strings.Join(strings.Fields(first), " "), "… more ? keys") {
+			t.Fatalf("width %d: cut keys should end in a more before the pin: %q", width, first)
+		}
+		if !strings.Contains(first, "space answers the question") {
+			t.Fatalf("width %d: primary cut: %q", width, first)
+		}
+		x := strings.Index(first, "… more")
+		hit, ok := legend.Hits.At(x+2, 0)
+		if !ok || hit.Key.String() != "," {
+			t.Fatalf("width %d: hit on more = %+v, %v; want the row menu key", width, hit, ok)
+		}
+	}
+}
+
+func TestARowTierThatFitsPaintsNoMore(t *testing.T) {
+	legend := PaintLegend(primaryTiers(), 150, plainCap(), plainTitle, plainTitle, " · ")
+	if strings.Contains(ansi.Strip(strings.Split(legend.Text, "\n")[0]), "more") {
+		t.Fatalf("every key fits, so no more: %q", legend.Text)
+	}
+}
+
+func TestMoreSurvivesTheUntitledLayouts(t *testing.T) {
+	tiers := primaryTiers()
+	tiers[0].Pin = [2]string{}
+	tiers[0].Pairs = append(tiers[0].Pairs, [][2]string{{"a", "alpha"}, {"b", "bravo"}, {"c", "charlie"}, {"d", "delta"}, {"e", "echo"}}...)
+	for _, mode := range []LegendMode{Worded, Bare} {
+		legend := PaintUntitledLegend(tiers, 30, plainCap(), mode, 1)
+		line := ansi.Strip(legend.Text)
+		if ansi.StringWidth(line) > 30 || !strings.Contains(line, "…") {
+			t.Fatalf("mode %d: %q", mode, line)
+		}
+		hit, ok := legend.Hits.At(ansi.StringWidth(line)-1, 0)
+		if !ok || hit.Key.String() != "," {
+			t.Fatalf("mode %d: more hit = %+v, %v in %q", mode, hit, ok, line)
+		}
 	}
 }
 

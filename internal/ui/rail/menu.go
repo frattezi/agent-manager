@@ -57,6 +57,23 @@ func (m *Model) openMenu(selection Selection, x, y int, held bool) Decision {
 	return previewSelectionDecision(previous != index, row.selection())
 }
 
+// openMenuAtCursor is the row menu opened by key, anchored at the cursor row
+// so it floats where a right click on that row would put it.
+func (m *Model) openMenuAtCursor(frame Frame, ctx KeyContext) Decision {
+	selection, ok := m.Selected()
+	if !ok || m.searching {
+		return Decision{Consumed: true}
+	}
+	y := ctx.BodyOriginY
+	for i, line := range frame.Lines {
+		if line.HitOK && line.Hit == selection {
+			y += i
+			break
+		}
+	}
+	return m.openMenu(selection, railGutter, y, false)
+}
+
 func (m Model) rowMenuItems(row treeRow) []menuItem {
 	create := []menuItem{
 		{label: "Quick prompt mode", action: Prompt},
@@ -128,7 +145,11 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 		if live {
 			end = append(end, kill)
 		}
-		return menuSections(create, manage, append(end, remove))
+		fold := menuItem{label: "Fold", action: ToggleFold}
+		if m.rowFolded(row) {
+			fold.label = "Unfold"
+		}
+		return menuSections(create, []menuItem{fold}, manage, append(end, remove))
 	}
 	var keep []menuItem
 	if row.sess.AfterTurn != "" {
@@ -150,8 +171,12 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 			{label: "New terminal", action: NewTerminal},
 		}
 	}
+	open := []menuItem{{label: "Attach", action: Attach}, {label: "Focus", action: Focus}}
+	if (row.sess.Status == "finished" || row.sess.Status == "waiting") && !row.sess.Archived {
+		open = append(open, menuItem{label: "Mark idle", action: MarkIdle})
+	}
 	return menuSections(
-		[]menuItem{{label: "Attach", action: Attach}},
+		open,
 		agent, manage, keep,
 		[]menuItem{{label: "Restart", action: Restart}, m.archiveMenuItem(), kill, remove},
 	)
