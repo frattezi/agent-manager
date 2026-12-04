@@ -1,5 +1,7 @@
 package presentation
 
+import "strings"
+
 type GlyphMode string
 
 const (
@@ -41,6 +43,8 @@ func (g GlyphSet) StatusGlyph(s string) string {
 		return g.WaitingGlyph
 	case "finished":
 		return g.FinishedGlyph
+	case "recovering":
+		return g.RecoveringGlyph
 	case "errored":
 		return erroredGlyph
 	case "dead":
@@ -58,6 +62,7 @@ type GlyphSet struct {
 	WarningGlyph, CardErrorGlyph, DiffErrorGlyph, DiffCleanGlyph, DiffDoneGlyph, DiffPendingGlyph   string
 	WorktreeGlyph, AfterTurnArchiveGlyph, AfterTurnKillGlyph, AskingGlyph, BabysitGlyph, LimitGlyph string
 	WorkingGlyph, StartingGlyph, WaitingGlyph, FinishedGlyph, DeadGlyph, CrossGlyph, IdleGlyph      string
+	RecoveringGlyph                                                                                 string
 	ReorderGrip, InboxGlyph, BranchGlyph, GroupOpenGlyph, GroupClosedGlyph                          string
 	ShellGlyph, LoaderHead, LoaderTail, LoaderRest                                                  string
 	HeadsUpGlyph, TipGlyph, FeatureGlyph, FixGlyph, OtherGlyph, StartedGlyph, PeopleGlyph           string
@@ -68,7 +73,7 @@ type GlyphSet struct {
 func GlyphsFor(mode GlyphMode) GlyphSet {
 	if mode.Effective() == GlyphModeAdvanced {
 		return GlyphSet{
-			WorkingGlyph: "◐", StartingGlyph: "◌", WaitingGlyph: "◆", FinishedGlyph: "●", DeadGlyph: "✕", CrossGlyph: "✕", IdleGlyph: "○",
+			WorkingGlyph: "◐", StartingGlyph: "◌", WaitingGlyph: "◆", FinishedGlyph: "●", DeadGlyph: "✕", CrossGlyph: "✕", IdleGlyph: "○", RecoveringGlyph: "↻",
 			ReorderGrip: "⠿", InboxGlyph: "✉", BranchGlyph: "⑂", GroupOpenGlyph: "▾", GroupClosedGlyph: "▸",
 			ShellGlyph: "❯", LoaderHead: "●", LoaderTail: "•", LoaderRest: "·",
 			PromptGlyph: "❯", ReplyGlyph: "↳", SearchGlyph: "⌕", SelectionGlyph: "❯",
@@ -84,7 +89,7 @@ func GlyphsFor(mode GlyphMode) GlyphSet {
 	}
 	return GlyphSet{
 		WorkingGlyph: workingGlyph, StartingGlyph: startingGlyph, WaitingGlyph: waitingGlyph,
-		FinishedGlyph: finishedGlyph, DeadGlyph: "x", CrossGlyph: "x", IdleGlyph: idleGlyph,
+		FinishedGlyph: finishedGlyph, DeadGlyph: "x", CrossGlyph: "x", IdleGlyph: idleGlyph, RecoveringGlyph: "r",
 		ReorderGrip: reorderGrip, InboxGlyph: inboxGlyph, BranchGlyph: branchGlyph,
 		GroupOpenGlyph: groupOpenGlyph, GroupClosedGlyph: groupClosedGlyph,
 		PromptGlyph: ">", ReplyGlyph: "<", SearchGlyph: "/", SelectionGlyph: ">",
@@ -108,4 +113,15 @@ func (mode GlyphMode) Effective() GlyphMode {
 
 func (g GlyphSet) StartupFrame(phase int) string {
 	return g.StartupFrames[phase%len(g.StartupFrames)]
+}
+
+// StepTrack is one pip per step, the steps up to and including the current one
+// filled: ▰▰▱▱, or ##-- on a basic-glyph terminal.
+func StepTrack(step, steps int, basic bool) string {
+	on, off := "▰", "▱"
+	if basic {
+		on, off = "#", "-"
+	}
+	step = min(max(step, 0), max(steps-1, 0))
+	return strings.Repeat(on, step+1) + strings.Repeat(off, steps-step-1)
 }

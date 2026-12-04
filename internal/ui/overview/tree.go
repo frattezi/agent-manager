@@ -17,6 +17,8 @@ type Node struct {
 	Ref string
 	// Run is the Ticket's latest Run; nil for a Ticket known only as a blocker.
 	Run *runs.Record
+	// Runs is every Run of the Ticket, newest first, for what a failure says.
+	Runs []runs.Record
 	// Reason is why the Ticket above holds this one, when it is held.
 	Reason string
 	// Join marks a Ticket's later appearances under its other blockers; it is
@@ -78,8 +80,12 @@ func blockerTree(project string, all []runs.Record, held []runs.HeldTicket, wind
 			inTree[ref] = true
 		}
 	}
+	byTicket := map[string][]runs.Record{}
+	for _, run := range all {
+		byTicket[run.TicketRef] = append(byTicket[run.TicketRef], run)
+	}
 	newNode := func(ref, reason string) *Node {
-		node := &Node{Ref: ref, Run: latest[ref], Reason: reason, Blockers: slices.SortedFunc(maps.Keys(blockers[ref]), compareRefs)}
+		node := &Node{Ref: ref, Run: latest[ref], Runs: byTicket[ref], Reason: reason, Blockers: slices.SortedFunc(maps.Keys(blockers[ref]), compareRefs)}
 		if node.Run != nil && node.Run.Status == runs.StatusRunning {
 			node.Elapsed = max(now.Sub(created(*node.Run)), 0)
 		}

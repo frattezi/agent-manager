@@ -54,6 +54,10 @@ type Record struct {
 	// request was looked at, or before the Run ended, does not carry them.
 	PRState    string    `json:"prState"`
 	FinishedAt time.Time `json:"finishedAt"`
+	// Activity is what a running Run is doing now and Failure what a failed Run
+	// failed on; both are optional, and an older Fractory writes neither.
+	Activity *Activity `json:"activity"`
+	Failure  *Failure  `json:"failure"`
 	// Title is the Run Title Fractory recorded; empty on older records.
 	Title string `json:"ticketTitle"`
 	// BlockedBy is the Ticket Refs of the Ticket's blockers, read from its
@@ -75,6 +79,43 @@ type Record struct {
 // Trigger is what started the Run: manual, ci-failed, review-comment, ...
 type Trigger struct {
 	Kind string `json:"kind"`
+	// Attempt is which recovery a `recovery` Trigger is.
+	Attempt int `json:"attempt"`
+}
+
+// TriggerRecovery is the Trigger kind of a Recovery Run.
+const TriggerRecovery = "recovery"
+
+// Activity is what a running Run is doing: its name, and when the flow
+// declares its steps, all of them and the index of the current one.
+type Activity struct {
+	Name  string   `json:"name"`
+	Step  *int     `json:"step"`
+	Steps []string `json:"steps"`
+}
+
+// Failure is what a failed Run failed on: infra, publish, restack, timeout,
+// flow or agent. Recovery is set on a failed Recovery Run, and on the
+// original once its recoveries are spent.
+type Failure struct {
+	Kind     string `json:"kind"`
+	Recovery *struct {
+		Attempt int  `json:"attempt"`
+		Of      int  `json:"of"`
+		Spent   bool `json:"spent"`
+	} `json:"recovery"`
+}
+
+// Recovering reports whether Fractory is recovering the Run: a Recovery Run
+// that has not ended, or a failed Run with recoveries left.
+func (r Record) Recovering() bool {
+	switch r.Status {
+	case StatusQueued, StatusRunning:
+		return r.Trigger.Kind == TriggerRecovery
+	case StatusFailed:
+		return r.Failure != nil && r.Failure.Recovery != nil && !r.Failure.Recovery.Spent
+	}
+	return false
 }
 
 // Result is the agent's final answer; the manager reads its question and the

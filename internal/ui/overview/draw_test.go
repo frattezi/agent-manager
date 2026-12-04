@@ -204,3 +204,22 @@ func TestMergeFoldsLongWindowsIntoWeeks(t *testing.T) {
 		t.Errorf("hours: factor %d, %d buckets", factor, len(got))
 	}
 }
+
+func TestDrawShowsTheStepTrackAndWhatAFailureSaid(t *testing.T) {
+	list := []runs.Record{
+		run("1", "o/api#1", "api", runs.StatusRunning, time.Minute, func(r *runs.Record) {
+			step := 1
+			r.Activity = &runs.Activity{Name: "review", Step: &step, Steps: []string{"a", "b", "c"}}
+		}),
+		run("2", "o/api#2", "api", runs.StatusFailed, time.Hour, func(r *runs.Record) {
+			r.Failure = &runs.Failure{Kind: "infra"}
+			r.Result = &runs.Result{Outcome: "failed", Summary: "docker daemon unreachable\nmore"}
+		}),
+	}
+	text := plain(Draw(Compute(list, WindowAll, now, nil, nil), 120, "W", presentation.GlyphModeBasic, testPalette))
+	for _, want := range []string{"##-", "infra", "failed: docker daemon unreachable"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+}

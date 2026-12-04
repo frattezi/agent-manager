@@ -2,6 +2,7 @@ package rail_test
 
 import (
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	"slices"
 	"strings"
@@ -149,5 +150,58 @@ func TestRunsGroupByStageWithAgeAndFoldedQueue(t *testing.T) {
 	}
 	if folds := model.HostCollapsed(); !slices.Contains(folds, rail.HostFold{Path: "runs-open:queued"}) {
 		t.Fatalf("an unfolded Queued is not kept: %v", folds)
+	}
+}
+
+func TestRunRowsSayActivityFailureKindAndRecovering(t *testing.T) {
+	row := func(run rail.Run, mode presentation.GlyphMode) string {
+		model := rail.New(nil)
+		model.Reconcile(rail.Snapshot{Runs: []rail.Run{run}})
+		ctx := renderContext(80, 8)
+		ctx.GlyphMode = mode
+		for _, line := range model.Render(ctx, rail.Frame{}).Lines {
+			if text := ansi.Strip(line.Text); strings.Contains(text, "Ticket") {
+				return text
+			}
+		}
+		t.Fatal("no run row")
+		return ""
+	}
+	running := rail.Run{ID: "r", Ticket: "x", Title: "Ticket", Status: "running", Stage: runs.StageRunning, Activity: "review", Step: 1, Steps: []string{"a", "b", "c", "d"}}
+	if got := row(running, presentation.GlyphModeAdvanced); !strings.Contains(got, "review ▰▰▱▱") {
+		t.Errorf("running row = %q", got)
+	}
+	if got := row(running, presentation.GlyphModeBasic); !strings.Contains(got, "review ##--") {
+		t.Errorf("basic running row = %q", got)
+	}
+	running.Steps = nil
+	if got := row(running, presentation.GlyphModeAdvanced); !strings.Contains(got, "review") || strings.Contains(got, "▰") {
+		t.Errorf("row without steps = %q", got)
+	}
+	failed := rail.Run{ID: "f", Ticket: "x", Title: "Ticket", Status: "failed", Stage: runs.StageFailed, Failure: "infra"}
+	if got := row(failed, presentation.GlyphModeAdvanced); !strings.Contains(got, "infra") || strings.Contains(got, "failed") {
+		t.Errorf("failed row = %q", got)
+	}
+	failed.Failure = ""
+	if got := row(failed, presentation.GlyphModeAdvanced); !strings.Contains(got, "failed") {
+		t.Errorf("failed row without a kind = %q", got)
+	}
+	recovering := rail.Run{ID: "c", Ticket: "x", Title: "Ticket", Status: "failed", Stage: runs.StageRunning, Recovering: "recovering 1 of 2"}
+	if got := row(recovering, presentation.GlyphModeAdvanced); !strings.Contains(got, "↻") || !strings.Contains(got, "recovering 1 of 2") {
+		t.Errorf("recovering row = %q", got)
+	}
+	if got := row(recovering, presentation.GlyphModeBasic); !strings.Contains(got, "r Ticket") {
+		t.Errorf("basic recovering row = %q", got)
+	}
+}
+
+func TestRecoveringRunsAreOutOfTheAttentionFilter(t *testing.T) {
+	model := rail.New(nil)
+	model.Reconcile(rail.Snapshot{Runs: []rail.Run{{ID: "c", Ticket: "x", Title: "Recovering one", Status: "failed", Stage: runs.StageRunning, Recovering: "recovering 1 of 2"}}})
+	model.SetFilteringAttention(true)
+	for _, line := range model.Render(renderContext(80, 8), rail.Frame{}).Lines {
+		if strings.Contains(ansi.Strip(line.Text), "Recovering one") {
+			t.Fatal("attention filter keeps a recovering Run")
+		}
 	}
 }

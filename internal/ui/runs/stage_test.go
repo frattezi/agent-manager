@@ -57,3 +57,43 @@ func TestAgo(t *testing.T) {
 		}
 	}
 }
+
+func TestRecoveringRunsSitUnderRunningWithTheirOwnLabel(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	recovery := func(status string, f *Failure) Ticket {
+		r := run("b", "jira:A", "k2", status, t0.Add(time.Hour))
+		r.Trigger = Trigger{Kind: TriggerRecovery, Attempt: 1}
+		r.Failure = f
+		first := run("a", "jira:A", "k1", StatusFailed, t0)
+		first.Failure = &Failure{Kind: "infra"}
+		first.Failure.Recovery = &struct {
+			Attempt int  `json:"attempt"`
+			Of      int  `json:"of"`
+			Spent   bool `json:"spent"`
+		}{1, 2, false}
+		return Tickets([]Record{r, first}, nil, nil)[0]
+	}
+	running := recovery(StatusRunning, nil)
+	if got := running.Stage(false, false); got != StageRunning {
+		t.Errorf("running Recovery Run stage = %q", got)
+	}
+	if got := running.RecoveryLabel(); got != "recovering 1 of 2" {
+		t.Errorf("label = %q", got)
+	}
+	if got := recovery(StatusQueued, nil).Stage(false, false); got != StageRunning {
+		t.Errorf("queued Recovery Run stage = %q", got)
+	}
+	if got := recovery(StatusNeedsHuman, nil).Stage(false, false); got != StageNeedsYou {
+		t.Errorf("needs-human Recovery Run stage = %q", got)
+	}
+	spent := Record{Status: StatusFailed, Failure: &Failure{Kind: "agent"}}
+	if spent.Recovering() {
+		t.Error("a failure with no recovery is being recovered")
+	}
+	failedWithLeft := run("c", "jira:B", "k", StatusFailed, t0)
+	failedWithLeft.Failure = &Failure{Kind: "agent", Recovery: running.Runs[1].Failure.Recovery}
+	ticket := Tickets([]Record{failedWithLeft}, nil, nil)[0]
+	if ticket.Stage(false, false) != StageRunning || ticket.RecoveryLabel() != "recovering 1 of 2" {
+		t.Errorf("failed with recoveries left: %q %q", ticket.Stage(false, false), ticket.RecoveryLabel())
+	}
+}
