@@ -293,6 +293,9 @@ func (m *Model) runIntent(intent uirail.Intent) (tea.Cmd, bool) {
 			return nil, true
 		}
 		return m.openRunLog(run), true
+	case uirail.MoveToGroup:
+		m.openMetrics()
+		return nil, true
 	case uirail.Restart:
 		m.requestRerun()
 		return nil, true
@@ -431,6 +434,7 @@ func (m *Model) runLegend() (legendSection, bool) {
 	if hasTicket {
 		pairs = append(pairs, [2]string{m.listGlyph(keybind.MarkIdle), solvedAction(ticket)})
 	}
+	pairs = append(pairs, [2]string{m.listGlyph(keybind.Move), "metrics"})
 	return legendSection{Title: "Run", Primary: primary, Pairs: append(pairs, finished...)}, true
 }
 

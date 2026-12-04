@@ -176,12 +176,22 @@ func groupRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]stri
 	return h.rows
 }
 
+func sharedVerbHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
+	h := helpRows{list: list, mode: mode}
+	h.action("dealt with", keybind.MarkIdle)
+	h.action("run again", keybind.Restart)
+	h.action("act on the row", keybind.Prompt)
+	h.action("put away", keybind.Archive)
+	return h.rows
+}
+
 func runRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
 	h := helpRows{list: list, mode: mode}
 	h.action("answer a needs-human Run", keybind.Prompt)
 	h.action("mark the Ticket solved (hidden as finished) / unmark it", keybind.MarkIdle)
 	h.action("show / hide the finished Tickets (merged, or marked solved)", keybind.FinishedRuns)
 	h.action("Runs header: step into the Overview", keybind.Open)
+	h.action("open the Project metrics card", keybind.Move)
 	return h.rows
 }
 
@@ -251,6 +261,7 @@ func helpSections(ctx Context) []helpSection {
 	list := ctx.ListKeys
 	sections := []helpSection{
 		{title: "list", rows: listHelpRows(list, ctx.ArrowStep, ctx.ArrowAttach, ctx.Glyphs)},
+		{title: "the four verbs every row shares", rows: sharedVerbHelpRows(list, mode)},
 		{id: FocusSession, title: "session under the cursor", rows: sessionRowHelpRows(list, mode)},
 		{title: "the mark on a session row", rows: markHelpRows(list, ctx.Glyphs)},
 		{title: "the mark on a Pull Requests row", rows: pullRequestMarkHelpRows(mode)},
