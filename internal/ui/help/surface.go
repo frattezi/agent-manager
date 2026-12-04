@@ -45,8 +45,8 @@ type Card struct {
 	mode     presentation.GlyphMode
 }
 
-func NewSurface(root Root, scope Scope) *Surface {
-	return &Surface{state: New(scope), root: root}
+func NewSurface(root Root, scope Scope, focus Focus) *Surface {
+	return &Surface{state: NewFocused(scope, focus), root: root}
 }
 
 func (s *Surface) State() *State { return &s.state }

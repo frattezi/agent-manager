@@ -177,7 +177,7 @@ func (s State) Content(ctx Context) Content {
 		Title:  title,
 		Head:   head,
 		Lines:  lines,
-		Hints:  s.hints(ctx.ListKeys.Binding(keybind.Help), ctx.Glyphs.Mode),
+		Hints:  s.hints(ctx.ListKeys.Binding(keybind.Help), ctx.Glyphs.Mode, s.nextTitle(ctx)),
 		Offset: s.scroll,
 	}
 }
@@ -197,7 +197,20 @@ func (s State) searchLine(sections []helpSection, ctx Context) string {
 	return line + ctx.Styles.Subtle.Render(fmt.Sprintf("   %d%s", count, label))
 }
 
-func (s State) hints(binding keybind.Binding, mode presentation.GlyphMode) [][2]string {
+// nextTitle is the section tab steps to, empty when the card has no row to
+// step from or only one section to show.
+func (s State) nextTitle(ctx Context) string {
+	if s.focus == "" || s.scope == Review {
+		return ""
+	}
+	sections := s.visibleSections(ctx)
+	if len(sections) < 2 {
+		return ""
+	}
+	return sections[1].title
+}
+
+func (s State) hints(binding keybind.Binding, mode presentation.GlyphMode, next string) [][2]string {
 	closeKeys := "q"
 	for _, key := range closeBinding(binding).Keys() {
 		if key.Tea() != "q" {
@@ -211,8 +224,12 @@ func (s State) hints(binding keybind.Binding, mode presentation.GlyphMode) [][2]
 	if s.query != "" {
 		return [][2]string{{presentation.NavigationLabel(mode, "↑↓/jk"), "scroll"}, {"/", "search"}, docs, {"esc", "clear search"}, {closeKeys, "close"}}
 	}
-	return [][2]string{
+	hints := [][2]string{
 		{presentation.NavigationLabel(mode, "↑↓/jk"), "scroll"}, {"pgup/pgdn", "page"}, {"g/G", "top/bottom"},
 		{"/", "search"}, docs, {"esc/" + closeKeys, "close"},
 	}
+	if next != "" {
+		hints = append([][2]string{{"tab", "next: " + next}}, hints...)
+	}
+	return hints
 }

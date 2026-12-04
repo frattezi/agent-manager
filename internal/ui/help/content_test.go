@@ -1,6 +1,7 @@
 package help
 
 import (
+	tea "github.com/charmbracelet/bubbletea"
 	"strings"
 	"testing"
 
@@ -160,5 +161,30 @@ func TestCardWidthPreservesCurrentPolicy(t *testing.T) {
 		if got := CardWidth(test.terminal); got != test.want {
 			t.Errorf("CardWidth(%d) = %d, want %d", test.terminal, got, test.want)
 		}
+	}
+}
+
+func TestFocusedSectionLeadsAndTabSteps(t *testing.T) {
+	ctx := testContext(84)
+	for focus, title := range map[Focus]string{
+		FocusSession: "session under the cursor", FocusGroup: "group under the cursor", FocusRun: "Run under the cursor",
+		FocusPullRequest: "Pull Request under the cursor", FocusAutomation: "Automation under the cursor",
+	} {
+		s := NewFocused(Global, focus)
+		if got := ansi.Strip(s.Content(ctx).Lines[0]); !strings.Contains(got, title) {
+			t.Errorf("%s: first line %q", focus, got)
+		}
+	}
+	s := NewFocused(Global, FocusRun)
+	content := s.Content(ctx)
+	if h := content.Hints[0]; h[0] != "tab" || !strings.HasPrefix(h[1], "next: ") {
+		t.Fatalf("foot does not name the next section: %v", content.Hints)
+	}
+	s.Update(tea.KeyMsg{Type: tea.KeyTab}, Viewport{Rows: 10, Lines: 100})
+	if got := ansi.Strip(s.Content(ctx).Lines[0]); !strings.Contains(got, "Automation under the cursor") && !strings.Contains(got, "Bot Profile") {
+		t.Errorf("tab did not step: %q", got)
+	}
+	if h := New(Global).Content(ctx).Hints[0]; h[0] == "tab" {
+		t.Errorf("no row, no tab hint")
 	}
 }

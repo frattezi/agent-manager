@@ -11,6 +11,7 @@ import (
 // The key map is grouped the way its bindings are learned: by what is under
 // the cursor or which screen is up, rather than listed alphabetically.
 type helpSection struct {
+	id    Focus
 	title string
 	rows  [][2]string
 }
@@ -174,6 +175,15 @@ func groupRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]stri
 	return h.rows
 }
 
+func runRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
+	h := helpRows{list: list, mode: mode}
+	h.action("answer a needs-human Run", keybind.Prompt)
+	h.action("mark the Ticket solved (hidden as finished) / unmark it", keybind.MarkIdle)
+	h.action("show / hide the finished Tickets (merged, or marked solved)", keybind.FinishedRuns)
+	h.action("Runs header: step into the Overview", keybind.Open)
+	return h.rows
+}
+
 func connectionRowHelpRows(list keybind.Table, mode presentation.GlyphMode) [][2]string {
 	h := helpRows{list: list, mode: mode}
 	h.action("fold / unfold", keybind.Open)
@@ -240,14 +250,15 @@ func helpSections(ctx Context) []helpSection {
 	list := ctx.ListKeys
 	sections := []helpSection{
 		{title: "list", rows: listHelpRows(list, ctx.ArrowStep, ctx.ArrowAttach, ctx.Glyphs)},
-		{title: "session under the cursor", rows: sessionRowHelpRows(list, mode)},
+		{id: FocusSession, title: "session under the cursor", rows: sessionRowHelpRows(list, mode)},
 		{title: "the mark on a session row", rows: markHelpRows(list, ctx.Glyphs)},
 		{title: "the mark on a Pull Requests row", rows: pullRequestMarkHelpRows(mode)},
-		{title: "Pull Request under the cursor", rows: pullRequestRowHelpRows(list, mode)},
-		{title: "group under the cursor", rows: groupRowHelpRows(list, mode)},
-		{title: "SSH connection under the cursor", rows: connectionRowHelpRows(list, mode)},
-		{title: "Automation under the cursor", rows: automationRowHelpRows(list, mode)},
-		{title: "Bot Profile under the cursor", rows: botRowHelpRows(list, mode)},
+		{id: FocusPullRequest, title: "Pull Request under the cursor", rows: pullRequestRowHelpRows(list, mode)},
+		{id: FocusGroup, title: "group under the cursor", rows: groupRowHelpRows(list, mode)},
+		{id: FocusConnection, title: "SSH connection under the cursor", rows: connectionRowHelpRows(list, mode)},
+		{id: FocusAutomation, title: "Automation under the cursor", rows: automationRowHelpRows(list, mode)},
+		{id: FocusRun, title: "Run under the cursor", rows: runRowHelpRows(list, mode)},
+		{id: FocusBot, title: "Bot Profile under the cursor", rows: botRowHelpRows(list, mode)},
 		{title: "AI usage under the cursor", rows: usageRowHelpRows(list, mode)},
 		{title: "Computer usage under the cursor", rows: computerRowHelpRows(list, mode)},
 		{title: titledWith("quick prompt mode", list, mode, keybind.Prompt), rows: [][2]string{
@@ -432,7 +443,15 @@ func (s State) visibleSections(ctx Context) []helpSection {
 	if s.scope == Review {
 		return formatSections([]helpSection{reviewHelpSection(ctx.ListKeys, ctx.ReviewRows, ctx.Glyphs.Mode)}, ctx.Glyphs.Mode)
 	}
-	return helpSections(ctx)
+	sections := helpSections(ctx)
+	for i, section := range sections {
+		if s.focus != "" && section.id == s.focus {
+			// The row's own section leads and the others follow in catalog order.
+			start := (i + s.shift) % len(sections)
+			return append(append([]helpSection(nil), sections[start:]...), sections[:start]...)
+		}
+	}
+	return sections
 }
 
 // matchHelp narrows the catalog to rows whose key or description contains

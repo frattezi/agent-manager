@@ -516,7 +516,7 @@ func TestHelpSurfaceOverReviewScopesToReviewAndPopsBack(t *testing.T) {
 }
 
 func TestHelpSurfaceHoldsTheScopeItWasOpenedWith(t *testing.T) {
-	s := uihelp.NewSurface(helpHost{helpModel()}, uihelp.Review)
+	s := uihelp.NewSurface(helpHost{helpModel()}, uihelp.Review, "")
 	if !s.Dismissible() || s.Owner() != uisurface.Manager {
 		t.Fatal("help must be a dismissible manager-owned card")
 	}
