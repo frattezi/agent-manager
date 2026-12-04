@@ -21,13 +21,38 @@ type Ticket struct {
 	Solved bool
 }
 
-// Latest is the Ticket's newest Run.
-func (t Ticket) Latest() Record { return t.Runs[0] }
+// Latest is the Run the Ticket's row shows: the newest Run whose pull request
+// merged or closed, else the newest Run. A follow-up Run created while an
+// earlier Run was open can stop after that Run recorded the merge, and must
+// not hide it.
+func (t Ticket) Latest() Record {
+	if i := t.settled(); i >= 0 {
+		return t.Runs[i]
+	}
+	return t.Runs[0]
+}
+
+// Settled reports whether a Run of the Ticket records its pull request as
+// merged or closed.
+func (t Ticket) Settled() bool { return t.settled() >= 0 }
+
+func (t Ticket) settled() int {
+	return slices.IndexFunc(t.Runs, func(r Record) bool { return r.PRState == "MERGED" || r.PRState == "CLOSED" })
+}
+
+// LatestRuns is each Ticket's Latest Run by ticket ref, over runs in any order.
+func LatestRuns(list []Record) map[string]Record {
+	out := map[string]Record{}
+	for _, t := range Tickets(list, nil, nil) {
+		out[t.Ref] = t.Latest()
+	}
+	return out
+}
 
 // Finished reports whether the Ticket needs nothing more: the owner marked it
 // solved, or its latest Run is done and Fractory has cleaned it up.
 func (t Ticket) Finished() bool {
-	if t.Solved {
+	if t.Solved || t.Settled() {
 		return true
 	}
 	latest := t.Latest()
@@ -73,7 +98,7 @@ func Tickets(list []Record, requested, solved map[string]bool) []Ticket {
 			}
 			return 0
 		})
-		latest := runs[0]
+		latest := tickets[i].Latest()
 		tickets[i].Pending = requested[latest.ID] && !keys[latest.TicketRef+RerunKeyInfix+latest.ID]
 		tickets[i].Solved = solved[latest.ID]
 	}

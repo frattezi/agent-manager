@@ -116,3 +116,28 @@ func TestFindTicketByRunIDOrRef(t *testing.T) {
 		t.Fatal("an unknown id found a Ticket")
 	}
 }
+
+func TestMergedPullRequestFinishesTheTicketWhateverTheNewestRunIs(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	merged := run("m1", "gh:A-1", "gh:A-1", "done", t0)
+	merged.PRState = "MERGED"
+	list := []Record{merged, run("f1", "gh:A-1", "gh:A-1:review:c", "failed", t0.Add(time.Hour))}
+	ticket := Tickets(list, nil, nil)[0]
+	if ticket.Latest().ID != "m1" || !ticket.Finished() || ticket.Stage(false, false) != StageFinished {
+		t.Fatalf("latest=%s finished=%v stage=%s", ticket.Latest().ID, ticket.Finished(), ticket.Stage(false, false))
+	}
+	if got := LatestRuns(list)["gh:A-1"].ID; got != "m1" {
+		t.Fatalf("LatestRuns = %s", got)
+	}
+}
+
+func TestNewestFailedRunWithoutAMergeKeepsTheFailedRow(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	open := run("o1", "gh:A-1", "gh:A-1", "done", t0)
+	open.PRState = "OPEN"
+	list := []Record{open, run("f1", "gh:A-1", "gh:A-1:ci:c", "failed", t0.Add(time.Hour))}
+	ticket := Tickets(list, nil, nil)[0]
+	if ticket.Latest().ID != "f1" || ticket.Finished() || ticket.Stage(false, false) != StageFailed {
+		t.Fatalf("latest=%s finished=%v stage=%s", ticket.Latest().ID, ticket.Finished(), ticket.Stage(false, false))
+	}
+}

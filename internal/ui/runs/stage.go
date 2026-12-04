@@ -52,7 +52,7 @@ func (s Stage) FoldedByDefault() bool { return s == StageQueued || s == StageFin
 func (t Ticket) Stage(answered, ticketDone bool) Stage {
 	latest := t.Latest()
 	switch {
-	case t.Solved:
+	case t.Solved, t.Settled():
 		return StageFinished
 	case latest.Status == StatusNeedsHuman && answered:
 		return StageNone
