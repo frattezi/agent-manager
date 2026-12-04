@@ -305,19 +305,35 @@ func (r renderer) renderPullRequest(row treeRow, selected bool, width int, pad, 
 	if selected {
 		nameStyle = lipgloss.NewStyle().Foreground(lipgloss.Color(r.ctx.Theme.Bright)).Bold(true)
 	}
-	author := ""
-	if pr.Author != "" {
-		author = r.palette.subtle.Render(presentation.EscapeControlsInline(pr.Author))
-	}
-	if pr.Age != "" {
-		author = strings.TrimSpace(author + " " + r.palette.muted.Render(pr.Age))
-	}
 	number := "#" + strconv.Itoa(pr.Number)
 	lead := pad + guides + r.markGlyph(pr.Mark, pr.Stale) + " " + r.palette.subtle.Render(number) + " "
-	room := width - railGutter - ansi.StringWidth(lead) - ansi.StringWidth(author) - 2
-	title := ansi.Truncate(presentation.EscapeControlsInline(pr.Title), max(room, 0), "…")
+	text := presentation.EscapeControlsInline(pr.Title)
+	age := ""
+	if pr.Age != "" {
+		age = r.palette.muted.Render(pr.Age)
+	}
+	author := age
+	if pr.Author != "" {
+		author = strings.TrimSpace(r.palette.subtle.Render(presentation.EscapeControlsInline(pr.Author)) + " " + age)
+	}
+	// The title gets the width first: the author goes before the title is cut, then the age.
+	room := func(meta string) int {
+		gap := 0
+		if meta != "" {
+			gap = 2
+		}
+		return width - railGutter - ansi.StringWidth(lead) - ansi.StringWidth(meta) - gap
+	}
+	meta := ""
+	for _, candidate := range []string{author, age} {
+		if ansi.StringWidth(text) <= room(candidate) {
+			meta = candidate
+			break
+		}
+	}
+	title := ansi.Truncate(text, max(room(meta), 0), "…")
 	head := lead + r.palette.highlight(title, r.model.search, nameStyle)
-	return renderedTreeRow{text: paint(rowColumns(head, author, width-railGutter), width, background), handleX: -1}
+	return renderedTreeRow{text: paint(rowColumns(head, meta, width-railGutter), width, background), handleX: -1}
 }
 
 func (r renderer) renderPRChild(row treeRow, selected bool, width int, pad, guides, background string) renderedTreeRow {
