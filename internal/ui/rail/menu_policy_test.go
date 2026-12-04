@@ -315,10 +315,10 @@ func TestRunMenuOffersRerunOnlyWhenPossible(t *testing.T) {
 	items := func(id string) []menuItem {
 		return model.rowMenuItems(model.rows[model.rowIndex(Selection{Kind: RunRow, Run: id}.key())])
 	}
-	if got := items("f"); len(got) != 3 || got[1].label != "Re-run" || got[1].action != Restart {
+	if got := items("f"); len(got) != 4 || got[1].label != "Re-run" || got[1].action != Restart {
 		t.Fatalf("failed menu = %+v", got)
 	}
-	if got := items("d"); len(got) != 2 || got[0].label != "Open log" {
+	if got := items("d"); len(got) != 3 || got[0].label != "Open log" || got[2].action != MoveToGroup {
 		t.Fatalf("done menu = %+v", got)
 	}
 }
@@ -331,7 +331,7 @@ func TestRunMenuMarksAndUnmarksTheTicketSolved(t *testing.T) {
 	}})
 	last := func(id string) menuItem {
 		items := model.rowMenuItems(model.rows[model.rowIndex(Selection{Kind: RunRow, Run: id}.key())])
-		return items[len(items)-1]
+		return items[len(items)-2]
 	}
 	if got := last("f"); got.label != "Mark solved" || got.action != MarkIdle {
 		t.Fatalf("open Ticket's menu ends with %+v", got)

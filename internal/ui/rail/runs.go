@@ -350,7 +350,7 @@ func runMenuItems(run Run) []menuItem {
 	if run.Solved {
 		solved.label = "Unmark solved"
 	}
-	return append(items, solved)
+	return append(items, solved, menuItem{label: "Project metrics", action: MoveToGroup})
 }
 
 // rerunMarker is the Re-run count after the status dot: ↻N in Advanced glyph

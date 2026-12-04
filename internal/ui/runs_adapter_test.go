@@ -133,6 +133,20 @@ func TestRunsRefuseTheKeysThatChangeASession(t *testing.T) {
 	}
 }
 
+func TestMoveOnARunOpensTheMetricsCard(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	loadRuns(t, m, testRuns())
+	selectRun(t, m, "r1")
+	if _, taken := m.runIntent(uirail.Intent{Kind: uirail.MoveToGroup, Target: m.railSelection()}); !taken {
+		t.Fatal("m on a run must be taken")
+	}
+	top, _ := m.top()
+	if _, ok := top.(*metricsSurface); !ok {
+		t.Fatalf("top surface = %T, want the metrics card", top)
+	}
+}
+
 func TestRunsLoadedWithTheSameListKeepsTheCursor(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
@@ -150,7 +164,7 @@ func TestRunLegendNamesTheLogKey(t *testing.T) {
 	loadRuns(t, m, testRuns())
 	selectRun(t, m, "r2")
 	legend, ok := m.runLegend()
-	if !ok || legend.Title != "Run" || legend.Primary[1] != "opens the log" || len(legend.Pairs) != 1 || legend.Pairs[0] != [2]string{".", "mark solved"} {
+	if !ok || legend.Title != "Run" || legend.Primary[1] != "opens the log" || len(legend.Pairs) != 2 || legend.Pairs[0] != [2]string{".", "mark solved"} || legend.Pairs[1] != [2]string{"m", "metrics"} {
 		t.Fatalf("legend = %+v, %v", legend, ok)
 	}
 }
