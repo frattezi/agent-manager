@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"github.com/YoanWai/agent-manager/internal/fractoryhome"
 	"io"
 	"os"
 	"time"
@@ -18,7 +19,7 @@ func runsSection() section {
 			usage: usageRunsResolve,
 			about: "mark a Ticket solved once its failure is handled by hand, so the rail lists it with the finished Tickets until a newer Run; --undo lists it again",
 			run: func(args []string, _ func() string, _ string) error {
-				return runRunsResolve(os.Stdout, runs.Dir(), args, time.Now())
+				return runRunsResolve(os.Stdout, fractoryhome.Sub("runs"), args, time.Now())
 			},
 		},
 	})

@@ -92,18 +92,6 @@ func TestQuestionOnlyForNeedsHuman(t *testing.T) {
 	}
 }
 
-func TestDirHonoursFractoryHome(t *testing.T) {
-	t.Setenv("FRACTORY_HOME", "/srv/fractory")
-	if got := Dir(); got != "/srv/fractory/runs" {
-		t.Fatalf("Dir = %q", got)
-	}
-	t.Setenv("FRACTORY_HOME", "")
-	home, _ := os.UserHomeDir()
-	if got := Dir(); got != filepath.Join(home, ".fractory", "runs") {
-		t.Fatalf("Dir = %q", got)
-	}
-}
-
 func TestBaseBranchReadsTheRepoConfigAndDefaultsToMain(t *testing.T) {
 	repo := t.TempDir()
 	if got := BaseBranch(repo); got != "main" {

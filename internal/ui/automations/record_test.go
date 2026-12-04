@@ -1,13 +1,12 @@
 package automations
 
 import (
+	"github.com/YoanWai/agent-manager/internal/fractoryhome"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
-
-	"github.com/YoanWai/agent-manager/internal/ui/runs"
 )
 
 func writeFile(t *testing.T, dir, name, data string) {
@@ -134,7 +133,7 @@ func TestAnAbsentRecordsDirectoryIsNoRecords(t *testing.T) {
 
 func TestDirectoriesResolveBesideTheRunsRegistry(t *testing.T) {
 	t.Setenv("FRACTORY_HOME", "/srv/fractory")
-	home := filepath.Dir(runs.Dir())
+	home := filepath.Dir(fractoryhome.Sub("runs"))
 	if RequestsDir() != filepath.Join(home, "automations", "requests") || RecordsDir() != filepath.Join(home, "automations") {
 		t.Fatalf("dirs = %q, %q beside %q", RequestsDir(), RecordsDir(), home)
 	}
@@ -142,7 +141,7 @@ func TestDirectoriesResolveBesideTheRunsRegistry(t *testing.T) {
 	t.Setenv("FRACTORY_HOME", "")
 	t.Setenv("HOME", fallback)
 	t.Setenv("USERPROFILE", fallback)
-	home = filepath.Dir(runs.Dir())
+	home = filepath.Dir(fractoryhome.Sub("runs"))
 	if home != filepath.Join(fallback, ".fractory") || RecordsDir() != filepath.Join(home, "automations") || RequestsDir() != filepath.Join(home, "automations", "requests") {
 		t.Fatalf("fallback dirs = %q, %q beside %q", RequestsDir(), RecordsDir(), home)
 	}

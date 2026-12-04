@@ -13,8 +13,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/YoanWai/agent-manager/internal/fractoryhome"
 )
 
 // RecordVersion is the only RunRecord version this reader understands.
@@ -136,9 +134,6 @@ func (r Record) Question() string {
 	}
 	return r.Result.Question
 }
-
-// Dir is the registry directory: $FRACTORY_HOME/runs, else ~/.fractory/runs.
-func Dir() string { return fractoryhome.Sub("runs") }
 
 // Repositories is every checkout the Runs in list were made in, once each and
 // sorted, so a lookup across them does not depend on which Run moved last.
