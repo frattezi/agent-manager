@@ -92,9 +92,7 @@ func TestSettingsTogglesListDensity(t *testing.T) {
 	if m.settingsCard().State().ComfortableRows {
 		t.Fatal("settings should open on compact by default")
 	}
-	for i := 0; i < uisettings.FieldDensity; i++ {
-		m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown})
-	}
+	stepSettingsTo(m, uisettings.FieldDensity, func() { m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown}) })
 	if m.settingsCard().State().Field != uisettings.FieldDensity {
 		t.Fatalf("stepping down should reach the density field, got %d", m.settingsCard().State().Field)
 	}

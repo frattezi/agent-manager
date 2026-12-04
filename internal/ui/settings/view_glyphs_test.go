@@ -15,6 +15,7 @@ func TestCompatibleSettingsKeepEditorTextAndFormatActionKeys(t *testing.T) {
 	const literal = "editor-↵⌫◂▸"
 	s := openState(testContext())
 	s.Editor = NewEditorRow(literal, nil)
+	s.Folded = nil
 	for _, mode := range []presentation.GlyphMode{presentation.GlyphModeBasic, presentation.GlyphModeAdvanced} {
 		ctx := viewContext()
 		ctx.GlyphMode = mode

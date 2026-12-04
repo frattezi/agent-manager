@@ -108,12 +108,15 @@ const (
 // State is the open dialog: the choice on every row, the sub-pickers, and
 // the baseline a save compares against.
 type State struct {
-	GlyphMode       presentation.GlyphMode
-	Motion          presentation.Motion
-	ToolNames       []string
-	ToolIndex       int
-	ThemeIndex      int
-	Field           int
+	GlyphMode  presentation.GlyphMode
+	Motion     presentation.Motion
+	ToolNames  []string
+	ToolIndex  int
+	ThemeIndex int
+	Field      int
+	// Folded is whether each group is folded; the heading's own cursor
+	// value is FieldCount plus the group's index.
+	Folded          []bool
 	LayoutSplit     bool
 	ReviewScope     string
 	EnterFocuses    bool
@@ -234,6 +237,7 @@ func FromSnapshot(s Snapshot) State {
 		ManualTheme: uitheme.Palettes[uitheme.Index(value(ThemeSetting))].Name,
 		CLIHidden:   hidden,
 		Editor:      NewEditorRow(value(EditorSetting), s.Editors),
+		Folded:      foldedGroups(),
 	}
 	for _, setting := range table {
 		if setting.Flag != nil {

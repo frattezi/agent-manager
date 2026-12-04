@@ -139,13 +139,16 @@ func (s *State) View(ctx ViewContext) Frame {
 	if s.envsHidden && s.Field == FieldEnvs {
 		s.Field = FieldSetup
 	}
-	fields := make([]int, 0, FieldCount)
+	// A row the cursor rests on is never folded away.
+	if s.Field < FieldCount {
+		s.setFolded(groupOf(s.Field), false)
+	}
 	lines := make([]string, 0, FieldCount)
 	for field := range FieldCount {
 		if field == FieldEnvs && s.envsHidden {
+			lines = append(lines, "")
 			continue
 		}
-		fields = append(fields, field)
 		switch field {
 		case FieldTool:
 			lines = append(lines, row(FieldTool, label(FieldTool), toolValue))
@@ -188,7 +191,10 @@ func (s *State) View(ctx ViewContext) Frame {
 			lines = append(lines, row(field, setting.Row, presentation.KeyLabel(ctx.GlyphMode, setting.label(*setting.Flag(s)))))
 		}
 	}
-	hint := [][2]string{{presentation.NavigationLabel(ctx.GlyphMode, "↑↓"), "field"}, {presentation.NavigationLabel(ctx.GlyphMode, "←→"), "change"}, {"↵/esc", "save and close"}}
+	hint := [][2]string{{presentation.NavigationLabel(ctx.GlyphMode, "↑↓"), "field"}, {presentation.NavigationLabel(ctx.GlyphMode, "←→"), "change"}, {"tab", "group"}, {"↵/esc", "save and close"}}
+	if s.Field >= FieldCount {
+		hint = [][2]string{{presentation.NavigationLabel(ctx.GlyphMode, "↑↓"), "field"}, {"↵/space", "fold"}, {"tab", "group"}, {"esc", "save and close"}}
+	}
 	switch s.Field {
 	case FieldGlyphs:
 		hint = [][2]string{{presentation.NavigationLabel(ctx.GlyphMode, "↑↓"), "field"}, {presentation.NavigationLabel(ctx.GlyphMode, "←→/click"), "symbols"}, {"↵/esc", "save and close"}}
@@ -223,7 +229,33 @@ func (s *State) View(ctx ViewContext) Frame {
 			hint = [][2]string{{presentation.NavigationLabel(ctx.GlyphMode, "↑↓"), "field"}, {"↵/esc", "save and close"}}
 		}
 	}
-	return Frame{Card: Flex, Title: presentation.GlyphsFor(ctx.GlyphMode).SettingsGlyph + " Settings", Body: s.fitRows(ctx, fields, lines, hint), Hints: hint}
+	return Frame{Card: Flex, Title: presentation.GlyphsFor(ctx.GlyphMode).SettingsGlyph + " Settings", Body: s.fitRows(ctx, s.order(), s.paint(ctx, lines), hint), Hints: hint}
+}
+
+// paint is the card's lines in the order it shows them: a heading above
+// the rows of its group, none of them while the group is folded.
+func (s *State) paint(ctx ViewContext, rows []string) []string {
+	st := ctx.Styles
+	glyphs := presentation.GlyphsFor(ctx.GlyphMode)
+	out := make([]string, 0, FieldCount+len(groups))
+	for _, field := range s.order() {
+		if field < FieldCount {
+			out = append(out, rows[field])
+			continue
+		}
+		g := field - FieldCount
+		mark, name := glyphs.GroupOpenGlyph, st.Value.Bold(true)
+		if s.isFolded(g) {
+			mark = glyphs.GroupClosedGlyph
+		}
+		marker := "  "
+		if s.Field == field {
+			marker = st.Marker.Render(glyphs.SelectionGlyph + " ")
+			name = st.Focused
+		}
+		out = append(out, marker+st.Subtle.Render(mark)+" "+name.Render(groups[g].title))
+	}
+	return out
 }
 
 // fitRows windows the rows that fit, held still while the focused row stays

@@ -312,6 +312,8 @@ func helpSections(ctx Context) []helpSection {
 			{presentation.NavigationLabel(mode, "←→"), "change the value, including Compatible / Advanced symbols"},
 			{"click", "pick a field, click it again to change or run it"},
 			{"click once", "the docs, saved prompts and the symbols preview"},
+			{"tab / shift+tab", "step between groups"},
+			{"space", "fold or unfold a group; so do ↵ and a click on its heading"},
 			{"↵", "run the field's action, like saved prompts or the docs"},
 			{"esc", "save and close"},
 		}},

@@ -32,8 +32,10 @@ func TestTableCoversEveryRow(t *testing.T) {
 	s := openState(testContext())
 	view := viewContext()
 	view.Envs = []Env{{Name: "work"}}
+	s.Folded = nil
+	view.Height = 80
 	lines := strings.Split(s.View(view).Body, "\n")
-	if len(lines) != FieldCount {
+	if len(lines) != FieldCount+len(groups) {
 		t.Fatalf("the dialog paints %d lines for %d fields", len(lines), FieldCount)
 	}
 	written := map[string]bool{}
@@ -44,8 +46,9 @@ func TestTableCoversEveryRow(t *testing.T) {
 		if setting.Row == "" {
 			continue
 		}
-		if !strings.Contains(lines[setting.Field], setting.Row) {
-			t.Errorf("line %d does not carry %q: %q", setting.Field, setting.Row, lines[setting.Field])
+		at := slices.Index(s.order(), setting.Field)
+		if at < 0 || !strings.Contains(lines[at], setting.Row) {
+			t.Errorf("row %d does not carry %q", setting.Field, setting.Row)
 		}
 		if setting.saved() && !written[setting.Key] {
 			t.Errorf("%s is never written by a save", setting.Key)

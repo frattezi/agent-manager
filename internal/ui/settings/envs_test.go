@@ -21,11 +21,12 @@ func TestEnvironmentsRowWaitsForAProfile(t *testing.T) {
 	if body := s.View(view).Body; strings.Contains(body, "environments") {
 		t.Fatalf("an environments row with no profile:\n%s", body)
 	}
+	s.Folded = nil
 	s.Field = FieldPrompts
-	if s.Key(key("down"), ctx); s.Field != FieldSetup {
+	if press(&s, ctx, "down", "down"); s.Field != FieldSetup {
 		t.Fatalf("down from saved prompts landed on %d, want the setup", s.Field)
 	}
-	if s.Key(key("up"), ctx); s.Field != FieldPrompts {
+	if press(&s, ctx, "up", "up"); s.Field != FieldPrompts {
 		t.Fatalf("up from the setup landed on %d, want saved prompts", s.Field)
 	}
 	view.Envs = []Env{{Name: "work"}}
