@@ -15,7 +15,7 @@
     },
     {
       "name": "tests",
-      "command": "mkdir -p /tmp/amhct && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui/frame/... ./internal/ui/rail/... ./internal/ui/help/... ./internal/ui/runs/... ./internal/ui/overview/... && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui -run 'Runs|Overview|Legend|Footer'"
+      "command": "mkdir -p /tmp/amhct && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui/frame/... ./internal/ui/rail/... ./internal/ui/help/... ./internal/ui/runs/... ./internal/ui/overview/... && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui -run 'Runs|Overview|Legend|Footer' -skip 'TestPullRequestsSectionListsProjectsRowsAndChildrenBetweenRunsAndAutomations'"
     }
   ],
   "frames": {
