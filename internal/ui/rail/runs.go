@@ -3,8 +3,10 @@ package rail
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
+	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -38,9 +40,13 @@ type Run struct {
 	CanAnswer bool
 	// Answered is true while an answer waits for Fractory's tick.
 	Answered bool
+	// Stage is the heading the Run's Ticket is listed under.
+	Stage runs.Stage
+	// Since is when the Run last changed, and Created when it was queued.
+	Since, Created time.Time
 }
 
-func (r treeRow) isRun() bool { return r.kind == RunRow || r.kind == RunsRow }
+func (r treeRow) isRun() bool { return r.kind == RunRow || r.kind == RunsRow || r.kind == RunStageRow }
 
 // runRows is the Runs section: a header, then one row per listed Run, or the
 // header alone while the section is folded. It is empty when there is
@@ -59,7 +65,42 @@ func (m Model) runRows() []treeRow {
 	if m.honorFolds() && m.hostFolds[RunsFold] {
 		return header
 	}
-	return append(header, rows...)
+	for _, stage := range runs.Stages {
+		listed := m.stageRuns(stage)
+		if len(listed) == 0 {
+			continue
+		}
+		header = append(header, treeRow{kind: RunStageRow, depth: 1, stage: stage})
+		if m.honorFolds() && m.runStageFolded(stage) {
+			continue
+		}
+		for _, run := range listed {
+			header = append(header, treeRow{kind: RunRow, depth: 2, run: run})
+		}
+	}
+	return header
+}
+
+// stageRuns is the listed Runs under one stage heading, in list order.
+func (m Model) stageRuns(stage runs.Stage) []Run {
+	var listed []Run
+	for _, row := range m.listedRunRows() {
+		if row.run.Stage == stage {
+			listed = append(listed, row.run)
+		}
+	}
+	return listed
+}
+
+// multipleProjects is true when the section holds Runs of more than one
+// Project, which is when a row names its own.
+func (m Model) multipleProjects() bool {
+	for _, run := range m.snapshot.Runs {
+		if run.Project != m.snapshot.Runs[0].Project {
+			return true
+		}
+	}
+	return false
 }
 
 // listedRunRows is one row per Run the search and the filter let through,
@@ -68,7 +109,7 @@ func (m Model) listedRunRows() []treeRow {
 	query := strings.ToLower(strings.TrimSpace(m.search))
 	var rows []treeRow
 	for _, run := range m.snapshot.Runs {
-		if m.filter == statusFilterAttention && run.Status != "needs-human" && run.Status != "failed" {
+		if m.filter == statusFilterAttention && run.Stage != runs.StageNeedsYou && run.Stage != runs.StageFailed {
 			continue
 		}
 		if query != "" && !strings.Contains(strings.ToLower(run.Ticket+" "+run.Branch+" "+run.Project+" "+run.Title+" "+run.Status), query) {
@@ -154,6 +195,61 @@ func (r renderer) renderRunsHeader(selected bool, width int, pad, background str
 	return renderedTreeRow{text: paint(head, width, background), handleX: -1, foldX: ansi.StringWidth(pad)}
 }
 
+// renderRunStage is a stage heading: its fold mark, its name and how many
+// Tickets it holds. Folded, Queued names the Projects waiting and the Ticket
+// that starts next.
+func (r renderer) renderRunStage(row treeRow, selected bool, width int, pad, guides, background string) renderedTreeRow {
+	marker := r.glyphs().GroupOpenGlyph
+	folded := r.model.rowFolded(row)
+	if folded {
+		marker = r.glyphs().GroupClosedGlyph
+	}
+	style := r.palette.subtle.Bold(true)
+	if selected {
+		style = lipgloss.NewStyle().Foreground(lipgloss.Color(r.ctx.Theme.Bright)).Bold(true)
+	}
+	listed := r.model.stageRuns(row.stage)
+	head := pad + guides + r.palette.subtle.Render(marker) + " " + style.Render(row.stage.Label()) + " " + r.palette.subtle.Render("("+strconv.Itoa(len(listed))+")")
+	if folded && row.stage == runs.StageQueued {
+		if summary := queuedSummary(listed); summary != "" {
+			room := width - railGutter - ansi.StringWidth(head) - 2
+			head += "  " + r.palette.muted.Render(ansi.Truncate(presentation.EscapeControlsInline(summary), max(room, 0), "…"))
+		}
+	}
+	return renderedTreeRow{text: paint(head, width, background), handleX: -1, foldX: ansi.StringWidth(pad + guides)}
+}
+
+// queuedSummary names the Projects with Runs waiting, with how many each, and
+// the Ticket that starts next: the one queued longest.
+func queuedSummary(queued []Run) string {
+	var names []string
+	counts := map[string]int{}
+	for _, run := range queued {
+		if run.Project == "" {
+			continue
+		}
+		if counts[run.Project] == 0 {
+			names = append(names, run.Project)
+		}
+		counts[run.Project]++
+	}
+	var parts []string
+	for _, name := range names {
+		parts = append(parts, name+" "+strconv.Itoa(counts[name]))
+	}
+	summary := strings.Join(parts, ", ")
+	next := queued[0]
+	for _, run := range queued {
+		if !run.Created.IsZero() && run.Created.Before(next.Created) {
+			next = run
+		}
+	}
+	if next.name() != "" {
+		summary += " · next " + next.name()
+	}
+	return strings.TrimPrefix(summary, " · ")
+}
+
 func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, background string) renderedTreeRow {
 	state := sessionStatusOf(row.run.Status)
 	glyph := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(r.glyphs().StatusGlyph(state))
@@ -170,9 +266,16 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	}
 	lead := pad + guides + glyph + " "
 	// The Project goes first, then the number, then the Title truncates.
-	budget := width - railGutter - ansi.StringWidth(lead) - 2
+	age := ""
+	if row.run.Stage == runs.StageNeedsYou || row.run.Stage == runs.StageFailed {
+		age = runs.Ago(row.run.Since, time.Now())
+	}
+	budget := width - railGutter - ansi.StringWidth(lead) - 2 - numberWidth(age)
 	title := presentation.EscapeControlsInline(row.run.name())
-	project := presentation.EscapeControlsInline(row.run.Project)
+	project := ""
+	if r.model.multipleProjects() {
+		project = presentation.EscapeControlsInline(row.run.Project)
+	}
 	number := row.run.Number
 	room := func() int { return budget - ansi.StringWidth(status) - numberWidth(number) }
 	keep := min(ansi.StringWidth(title), titleFloor)
@@ -190,6 +293,9 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	}
 	name += r.palette.highlight(ansi.Truncate(title, max(available, 0), "…"), r.model.search, nameStyle)
 	right := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(status)
+	if age != "" {
+		right = r.palette.subtle.Render(age) + " " + right
+	}
 	if number != "" {
 		right = r.palette.subtle.Render(number) + " " + right
 	}

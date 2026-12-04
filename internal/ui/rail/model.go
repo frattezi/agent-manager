@@ -11,6 +11,7 @@ import (
 	"time"
 
 	remote "github.com/YoanWai/agent-manager/internal/remote/value"
+	"github.com/YoanWai/agent-manager/internal/ui/runs"
 )
 
 // Session is the copied subset of a workspace session that Rail uses for
@@ -101,6 +102,9 @@ const (
 	// RunsRow is the Runs section's header; RunRow is one Run under it.
 	RunsRow
 	RunRow
+	// RunStageRow is one stage heading under the Runs header: Needs you,
+	// Failed, Running, Queued or Finished.
+	RunStageRow
 	// AutomationsRow is the Automations section's header, AutomationRow one
 	// Automation under it and FiringRow one of its firings.
 	AutomationsRow
@@ -139,8 +143,10 @@ type Selection struct {
 	SessionID string
 	Group     string
 	Host      string
-	// Run is the Run's id on a RunRow.
-	Run string
+	// Run is the Run's id on a RunRow; Stage names the heading of a
+	// RunStageRow.
+	Run   string
+	Stage runs.Stage
 	// Automation is the Automation's id on an AutomationRow and a FiringRow;
 	// Firing is the firing's record id on a FiringRow.
 	Automation string
@@ -163,6 +169,8 @@ func (s Selection) key() string {
 		return "runs"
 	case RunRow:
 		return "r:" + s.Run
+	case RunStageRow:
+		return "rs:" + string(s.Stage)
 	case AutomationsRow:
 		return "automations"
 	case AutomationRow:
@@ -248,6 +256,8 @@ type treeRow struct {
 	sess  Session
 	host  string
 	run   Run
+	// stage is the heading a RunStageRow draws.
+	stage runs.Stage
 	auto  Automation
 	fire  Firing
 	// bot is the Profile on its row and on each live Bot under it.
@@ -267,6 +277,8 @@ func (r treeRow) selection() Selection {
 		return Selection{Kind: RunsRow}
 	case RunRow:
 		return Selection{Kind: RunRow, Run: r.run.ID}
+	case RunStageRow:
+		return Selection{Kind: RunStageRow, Stage: r.stage}
 	case AutomationsRow:
 		return Selection{Kind: AutomationsRow}
 	case AutomationRow:
@@ -311,7 +323,7 @@ func (r treeRow) isRoot() bool { return r.kind == GroupRow && r.group == "" && r
 // a Bot Profile over its live Bots.
 func (r treeRow) folds() bool {
 	switch r.kind {
-	case GroupRow, ConnectionRow, RunsRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, PullRequestsRow, PRProjectRow, ComputerRow, UsageRow, OlderArchivedRow:
+	case GroupRow, ConnectionRow, RunsRow, RunStageRow, AutomationsRow, AutomationRow, BotsRow, BotProfileRow, PullRequestsRow, PRProjectRow, ComputerRow, UsageRow, OlderArchivedRow:
 		return true
 	}
 	return false
@@ -447,6 +459,8 @@ func (m Model) Rows() []Row {
 			rows[i].Name = "runs"
 		case row.kind == RunRow:
 			rows[i].Name = row.run.Ticket
+		case row.kind == RunStageRow:
+			rows[i].Name = row.stage.Label()
 		case row.kind == AutomationsRow:
 			rows[i].Name = "automations"
 		case row.kind == AutomationRow:

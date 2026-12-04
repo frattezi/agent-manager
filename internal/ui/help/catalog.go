@@ -45,7 +45,7 @@ func listHelpRows(list keybind.Table, arrowStep, arrowAttach bool, glyphs Glyphs
 	h.action("move the cursor down", keybind.Down)
 	h.fixed("click", "focus from a row or the preview in the split, select otherwise")
 	h.fixed("double click", "fold or unfold a group or Runs, focus a session full screen")
-	h.fixed("click "+presentation.GlyphsFor(mode).GroupOpenGlyph, "on the Runs header, fold or unfold Runs")
+	h.fixed("click "+presentation.GlyphsFor(mode).GroupOpenGlyph, "on Runs or a stage heading, fold or unfold it")
 	h.fixed(glyphs.RowMenu, "the row's actions, or right click")
 	h.fixed("drag "+glyphs.Reorder, presentation.NavigationLabel(mode, "move the row, into another group too, or click it for ↑↓"))
 	h.fixed("click a key", "in a footer or a card's foot, run it as if typed")

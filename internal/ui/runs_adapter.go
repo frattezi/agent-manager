@@ -97,18 +97,32 @@ func (m *Model) routeRunsMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 }
 
 // railRuns is one rail row per listed Ticket, and how many Tickets are
-// finished.
+// finished. A Ticket whose question is answered is listed under no stage.
 func (m *Model) railRuns() ([]uirail.Run, int) {
-	tickets, finished := runs.Listed(m.runTickets(), m.workspace.runs.showFinished)
-	out := make([]uirail.Run, len(tickets))
-	for i, ticket := range tickets {
+	var out []uirail.Run
+	finished := 0
+	for _, ticket := range m.runTickets() {
 		run := ticket.Latest()
-		out[i] = uirail.Run{
+		done := runs.Done(m.workspace.tickets.snapshots, run)
+		stage := ticket.Stage(m.workspace.runs.answers[run.ID] != "", done)
+		if stage == runs.StageNone {
+			continue
+		}
+		// H lists the Tickets that are over for good: cleaned up, solved or
+		// done in the Ticket Snapshot.
+		if stage == runs.StageFinished && (ticket.Finished() || done) {
+			finished++
+			if !m.workspace.runs.showFinished {
+				continue
+			}
+		}
+		out = append(out, uirail.Run{
 			ID: run.ID, Ticket: run.TicketRef, Status: run.Status, Branch: run.Branch, Mode: run.EffectiveMode(),
 			Project: run.Project(), Title: run.RunTitle(), Number: run.Number().String(),
 			Reruns: ticket.Reruns, RerunPending: ticket.Pending, CanRerun: run.CanRerun(), Solved: ticket.Solved,
 			CanAnswer: run.CanAnswer(), Answered: m.workspace.runs.answers[run.ID] != "",
-		}
+			Stage: stage, Since: run.Since(), Created: run.CreatedAt,
+		})
 	}
 	return out, finished
 }
@@ -230,7 +244,7 @@ func (m *Model) selectedRun() (runs.Record, bool) {
 // it took it. Enter opens a Run's log; the keys that change a session refuse,
 // since a Run belongs to Fractory.
 func (m *Model) runIntent(intent uirail.Intent) (tea.Cmd, bool) {
-	if intent.Target.Kind != uirail.RunRow && intent.Target.Kind != uirail.RunsRow {
+	if intent.Target.Kind != uirail.RunRow && intent.Target.Kind != uirail.RunsRow && intent.Target.Kind != uirail.RunStageRow {
 		return nil, false
 	}
 	switch intent.Kind {
@@ -322,12 +336,26 @@ func (m *Model) runLegend() (legendSection, bool) {
 		return legend, true
 	}
 	selection, ok := m.rail.Selected()
-	if !ok || (selection.Kind != uirail.RunRow && selection.Kind != uirail.RunsRow) {
+	if !ok || (selection.Kind != uirail.RunRow && selection.Kind != uirail.RunsRow && selection.Kind != uirail.RunStageRow) {
 		return legendSection{}, false
 	}
 	var finished [][2]string
 	if action := m.rail.FinishedRunsAction(); action != "" {
 		finished = [][2]string{{m.listGlyph(keybind.FinishedRuns), action}}
+	}
+	if selection.Kind == uirail.RunStageRow {
+		fold, mark := "fold", m.glyphs().GroupOpenGlyph
+		if m.rail.SelectionCollapsed(selection) {
+			fold, mark = "unfold", m.glyphs().GroupClosedGlyph
+		}
+		pairs := [][2]string{{m.listGlyph(keybind.Open), fold}}
+		if m.prefs.arrowStep {
+			pairs = [][2]string{{m.listGlyph(keybind.StepIn, keybind.StepOut), fold}, {m.listGlyph(keybind.Open), fold}}
+		}
+		if !m.prefs.mouseDisabled {
+			pairs = append(pairs, [2]string{"click " + mark, fold})
+		}
+		return legendSection{Title: selection.Stage.Label(), Pairs: append(pairs, finished...)}, true
 	}
 	if selection.Kind == uirail.RunsRow {
 		fold, mark := "fold", m.glyphs().GroupOpenGlyph

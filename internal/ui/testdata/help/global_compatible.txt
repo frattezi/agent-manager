@@ -6,7 +6,7 @@
               │   down / j          move the cursor down                                                 │
               │   click             focus from a row or the preview in the split, select otherwise       │
               │   double click      fold or unfold a group or Runs, focus a session full screen          │
-              │   click v           on the Runs header, fold or unfold Runs                              │
+              │   click v           on Runs or a stage heading, fold or unfold it                        │
               │   […]               the row's actions, or right click                                    │
               │   drag =            move the row, into another group too, or click it for up/down        │
               │   click a key       in a footer or a card's foot, run it as if typed                     │

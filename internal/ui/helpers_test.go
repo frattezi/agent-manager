@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	uirelease "github.com/YoanWai/agent-manager/internal/ui/notices/release"
+	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uilifecycle "github.com/YoanWai/agent-manager/internal/ui/session/lifecycle"
 	"os"
 	"os/exec"
@@ -346,6 +347,10 @@ func (m *Model) applyTestMsg(t *testing.T, msg tea.Msg) {
 	}
 	if msg == nil {
 		return
+	}
+	if _, ok := msg.(runsLoadedMsg); ok {
+		// Queued and Finished start folded; the tests reach the rows under them.
+		m.rail.RestoreHostFolds([]uirail.HostFold{{Path: "runs-open:queued"}, {Path: "runs-open:finished"}})
 	}
 	updated, _ := m.Update(msg)
 	*m = *updated.(*Model)

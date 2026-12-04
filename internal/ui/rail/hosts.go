@@ -3,7 +3,9 @@ package rail
 import (
 	"cmp"
 	"slices"
+	"strings"
 
+	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -72,10 +74,34 @@ var RunsFold = HostFold{Path: "runs"}
 // RunsFold is.
 var AutomationsFold = HostFold{Path: "automations"}
 
+// runStageFold is a stage heading's fold. Queued and Finished start folded,
+// so their saved entry is the opposite one: the stage is open while it is set.
+// Only a set entry is saved, so a stored choice wins over the default.
+func runStageFold(stage runs.Stage) HostFold {
+	if stage.FoldedByDefault() {
+		return HostFold{Path: "runs-open:" + string(stage)}
+	}
+	return HostFold{Path: "runs:" + string(stage)}
+}
+
+func isRunStageFold(fold HostFold) bool {
+	return fold.Host == "" && (strings.HasPrefix(fold.Path, "runs:") || strings.HasPrefix(fold.Path, "runs-open:"))
+}
+
+func (m Model) runStageFolded(stage runs.Stage) bool {
+	return m.hostFolds[runStageFold(stage)] != stage.FoldedByDefault()
+}
+
+func (m *Model) setRunStageFolded(stage runs.Stage, folded bool) {
+	m.hostFolds[runStageFold(stage)] = folded != stage.FoldedByDefault()
+}
+
 func (m Model) rowFolded(row treeRow) bool {
 	switch row.kind {
 	case OlderArchivedRow:
 		return !m.olderOpen
+	case RunStageRow:
+		return m.runStageFolded(row.stage)
 	case RunsRow:
 		return m.hostFolds[RunsFold]
 	case AutomationsRow:
@@ -102,6 +128,8 @@ func (m *Model) setRowFolded(row treeRow, folded bool) {
 	switch row.kind {
 	case OlderArchivedRow:
 		m.olderOpen = !folded
+	case RunStageRow:
+		m.setRunStageFolded(row.stage, folded)
 		return
 	case RunsRow:
 		m.hostFolds[RunsFold] = folded
@@ -213,7 +241,7 @@ func (m *Model) ForgetHost(name string) Decision {
 
 func (m *Model) RestoreHostFolds(folds []HostFold) {
 	for _, fold := range folds {
-		if fold.Host != "" || fold == RunsFold || fold == AutomationsFold || fold == BotsFold || fold == ComputerFold || fold == UsageFold || isPullRequestFold(fold) {
+		if fold.Host != "" || fold == RunsFold || fold == AutomationsFold || fold == BotsFold || fold == ComputerFold || fold == UsageFold || isPullRequestFold(fold) || isRunStageFold(fold) {
 			m.hostFolds[fold] = true
 		}
 	}
@@ -223,6 +251,8 @@ func (m Model) SelectionCollapsed(selection Selection) bool {
 	switch selection.Kind {
 	case OlderArchivedRow:
 		return !m.olderOpen
+	case RunStageRow:
+		return m.runStageFolded(selection.Stage)
 	case RunsRow:
 		return m.hostFolds[RunsFold]
 	case AutomationsRow:
