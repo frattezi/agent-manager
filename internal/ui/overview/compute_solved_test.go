@@ -13,8 +13,8 @@ func TestInFlightCountsEachTicketByItsLatestRun(t *testing.T) {
 		run("a2", "o/api#43", "api", runs.StatusDone, time.Hour, nil),
 		run("b1", "o/api#8", "api", runs.StatusNeedsHuman, time.Hour, nil),
 	}
-	if got := Compute(list, WindowAll, now, nil, nil).Projects[0].NeedsHuman; got != 1 {
-		t.Errorf("NeedsHuman = %d, want 1", got)
+	if got := Compute(list, WindowAll, now, nil, nil).Projects[0].Stages[runs.StageNeedsYou]; got != 1 {
+		t.Errorf("needs-you = %d, want 1", got)
 	}
 }
 
@@ -38,7 +38,7 @@ func TestSolvedLatestRunIsFinished(t *testing.T) {
 	}
 
 	nh := []runs.Record{run("n1", "o/api#2", "api", runs.StatusNeedsHuman, time.Hour, nil)}
-	if got := Compute(nh, WindowAll, now, nil, map[string]bool{"n1": true}).Projects[0].NeedsHuman; got != 0 {
+	if got := Compute(nh, WindowAll, now, nil, map[string]bool{"n1": true}).Projects[0].Stages[runs.StageNeedsYou]; got != 0 {
 		t.Errorf("solved needs-human still counted: %d", got)
 	}
 }

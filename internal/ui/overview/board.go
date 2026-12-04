@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	"github.com/YoanWai/agent-manager/internal/ui/tickets"
 )
 
@@ -36,6 +37,17 @@ func WithBoards(o Runs, snapshots []tickets.Snapshot, now time.Time) Runs {
 			o.Projects[i].Board = &Board{Counts: s.Counts(), Age: tickets.Age(s, now), Stale: tickets.Stale(s, now)}
 			o.Projects[i].Topics = topics(o.Projects[i], &s)
 		}
+	}
+	return o
+}
+
+// WithStages replaces each Project's Stage counts with counts keyed by
+// Project name, which the caller computed with what Compute cannot see: the
+// answers and the Ticket Snapshot.
+func WithStages(o Runs, counts map[string]map[runs.Stage]int) Runs {
+	o.Projects = slices.Clone(o.Projects)
+	for i := range o.Projects {
+		o.Projects[i].Stages = counts[o.Projects[i].Name]
 	}
 	return o
 }

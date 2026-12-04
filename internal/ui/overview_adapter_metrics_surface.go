@@ -29,7 +29,8 @@ func (m *Model) openMetrics() {
 
 func (s *metricsSurface) projects() []uioverview.Project {
 	m := s.m
-	return uioverview.Compute(m.workspace.runs.list, m.workspace.overview.window, time.Now(), m.heldTickets(), m.workspace.runs.solved).Projects
+	computed := uioverview.Compute(m.workspace.runs.list, m.workspace.overview.window, time.Now(), m.heldTickets(), m.workspace.runs.solved)
+	return uioverview.WithStages(computed, m.stageCounts()).Projects
 }
 
 func (s *metricsSurface) step(delta, count int) {

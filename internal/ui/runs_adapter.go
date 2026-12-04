@@ -17,6 +17,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/tmux"
+	uioverview "github.com/YoanWai/agent-manager/internal/ui/overview"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uireview "github.com/YoanWai/agent-manager/internal/ui/review"
 	uireviewsource "github.com/YoanWai/agent-manager/internal/ui/review/source"
@@ -104,7 +105,7 @@ func (m *Model) railRuns() ([]uirail.Run, int) {
 	for _, ticket := range m.runTickets() {
 		run := ticket.Latest()
 		done := runs.Done(m.workspace.tickets.snapshots, run)
-		stage := ticket.Stage(m.workspace.runs.answers[run.ID] != "", done)
+		stage := m.ticketStage(ticket)
 		if stage == runs.StageNone {
 			continue
 		}
@@ -135,6 +136,26 @@ func (m *Model) railRuns() ([]uirail.Run, int) {
 		out = append(out, row)
 	}
 	return out, finished
+}
+
+// ticketStage is the Stage the header, the Overview and the metrics card all
+// count a Ticket under.
+func (m *Model) ticketStage(ticket runs.Ticket) runs.Stage {
+	run := ticket.Latest()
+	return ticket.Stage(m.workspace.runs.answers[run.ID] != "", runs.Done(m.workspace.tickets.snapshots, run))
+}
+
+// stageCounts is each Project's Tickets by Stage, by name.
+func (m *Model) stageCounts() map[string]map[runs.Stage]int {
+	out := map[string]map[runs.Stage]int{}
+	for _, ticket := range m.runTickets() {
+		name := cmp.Or(ticket.Latest().Project(), uioverview.NoProject)
+		if out[name] == nil {
+			out[name] = map[runs.Stage]int{}
+		}
+		out[name][m.ticketStage(ticket)]++
+	}
+	return out
 }
 
 // runTickets is the registry grouped by Ticket: one rail row each.

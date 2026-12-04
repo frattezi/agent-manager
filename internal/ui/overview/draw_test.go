@@ -68,7 +68,7 @@ func TestDrawReadsAtNarrowAndWideWidths(t *testing.T) {
 
 func TestDrawPulseNamesWindowFlightAndFinished(t *testing.T) {
 	first := lines(Draw(sample(), 120, "W", presentation.GlyphModeAdvanced, testPalette))[0]
-	for _, want := range []string{"Window all", "1 running", "1 needs-human", "2 finished"} {
+	for _, want := range []string{"Window all", "1 running", "1 needs you", "2 finished"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("pulse lacks %q: %q", want, first)
 		}

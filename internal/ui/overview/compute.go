@@ -55,7 +55,8 @@ type Project struct {
 	// Ungrouped topic when none is recorded. Set by WithBoards.
 	Topics []Topic
 
-	Queued, Running, NeedsHuman int
+	// Stages counts the Project's Tickets by Stage, each by its latest Run.
+	Stages map[runs.Stage]int
 
 	// Hourly says Buckets are hours; otherwise days.
 	Hourly  bool
@@ -142,18 +143,9 @@ func computeProject(name string, all []runs.Record, window Window, now time.Time
 			inside = append(inside, run)
 		}
 	}
-	for _, run := range latestRuns(all) {
-		if solved[run.ID] {
-			continue
-		}
-		switch run.Status {
-		case runs.StatusQueued:
-			project.Queued++
-		case runs.StatusRunning:
-			project.Running++
-		case runs.StatusNeedsHuman:
-			project.NeedsHuman++
-		}
+	project.Stages = map[runs.Stage]int{}
+	for _, ticket := range runs.Tickets(all, nil, solved) {
+		project.Stages[ticket.Stage(false, false)]++
 	}
 	project.Tree = blockerTree(name, all, held, window, now, solved)
 	if len(inside) == 0 && len(project.Tree) == 0 {

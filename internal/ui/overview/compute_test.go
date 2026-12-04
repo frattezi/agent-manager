@@ -58,8 +58,8 @@ func TestInFlightIgnoresWindow(t *testing.T) {
 		t.Fatalf("Projects = %v", names(o))
 	}
 	p := o.Projects[0]
-	if p.Queued != 1 || p.Running != 1 || p.NeedsHuman != 1 {
-		t.Errorf("in flight = %d queued %d running %d needs-human, want 1 each", p.Queued, p.Running, p.NeedsHuman)
+	if p.Stages[runs.StageQueued] != 1 || p.Stages[runs.StageRunning] != 1 || p.Stages[runs.StageNeedsYou] != 1 {
+		t.Errorf("stages = %v, want one queued, running and needs-you", p.Stages)
 	}
 }
 

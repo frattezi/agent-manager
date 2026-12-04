@@ -55,11 +55,11 @@ func (p painter) project(project Project, folded map[string]bool, open map[strin
 	if project.Base != "" {
 		facts = append(facts, "base "+project.Base)
 	}
-	if project.Running > 0 {
-		facts = append(facts, fmt.Sprintf("%d running", project.Running))
+	if n := project.Stages[runs.StageRunning]; n > 0 {
+		facts = append(facts, fmt.Sprintf("%d running", n))
 	}
-	if project.NeedsHuman > 0 {
-		facts = append(facts, fmt.Sprintf("%d needs-human", project.NeedsHuman))
+	if n := project.Stages[runs.StageNeedsYou]; n > 0 {
+		facts = append(facts, fmt.Sprintf("%d needs you", n))
 	}
 	if len(facts) > 0 {
 		header += "  " + p.label(strings.Join(facts, p.sep()))
