@@ -764,18 +764,11 @@ func TestFooterTogglesNameTheNextAction(t *testing.T) {
 	}
 }
 
-func TestTheViewTierLeavesTheRarerKeysToTheKeyMap(t *testing.T) {
+func TestTheViewTierIsEmptyAtRest(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
-	pairs := m.viewLegend().Pairs
-	for _, pair := range pairs {
-		switch pair[1] {
-		case "hide empty", "show empty", "fold all", "unfold all", "resize", "settings", "group", "connection", "automation":
-			t.Fatalf("the view tier carries %v, which the key map lists", pair)
-		}
-	}
-	if last := pairs[len(pairs)-1]; last[1] != "more" {
-		t.Fatalf("the view tier should end by pointing at the key map, ends %v", last)
+	if view := m.viewLegend(); len(view.Pairs) != 0 || len(view.Scopes) != 0 || len(view.Alerts) != 0 {
+		t.Fatalf("the default view has nothing to leave, yet the tier carries %+v", view)
 	}
 }
 
