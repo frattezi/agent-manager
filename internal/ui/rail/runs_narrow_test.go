@@ -138,7 +138,7 @@ func TestRunRowTicketNumberIsTheFirstToGo(t *testing.T) {
 
 func TestRecoveringRunWithoutATotalNeverShowsABareNumber(t *testing.T) {
 	run := rail.Run{ID: "c", Ticket: "x", Status: "failed", Stage: runs.StageRunning, Title: "Open the cortadas", Recovering: "recovering 1"}
-	if row := narrowRunRow(t, run, 100, 26); !strings.Contains(row, "try 1") {
+	if row := narrowRunRow(t, run, 100, 26); !strings.Contains(row, "rec 1") {
 		t.Errorf("recovering at 100: %q", row)
 	}
 	if row := narrowRunRow(t, run, 150, 40); !strings.Contains(row, "recovering 1") {

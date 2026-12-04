@@ -468,7 +468,7 @@ func (r renderer) runFactForms(run Run, age string, narrow bool) []runFact {
 }
 
 // recoveryFraction turns "recovering 1 of 2" into "1/2", the form that sits
-// beside the recovery glyph, and "recovering 1" (no total known) into "try 1",
+// beside the recovery glyph, and "recovering 1" (no total known) into "rec 1",
 // so a bare number never stands alone.
 func recoveryFraction(recovering string) string {
 	parts := strings.Fields(recovering)
@@ -476,7 +476,7 @@ func recoveryFraction(recovering string) string {
 	case len(parts) == 4 && parts[0] == "recovering" && parts[2] == "of":
 		return parts[1] + "/" + parts[3]
 	case len(parts) == 2 && parts[0] == "recovering":
-		return "try " + parts[1]
+		return "rec " + parts[1]
 	}
 	return recovering
 }
