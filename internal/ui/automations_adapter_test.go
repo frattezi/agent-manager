@@ -10,14 +10,38 @@ import (
 	"github.com/YoanWai/agent-manager/internal/store"
 )
 
-func automationDoc(id string) []byte {
-	return []byte(`{"version":1,"id":"` + id + `","name":"nightly","kind":"script","repoPath":"/src/repo","cron":"* * * * *","timezone":"UTC","mode":"work","cli":"","flags":[],"entryPoint":"scripts/nightly.sh","keepRuns":3}`)
+// automationRepo is a repository an Automation is admitted on: a directory
+// with a .fractory.json and the named scripts under scripts/.
+func automationRepo(t *testing.T, scripts ...string) string {
+	t.Helper()
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, ".fractory.json"), []byte(`{"mode":"work"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "scripts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, script := range scripts {
+		if err := os.WriteFile(filepath.Join(repo, "scripts", script), []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return repo
+}
+
+func automationDoc(t *testing.T, id string) []byte {
+	t.Helper()
+	return []byte(strings.Replace(automationDocAt(id), "/src/repo", automationRepo(t, "nightly.sh"), 1))
+}
+
+func automationDocAt(id string) string {
+	return (`{"version":1,"id":"` + id + `","name":"nightly","kind":"script","repoPath":"/src/repo","cron":"* * * * *","timezone":"UTC","mode":"work","cli":"","flags":[],"entryPoint":"scripts/nightly.sh","keepRuns":3}`)
 }
 
 func addTestAutomation(t *testing.T, m *Model, id string, enabled bool) {
 	t.Helper()
 	created := time.Now().Add(-time.Hour)
-	if err := m.services.store.AddAutomation(store.Automation{ID: id, Name: "nightly", Config: automationDoc(id), Enabled: enabled}, created); err != nil {
+	if err := m.services.store.AddAutomation(store.Automation{ID: id, Name: "nightly", Config: automationDoc(t, id), Enabled: enabled}, created); err != nil {
 		t.Fatal(err)
 	}
 }

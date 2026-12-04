@@ -162,7 +162,7 @@ func TestRemoteGroupRenameCarriesItsFolds(t *testing.T) {
 	openRename(m).SetName("frontend")
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m.runRemoteCmd(t, cmd)
-	if want := []uirail.HostFold{{Host: "box", Path: "frontend"}}; !slices.Equal(m.rail.HostCollapsed(), want) {
+	if want := []uirail.HostFold{uirail.ComputerFold, {Host: "box", Path: "frontend"}}; !slices.Equal(m.rail.HostCollapsed(), want) {
 		t.Fatalf("folds = %+v, want %+v", m.rail.HostCollapsed(), want)
 	}
 }

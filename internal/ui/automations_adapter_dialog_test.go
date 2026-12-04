@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/ui/automations"
 	uiautomationsform "github.com/YoanWai/agent-manager/internal/ui/automations/form"
 	uidialogs "github.com/YoanWai/agent-manager/internal/ui/dialogs"
@@ -265,7 +266,10 @@ func TestAutomationRowEnablesDisablesAndDeletesBehindAConfirm(t *testing.T) {
 func TestAutomationRunNowRequestsTheCurrentInstantAndSkipsWhileBusy(t *testing.T) {
 	home := fractoryHome(t)
 	m := buildModel(t)
-	addViewAutomation(t, m, "fresh", "fresh chore", "work", true, time.Now().Add(-time.Hour))
+	repo := automationRepo(t, "fresh.sh")
+	if err := m.services.store.AddAutomation(store.Automation{ID: "fresh", Name: "fresh chore", Config: []byte(strings.Replace(string(viewAutomationDoc("fresh", "fresh chore", "work")), "/src/repo", repo, 1)), Enabled: true}, time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 	checkAutomations(t, m)
 	m.rail.Focus(uirail.Selection{Kind: uirail.AutomationRow, Automation: "fresh"})
 	before := time.Now().Truncate(time.Second)
