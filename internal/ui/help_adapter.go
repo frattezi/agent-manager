@@ -71,5 +71,31 @@ func (m *Model) openHelp() {
 	if m.base == baseReview {
 		scope = uihelp.Review
 	}
-	m.push(uihelp.NewSurface(helpHost{m}, scope))
+	m.push(uihelp.NewSurface(helpHost{m}, scope, m.helpFocus()))
+}
+
+// helpFocus is the key map section for the row under the cursor; a row with
+// no section of its own leaves the catalog in its usual order.
+func (m *Model) helpFocus() uihelp.Focus {
+	selection, ok := m.rail.Selected()
+	if !ok {
+		return ""
+	}
+	switch selection.Kind {
+	case uirail.SessionRow, uirail.PRChildRow:
+		return uihelp.FocusSession
+	case uirail.GroupRow:
+		return uihelp.FocusGroup
+	case uirail.ConnectionRow:
+		return uihelp.FocusConnection
+	case uirail.RunRow:
+		return uihelp.FocusRun
+	case uirail.AutomationRow, uirail.FiringRow:
+		return uihelp.FocusAutomation
+	case uirail.BotProfileRow:
+		return uihelp.FocusBot
+	case uirail.PullRequestRow:
+		return uihelp.FocusPullRequest
+	}
+	return ""
 }

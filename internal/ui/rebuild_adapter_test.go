@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	uihelp "github.com/YoanWai/agent-manager/internal/ui/help"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,7 +73,7 @@ func TestRebuildKeyIsRebindableAndNamedInTheKeyMap(t *testing.T) {
 	if header := strings.SplitN(frameText(m), "\n", 2)[0]; !strings.Contains(header, "ctrl+b rebuild") {
 		t.Fatalf("header = %q", header)
 	}
-	m.openHelp()
+	m.push(uihelp.NewSurface(helpHost{m}, uihelp.Global, ""))
 	if help := frameText(m); !strings.Contains(help, "rebuild from origin/main") {
 		t.Fatalf("the key map does not name the Rebuild:\n%s", help)
 	}

@@ -13,7 +13,24 @@ type State struct {
 	query     string
 	searching bool
 	scope     Scope
+	// focus is the section of the row the card opened on; shift is how far
+	// tab has stepped past it.
+	focus Focus
+	shift int
 }
+
+// Focus names the section for the row under the cursor.
+type Focus string
+
+const (
+	FocusSession     Focus = "session"
+	FocusGroup       Focus = "group"
+	FocusConnection  Focus = "connection"
+	FocusRun         Focus = "run"
+	FocusPullRequest Focus = "pull-request"
+	FocusAutomation  Focus = "automation"
+	FocusBot         Focus = "bot"
+)
 
 type Scope uint8
 
@@ -38,6 +55,10 @@ type Viewport struct {
 
 func New(scope Scope) State {
 	return State{scope: scope}
+}
+
+func NewFocused(scope Scope, focus Focus) State {
+	return State{scope: scope, focus: focus}
 }
 
 func (s *State) close() {
@@ -91,6 +112,11 @@ func (s *State) Update(msg tea.KeyMsg, viewport Viewport) Action {
 		s.searching = true
 	case "o":
 		return OpenDocs
+	case "tab":
+		if s.focus != "" {
+			s.shift++
+			s.scroll = 0
+		}
 	case "up", "k":
 		s.scrollBy(-1, viewport)
 	case "down", "j":
@@ -147,7 +173,7 @@ func closeBinding(binding keybind.Binding) keybind.Binding {
 	var keys []keybind.Key
 	for _, key := range binding.Keys() {
 		switch key.Tea() {
-		case "/", "o", "up", "k", "down", "j", "pgup", "ctrl+u", "pgdn", "ctrl+d", "g", "home", "G", "end":
+		case "/", "o", "tab", "up", "k", "down", "j", "pgup", "ctrl+u", "pgdn", "ctrl+d", "g", "home", "G", "end":
 			continue
 		}
 		keys = append(keys, key)
