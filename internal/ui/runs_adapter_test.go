@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/git"
-	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
@@ -151,7 +150,7 @@ func TestRunLegendNamesTheLogKey(t *testing.T) {
 	loadRuns(t, m, testRuns())
 	selectRun(t, m, "r2")
 	legend, ok := m.runLegend()
-	if !ok || legend.Title != "Run" || len(legend.Pairs) != 2 || legend.Pairs[0][1] != "open log" || legend.Pairs[1] != [2]string{".", "mark solved"} {
+	if !ok || legend.Title != "Run" || legend.Primary[1] != "opens the log" || len(legend.Pairs) != 1 || legend.Pairs[0] != [2]string{".", "mark solved"} {
 		t.Fatalf("legend = %+v, %v", legend, ok)
 	}
 }
@@ -271,7 +270,7 @@ func TestRerunKeyWritesOneRequestAndShowsPending(t *testing.T) {
 	m.applyTestMsg(t, runsLoadedMsg{dir: dir, list: ticketRuns()})
 	selectRun(t, m, "r3")
 	legend, _ := m.runLegend()
-	if len(legend.Pairs) != 3 || legend.Pairs[1][1] != "re-run" {
+	if legend.Primary[1] != "re-runs it" {
 		t.Fatalf("legend = %+v; want the re-run hint for a failed Run", legend)
 	}
 	intent := uirail.Intent{Kind: uirail.Restart, Target: m.railSelection()}
@@ -461,7 +460,7 @@ func TestEnterFoldsTheRunsSectionAndTheFoldSurvivesARestart(t *testing.T) {
 	loadRuns(t, m, finishedRuns())
 	m.rail.Focus(uirail.Selection{Kind: uirail.RunsRow})
 	legend, _ := m.runLegend()
-	if !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Open), "fold"}) {
+	if legend.Primary[1] != "folds the Runs" {
 		t.Fatalf("open header legend = %+v", legend)
 	}
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -475,7 +474,7 @@ func TestEnterFoldsTheRunsSectionAndTheFoldSurvivesARestart(t *testing.T) {
 		t.Fatalf("folded header lost its counts:\n%s", view)
 	}
 	legend, _ = m.runLegend()
-	if !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Open), "unfold"}) || !slices.Contains(legend.Pairs, [2]string{"click ▸", "unfold"}) ||
+	if legend.Primary[1] != "unfolds the Runs" || !slices.Contains(legend.Pairs, [2]string{"click ▸", "unfold"}) ||
 		!slices.Contains(legend.Pairs, [2]string{"H", "show finished"}) {
 		t.Fatalf("folded header legend = %+v", legend)
 	}

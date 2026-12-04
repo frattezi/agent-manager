@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YoanWai/agent-manager/internal/keybind"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
 	uianswer "github.com/YoanWai/agent-manager/internal/ui/runs/answer"
@@ -64,7 +63,7 @@ func TestPromptKeyAnswersANeedsHumanRunAndWritesTheFile(t *testing.T) {
 	dir := t.TempDir()
 	m.applyTestMsg(t, runsLoadedMsg{dir: dir, list: testRuns()})
 	selectRun(t, m, "r1")
-	if legend, _ := m.runLegend(); !slices.Contains(legend.Pairs, [2]string{m.listGlyph(keybind.Prompt), "answer"}) {
+	if legend, _ := m.runLegend(); legend.Primary[1] != "answers the question" {
 		t.Fatalf("legend = %+v; want the answer key", legend)
 	}
 	if detail := runDetail(m); !strings.Contains(detail, "Which table owns the column?") || !strings.Contains(detail, "answers the question") {
