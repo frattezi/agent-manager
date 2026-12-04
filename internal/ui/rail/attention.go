@@ -1,6 +1,7 @@
 package rail
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/YoanWai/agent-manager/internal/ui/attention"
@@ -47,6 +48,9 @@ func (m Model) mapAttention() attention.List {
 			state = attention.Waiting
 		}
 		list = append(list, attention.Item{Kind: attention.Automation, Key: Selection{Kind: AutomationRow, Automation: automation.ID}.key(), State: state})
+	}
+	if item, ok := usageAttention(m.snapshot.Usage); ok {
+		list = append(list, item)
 	}
 	for _, host := range m.snapshot.Hosts {
 		list = m.sessionAttention(list, host.Name, host.Sessions, host.ArchivedGroups)
@@ -119,8 +123,48 @@ func (m *Model) JumpAttention() Decision {
 	if decision.SelectionChanged {
 		decision.SelectionEffect = SelectionEffectPreview
 	}
+	if target.kind == UsageRow {
+		decision.Intent = Intent{Kind: OpenUsage, Target: current}
+	}
 	if unfolded {
 		decision.Mutations = []Mutation{m.saveFolds()}
 	}
 	return decision
+}
+
+// UsageLevel is how far a Usage Window has filled: 0 below the waiting
+// threshold, 1 from it, 2 at the limit.
+func UsageLevel(percent float64) int {
+	switch {
+	case percent >= UsageErroredAt:
+		return 2
+	case percent >= UsageWaitingFrom:
+		return 1
+	}
+	return 0
+}
+
+// usageAttention is the fullest Login at or past the waiting threshold. A
+// Login read while none of its sessions runs is aged, not live, and is left out.
+func usageAttention(logins []UsageLogin) (attention.Item, bool) {
+	var best UsageLogin
+	var percent float64
+	for _, login := range logins {
+		if login.Aged {
+			continue
+		}
+		for _, w := range login.Windows {
+			if UsageLevel(w.Percent) > 0 && w.Percent > percent {
+				best, percent = login, w.Percent
+			}
+		}
+	}
+	if percent == 0 {
+		return attention.Item{}, false
+	}
+	state := attention.Waiting
+	if UsageLevel(percent) == 2 {
+		state = attention.Failed
+	}
+	return attention.Item{Kind: attention.Usage, Key: Selection{Kind: UsageRow}.key(), State: state, Text: fmt.Sprintf("%s %.0f%%", best.Label, percent)}, true
 }
