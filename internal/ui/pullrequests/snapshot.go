@@ -43,6 +43,9 @@ type PullRequest struct {
 	UnresolvedThreads  int    `json:"unresolvedThreads"`
 	OutdatedThreads    int    `json:"outdatedThreads"`
 	PendingDraftReview bool   `json:"pendingDraftReview"`
+	// UpdatedAt is when the forge last changed the pull request; zero when
+	// the snapshot omits it.
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // Name is the Project's name without its owner: the part a local checkout's

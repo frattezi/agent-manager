@@ -116,6 +116,9 @@ const (
 	// ToggleHidden steps between the Pull Requests section's followed and
 	// hidden views; the rail carries it out itself.
 	ToggleHidden
+	// ToggleAuthor hides every pull request by the selected one's author in
+	// its Project, or shows them again when they are hidden.
+	ToggleAuthor
 )
 
 type Intent struct {

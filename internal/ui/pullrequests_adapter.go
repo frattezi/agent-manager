@@ -32,6 +32,14 @@ type pullRequestsState struct {
 	now time.Time
 	// hidden are the URLs the owner hid, from state.db.
 	hidden map[string]bool
+	// hiddenAuthors are the authors the owner hid, by Project and login.
+	hiddenAuthors map[authorKey]bool
+}
+
+type authorKey struct{ repo, login string }
+
+func (s pullRequestsState) isHidden(repo string, pr pullrequests.PullRequest) bool {
+	return s.hidden[pr.URL] || s.hiddenAuthors[authorKey{repo, pr.AuthorLogin}]
 }
 
 // checkedOut is whether path is a checkout of repo, by the repository the
@@ -57,6 +65,8 @@ func pullRequestsLoadCmd(st *store.Store) tea.Cmd {
 			repos:     prread.ConfiguredRepos(),
 			now:       time.Now().Truncate(time.Minute),
 			hidden:    loadHiddenPullRequests(st, snapshots),
+
+			hiddenAuthors: loadHiddenAuthors(st, snapshots),
 		}}
 	}
 }
@@ -86,6 +96,72 @@ func loadHiddenPullRequests(st *store.Store, snapshots []pullrequests.Snapshot) 
 		}
 	}
 	return hidden
+}
+
+// loadHiddenAuthors reads the authors the owner hid and drops those with no
+// pull request left in their Project's snapshot. A Project without a
+// snapshot keeps them.
+func loadHiddenAuthors(st *store.Store, snapshots []pullrequests.Snapshot) map[authorKey]bool {
+	authors, err := st.HiddenPullRequestAuthors()
+	if err != nil {
+		return nil
+	}
+	hidden := map[authorKey]bool{}
+	for _, a := range authors {
+		key := authorKey{a.Repo, a.Login}
+		hidden[key] = true
+		for _, snapshot := range snapshots {
+			if snapshot.Repo != a.Repo {
+				continue
+			}
+			if !slices.ContainsFunc(snapshot.PullRequests, func(pr pullrequests.PullRequest) bool { return pr.AuthorLogin == a.Login }) {
+				if st.ShowPullRequestAuthor(a.Repo, a.Login) == nil {
+					delete(hidden, key)
+				}
+			}
+			break
+		}
+	}
+	return hidden
+}
+
+// toggleAuthorHidden hides every pull request by login in repo, or shows
+// them again, recording it at once like setPullRequestHidden.
+func (m *Model) toggleAuthorHidden(repo, login string) tea.Cmd {
+	hidden := maps.Clone(m.workspace.prs.hiddenAuthors)
+	if hidden == nil {
+		hidden = map[authorKey]bool{}
+	}
+	key := authorKey{repo, login}
+	hide := !hidden[key]
+	if hide {
+		hidden[key] = true
+	} else {
+		delete(hidden, key)
+	}
+	m.workspace.prs.hiddenAuthors = hidden
+	m.rebuildRows()
+	st := m.services.store
+	return func() tea.Msg {
+		if hide {
+			return pullRequestHiddenMsg{st.HidePullRequestAuthor(repo, login, time.Now())}
+		}
+		return pullRequestHiddenMsg{st.ShowPullRequestAuthor(repo, login)}
+	}
+}
+
+// hiddenByAuthorNote words the Project line: how many pull requests are
+// hidden through their author, and whose.
+func hiddenByAuthorNote(counts map[string]int) string {
+	if len(counts) == 0 {
+		return ""
+	}
+	total := 0
+	for _, n := range counts {
+		total += n
+	}
+	logins := slices.Sorted(maps.Keys(counts))
+	return strconv.Itoa(total) + " hidden by " + strings.Join(logins, ", ")
 }
 
 type pullRequestHiddenMsg struct{ err error }
@@ -154,10 +230,18 @@ func (m *Model) railPullRequests() []uirail.PRProject {
 		known[snapshot.Repo] = true
 		stale := pullrequests.Stale(snapshot, now)
 		project := uirail.PRProject{Name: snapshot.Repo, Stale: stale, Age: pullrequests.Age(snapshot, now)}
+		byAuthor := map[string]int{}
 		for _, pr := range snapshot.PullRequests {
-			row := uirail.PullRequest{Hidden: state.hidden[pr.URL], URL: pr.URL, Number: pr.Number, Title: pr.Title, Mark: pullrequests.MarkOf(pr), Stale: stale}
+			row := uirail.PullRequest{Hidden: state.isHidden(snapshot.Repo, pr), URL: pr.URL, Number: pr.Number, Title: pr.Title, Mark: pullrequests.MarkOf(pr), Stale: stale}
+			if !pr.UpdatedAt.IsZero() {
+				row.Age = pullrequests.Since(pr.UpdatedAt, now)
+			}
 			if !pr.OwnerIsAuthor {
 				row.Author = pr.AuthorLogin
+			}
+			if state.hiddenAuthors[authorKey{snapshot.Repo, pr.AuthorLogin}] {
+				row.AuthorHidden = true
+				byAuthor[pr.AuthorLogin]++
 			}
 			for _, sess := range m.workspace.sessions {
 				onBranch := sess.WorktreeBranch == pr.HeadBranch && state.checkedOut(snapshot.Repo, sess.WorktreeRepo)
@@ -172,6 +256,7 @@ func (m *Model) railPullRequests() []uirail.PRProject {
 			}
 			project.PullRequests = append(project.PullRequests, row)
 		}
+		project.HiddenNote = hiddenByAuthorNote(byAuthor)
 		slices.SortStableFunc(project.PullRequests, func(a, b uirail.PullRequest) int {
 			return cmp.Or(cmp.Compare(a.Mark, b.Mark), cmp.Compare(b.Number, a.Number))
 		})
@@ -246,10 +331,20 @@ func (m *Model) pullRequestIntent(intent *uirail.Intent) (tea.Cmd, bool) {
 		return nil, true
 	case uirail.Focus, uirail.Attach:
 		if intent.Target.Kind == uirail.PullRequestRow {
+			if child, ok := m.pullRequestFirstChild(intent.Target); ok {
+				m.focusPullRequestChild(&uirail.Intent{Target: uirail.Selection{Child: child}})
+				return nil, true
+			}
 			return m.openPullRequestCard(), true
 		}
 		if intent.Target.Kind == uirail.PRChildRow && m.focusPullRequestChild(intent) {
 			return nil, false
+		}
+		return nil, true
+	}
+	if intent.Kind == uirail.ToggleAuthor && intent.Target.Kind == uirail.PullRequestRow {
+		if _, pr, ok := m.pullRequestSelection(); ok && pr.AuthorLogin != "" {
+			return m.toggleAuthorHidden(intent.Target.Project, pr.AuthorLogin), true
 		}
 		return nil, true
 	}
@@ -279,4 +374,20 @@ func (m *Model) focusPullRequestChild(intent *uirail.Intent) bool {
 	}
 	intent.Target = target
 	return true
+}
+
+// pullRequestFirstChild is the key of the first Session or Run on the pull
+// request's branch, as the rail lists it.
+func (m *Model) pullRequestFirstChild(target uirail.Selection) (string, bool) {
+	for _, project := range m.railPullRequests() {
+		if project.Name != target.Project {
+			continue
+		}
+		for _, pr := range project.PullRequests {
+			if pr.URL == target.PullRequest && len(pr.Children) > 0 {
+				return pr.Children[0].Key(), true
+			}
+		}
+	}
+	return "", false
 }

@@ -95,7 +95,7 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 	case PullRequestsRow, PRProjectRow, OlderArchivedRow:
 		return pullRequestsHeaderMenuItems(m.rowFolded(row))
 	case PullRequestRow:
-		return m.pullRequestMenuItems()
+		return m.pullRequestMenuItems(row.pr)
 	case PRChildRow:
 		return nil
 	case AutomationsRow:
