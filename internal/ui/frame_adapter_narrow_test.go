@@ -7,7 +7,6 @@ import (
 	uihelp "github.com/YoanWai/agent-manager/internal/ui/help"
 	uinotices "github.com/YoanWai/agent-manager/internal/ui/notices"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
-	uisettings "github.com/YoanWai/agent-manager/internal/ui/settings"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"testing"
@@ -44,12 +43,20 @@ func TestListFooterLayoutAcrossViewStates(t *testing.T) {
 				if gotMode != wantMode || gotRows != wantRows {
 					t.Fatalf("%s/%d/state%d layout=%d,%d want %d,%d", glyph, width, i, gotMode, gotRows, wantMode, wantRows)
 				}
-				if got := lipgloss.Height(m.listFooter()); got != wantRows {
-					t.Fatalf("footer height=%d want %d", got, wantRows)
+				// The row tier alone is the footer at rest. A titled one with no row under the cursor is shorter, never taller;
+				// a scope line adds the rows it needs, never more than the widest tier measured.
+				rowOnly := m.footerOf()
+				rowOnly.List = rowOnly.List[:1]
+				resting := lipgloss.Height(rowOnly.ListLegend().Text)
+				if resting > wantRows || (wantMode != uiframe.Titled && resting != wantRows) {
+					t.Fatalf("%s/%d/state%d mode=%d resting footer height=%d want %d\n%s", glyph, width, i, wantMode, resting, wantRows, rowOnly.ListLegend().Text)
+				}
+				if got := lipgloss.Height(m.listFooter()); got < resting || got > resting+wantRows {
+					t.Fatalf("%s/%d/state%d mode=%d footer height=%d, resting %d, scope rows at most %d\n%s", glyph, width, i, wantMode, got, resting, wantRows, m.listFooter())
 				}
 				for _, tier := range []legendSection{{Title: "Resize", Pairs: [][2]string{{"←→", "nudge"}, {"enter", "set"}, {"esc", "cancel"}}}, {Title: "Rename", Pairs: [][2]string{{"enter", "save"}, {"esc", "cancel"}}}, {Title: "Focused", Pairs: [][2]string{{"ctrl+q", "back"}}}} {
-					if got := lipgloss.Height(m.transientFooter(tier).Text); got != wantRows {
-						t.Fatalf("%s footer height=%d want %d", tier.Title, got, wantRows)
+					if got := lipgloss.Height(m.transientFooter(tier).Text); got < lipgloss.Height(m.listFooter()) || got > max(lipgloss.Height(m.listFooter()), wantRows) {
+						t.Fatalf("%s footer height=%d want %d to %d", tier.Title, got, lipgloss.Height(m.listFooter()), max(lipgloss.Height(m.listFooter()), wantRows))
 					}
 				}
 			}
@@ -74,7 +81,7 @@ func TestNarrowFooterKeepsTheBodyAtShortHeights(t *testing.T) {
 func TestNarrowListFooterKeepsConfiguredActionKeys(t *testing.T) {
 	for _, glyph := range []presentation.GlyphMode{presentation.GlyphModeAdvanced, presentation.GlyphModeBasic} {
 		for _, width := range []int{12, 20, 28} {
-			for _, binding := range []struct{ action, key string }{{keybind.Settings, "pgup"}, {keybind.Messages, "pgup"}, {keybind.Help, "up"}} {
+			for _, binding := range []struct{ action, key string }{{keybind.Messages, "pgup"}, {keybind.Help, "up"}} {
 				t.Run(fmt.Sprintf("%s/%d/%s", glyph, width, binding.action), func(t *testing.T) {
 					m := narrowFooterModel(t)
 					m.prefs.glyphMode = glyph
@@ -101,8 +108,6 @@ func TestNarrowListFooterKeepsConfiguredActionKeys(t *testing.T) {
 					check := func() {
 						var ok bool
 						switch binding.action {
-						case keybind.Settings:
-							_, ok = surfaceOf[*uisettings.Surface](m)
 						case keybind.Messages:
 							_, ok = surfaceOf[*uinotices.Surface](m)
 						case keybind.Help:

@@ -83,6 +83,7 @@ func listHelpRows(list keybind.Table, arrowStep, arrowAttach bool, glyphs Glyphs
 	h.action(resizeHelp(mode), keybind.Resize)
 	h.action("settings (also in the root row menu)", keybind.Settings)
 	h.action("messages", keybind.Messages)
+	h.action("the row's action menu: every action the footer cannot fit", keybind.RowMenu)
 	h.action("this key map", keybind.Help)
 	h.action("quit (sessions keep running)", keybind.Quit)
 	h.fixed("ctrl+c", "quit, except while a session is focused")

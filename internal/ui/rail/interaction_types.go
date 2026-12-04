@@ -160,6 +160,8 @@ type AutoScrollTick struct {
 }
 
 type KeyContext struct {
+	// BodyOriginY places a menu opened by key beside the cursor row.
+	BodyOriginY    int
 	ListKeys       keybind.Table
 	ArrowStep      bool
 	StepInAttaches bool

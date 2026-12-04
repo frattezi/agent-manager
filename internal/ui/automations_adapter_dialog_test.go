@@ -300,6 +300,7 @@ func TestAutomationRunNowRequestsTheCurrentInstantAndSkipsWhileBusy(t *testing.T
 func TestEveryAutomationActionIsInTheFooter(t *testing.T) {
 	m, _, _ := automationFixtures(t)
 	checkAutomations(t, m)
+	m.layout.width = 160
 	m.rail.Focus(uirail.Selection{Kind: uirail.AutomationRow, Automation: "report"})
 	footer := ansi.Strip(m.viewFooter())
 	for _, want := range []string{"r edit", "E disable", "! run now", "d delete"} {

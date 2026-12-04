@@ -126,7 +126,10 @@ func TestOverviewCursorAnswersANeedsHumanRunAndNamesTheTicketInTheFooter(t *test
 		t.Fatalf("footer = %q; want the Ticket and the answer key", plain)
 	}
 	section, _ := m.overviewLegend()
-	for _, want := range [][2]string{{m.listGlyph(keybind.Prompt), "answer"}, {m.listGlyph(keybind.Open, keybind.Attach), "open log"}, {m.listGlyph(keybind.Restart), "re-run"}, {m.listGlyph(keybind.MarkIdle), "mark solved"}} {
+	if section.Primary != [2]string{m.listGlyph(keybind.Prompt), "answer"} {
+		t.Errorf("primary = %v, want the answer key to lead", section.Primary)
+	}
+	for _, want := range [][2]string{{m.listGlyph(keybind.Open, keybind.Attach), "open log"}, {m.listGlyph(keybind.Restart), "re-run"}, {m.listGlyph(keybind.MarkIdle), "mark solved"}} {
 		if !slices.Contains(section.Pairs, want) {
 			t.Errorf("legend lacks %v: %+v", want, section.Pairs)
 		}
@@ -173,7 +176,7 @@ func TestOverviewCursorIsNotStored(t *testing.T) {
 func TestOverviewCursorFooterKeysAreClickable(t *testing.T) {
 	t.Parallel()
 	m := cursorModel(t)
-	m.layout.width, m.layout.height = 120, 40
+	m.layout.width, m.layout.height = 160, 40
 	cursorPress(m, "enter")
 	cursorPress(m, "j")
 	preparedView(m)

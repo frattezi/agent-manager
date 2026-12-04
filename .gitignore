@@ -19,3 +19,5 @@ id_ed25519
 .claude/
 .agents/
 .impeccable/
+.hillclimb/
+docs/design/hillclimb/frames/

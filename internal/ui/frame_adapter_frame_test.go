@@ -621,6 +621,8 @@ func TestScrolledStatusNamesPgDnWhileItPages(t *testing.T) {
 func TestArrowStepFooterHintsFollowSetting(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
+	// The row tier keeps one line, so the hints need room to all show.
+	m.layout.width = 260
 	if err := m.services.store.CreateGroup("arrow-group", ""); err != nil {
 		t.Fatalf("create group: %v", err)
 	}
@@ -678,7 +680,7 @@ func TestTransientFootersKeepListHeight(t *testing.T) {
 }
 
 // With nothing under the cursor there is nothing to act on, so the footer
-// carries only the app-wide tier.
+// carries only the way to the key map.
 func TestFooterWithoutASelectedRow(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
@@ -687,8 +689,8 @@ func TestFooterWithoutASelectedRow(t *testing.T) {
 	if strings.Contains(footer, "Session") || strings.Contains(footer, "Group") {
 		t.Fatalf("no row selected, no row tier:\n%s", footer)
 	}
-	if !strings.Contains(footer, "View") {
-		t.Fatalf("the app-wide tier should stay:\n%s", footer)
+	if !strings.Contains(footer, "? keys") {
+		t.Fatalf("the key map's way in should stay:\n%s", footer)
 	}
 }
 
@@ -738,14 +740,8 @@ func TestFooterTogglesNameTheNextAction(t *testing.T) {
 	createSession(t, m, "toggles", dir, "work")
 	m.applyCmd(t, m.refreshCmd())
 
-	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyCapQuiet("F", "fold all")) {
-		t.Fatalf("an open tree should offer folding:\n%s", ansi.Strip(footer))
-	}
 	updated, _ := m.handleKey(runeKey("F"))
 	m = updated.(*Model)
-	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyCapQuiet("F", "unfold all")) {
-		t.Fatalf("a folded tree should offer unfolding:\n%s", ansi.Strip(footer))
-	}
 
 	group := -1
 	for i, row := range railRows(m) {
@@ -763,32 +759,16 @@ func TestFooterTogglesNameTheNextAction(t *testing.T) {
 	}
 
 	m.rail.SetArchived(true)
-	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyCapQuiet("t", "back to active")) {
+	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyStyle().Render("t")+" "+uitheme.SubtleStyle().Render("back to active")) {
 		t.Fatalf("the archived view should offer the way back:\n%s", ansi.Strip(footer))
 	}
 }
 
-func TestLegendOffersEmptyGroupsOnlyInTheActiveView(t *testing.T) {
+func TestTheViewTierIsEmptyAtRest(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
-	offered := func() bool {
-		for _, pair := range m.viewLegend().Pairs {
-			if pair[1] == "hide empty" || pair[1] == "show empty" {
-				return true
-			}
-		}
-		return false
-	}
-	if !offered() {
-		t.Fatal("the active view should offer hiding empty groups")
-	}
-	m.rail.SetHideEmptyGroups(true)
-	if !offered() {
-		t.Fatal("the active view should offer showing empty groups again")
-	}
-	m.rail.SetArchived(true)
-	if offered() {
-		t.Fatal("the archived view should not offer the empty-groups key")
+	if view := m.viewLegend(); len(view.Pairs) != 0 || len(view.Scopes) != 0 || len(view.Alerts) != 0 {
+		t.Fatalf("the default view has nothing to leave, yet the tier carries %+v", view)
 	}
 }
 
@@ -921,7 +901,7 @@ func TestQuickPromptFooterKeys(t *testing.T) {
 func TestFocusedFooterNamesTheDividerOnlyInTheSplit(t *testing.T) {
 	t.Parallel()
 	m := focusedModel(t)
-	m.layout.width, m.layout.height = 120, 40
+	m.layout.width, m.layout.height = 160, 40
 	preparedView(m)
 	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "ctrl+] resize") {
 		t.Fatalf("focused footer omits the divider: %q", footer)

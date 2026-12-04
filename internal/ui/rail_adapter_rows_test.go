@@ -376,8 +376,8 @@ func TestToggleEmptyGroupsFiltersTreeWithoutDeletingGroups(t *testing.T) {
 	if got := m.groupRowPaths(); !slices.Equal(got, wantVisible) {
 		t.Fatalf("groups with empty subtrees should be hidden, got %v want %v", got, wantVisible)
 	}
-	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "show empty") {
-		t.Fatalf("footer should offer the inverse action while filtered:\n%s", footer)
+	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "HIDE EMPTY") || !strings.Contains(footer, "e show empty") {
+		t.Fatalf("footer should name the scope and its way out while filtered:\n%s", footer)
 	}
 	groups, err := m.services.store.Groups()
 	if err != nil {
@@ -396,8 +396,8 @@ func TestToggleEmptyGroupsFiltersTreeWithoutDeletingGroups(t *testing.T) {
 	if got := m.groupRowPaths(); !slices.Equal(got, wantAll) {
 		t.Fatalf("second toggle should restore empty groups, got %v want %v", got, wantAll)
 	}
-	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "hide empty") {
-		t.Fatalf("footer should offer hiding while empty groups are visible:\n%s", footer)
+	if footer := ansi.Strip(m.viewFooter()); strings.Contains(footer, "HIDE EMPTY") {
+		t.Fatalf("empty groups are shown again, so the footer has no scope to leave:\n%s", footer)
 	}
 }
 
@@ -502,11 +502,11 @@ func TestStatusFilterKeyKeepsAttentionSessions(t *testing.T) {
 	}
 	m.layout.width, m.layout.height = 120, 34
 	rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-	if !strings.Contains(rail, "ATTENTION") {
-		t.Fatalf("rail missing ATTENTION badge:\n%s", rail)
+	if strings.Contains(rail, "ATTENTION") {
+		t.Fatalf("the list should not repeat the footer's ATTENTION scope:\n%s", rail)
 	}
-	if !strings.Contains(rail, "show all") {
-		t.Fatalf("rail badge should offer clearing the filter:\n%s", rail)
+	if scope := ansi.Strip(m.viewFooter()); !strings.Contains(scope, "ATTENTION") {
+		t.Fatalf("footer missing the ATTENTION scope:\n%s", scope)
 	}
 	header := ansi.Strip(strings.Join(m.viewHeaderRows(), "\n"))
 	if strings.Contains(header, "ATTENTION") {
@@ -1056,17 +1056,18 @@ func railMouseAtLine(t *testing.T, m *Model, line int, action tea.MouseAction, b
 }
 
 // The pending end is reachable both ways: the menu entry for the mouse,
-// the footer naming its key for the keyboard.
+// the footer's "… more" for the keyboard, which opens that same menu.
 func TestAPendingEndOffersItsCancelInTheMenuAndTheFooter(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
+	m.layout.width = 160
 	createSession(t, m, "alpha", t.TempDir(), "")
 	askAfterTurn(t, m, "alpha", store.AfterTurnArchive)
 	loadStoredRows(t, m)
 	m.selectSessionRow(t, "alpha")
 
 	frame := ansi.Strip(preparedView(m))
-	for _, want := range []string{"alpha ↓", "archives when this turn ends", "c cancel archive"} {
+	for _, want := range []string{"alpha ↓", "archives when this turn ends", "… more"} {
 		if !strings.Contains(frame, want) {
 			t.Fatalf("the frame does not show %q:\n%s", want, frame)
 		}
@@ -1081,6 +1082,38 @@ func TestAPendingEndOffersItsCancelInTheMenuAndTheFooter(t *testing.T) {
 	}
 	if strings.Contains(ansi.Strip(preparedView(m)), "alpha ↓") {
 		t.Fatal("the row still wears the archive mark after the cancel")
+	}
+}
+
+// A key the one-line row tier cuts keeps its mouse path: the footer's "… more"
+// is a click target that opens the row menu, and its key opens it too.
+func TestTheFootersMoreOpensTheRowMenuByClickAndByKey(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	createSession(t, m, "alpha", t.TempDir(), "")
+	loadStoredRows(t, m)
+	m.selectSessionRow(t, "alpha")
+	preparedView(m)
+	var more keyHit
+	for _, hit := range m.layout.keyHits {
+		if hit.Key.String() == "," {
+			more = hit
+		}
+	}
+	if more.X1 == 0 {
+		t.Fatalf("no clickable more in the footer:\n%s", ansi.Strip(preparedView(m)))
+	}
+	clicked, _ := leftClickCmd(m, more.X0, more.Y)
+	if !clicked.rail.MenuOpen() {
+		t.Fatal("clicking the footer's more did not open the row menu")
+	}
+	clicked.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if clicked.rail.MenuOpen() {
+		t.Fatal("esc left the row menu open")
+	}
+	clicked.handleKey(more.Key)
+	if !clicked.rail.MenuOpen() {
+		t.Fatal("the row menu key did not open the row menu")
 	}
 }
 

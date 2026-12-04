@@ -95,10 +95,18 @@ counterpart in the same number of cells; and it is read out of `GlyphsFor` or
   a foot that names its keys. A stepped value shows `◂ value ▸`, a row that
   opens something shows `↵`, and a value with nothing to offer says why
   (`unavailable (not a git repo)`) instead of vanishing.
-- **Footer** (`internal/ui/statusbar`). The scope of the selection, then the
-  keys in `Accent` with their verbs in `Subtle`. It is read off the surface
-  stack's top, so it cannot drift out of step with what the keyboard does, and
-  it wraps rather than hiding a key.
+- **Footer** (`internal/ui/frame`, `internal/ui/statusbar`). At rest it is one
+  line: the cursor row's tier, then `? keys` pinned at the right edge. The
+  tier leads with the row's one primary action as a bright bold phrase, its key
+  in `Accent` bold, with no background tint; its other keys follow dim. When
+  the line is too narrow the last keys are cut and the tier ends in a clickable
+  `… more` that presses `,`, the row menu key, so a cut action keeps a mouse
+  path; `… more` sits before the pinned `? keys`, which survives at every
+  width. A second line appears only while the view is not the default
+  (`ATTENTION`, `ARCHIVED`, `HIDDEN`, `HIDE EMPTY`, unread messages): the state
+  name in the alert tone and the key that leaves it. It is a state signal, so
+  it is absent at rest. The footer is read off the surface stack's top, so it
+  cannot drift out of step with what the keyboard does.
 - **Gauge** (`internal/ui/theme/gauge.go`, read in the rail's foot). Ten cells,
   the filled part in a state token and the rest in `Overlay`, with the number
   always beside the bar. The fill colour is the verdict, not the metric.

@@ -301,93 +301,91 @@ func TestRailCursorAlwaysPainted(t *testing.T) {
 	}
 }
 
-func TestFilterBadgesStackOverTheList(t *testing.T) {
+// A view state the owner must be able to leave is announced once, on the
+// footer's second line, and the list carries no badge for it.
+func TestScopeLinesNameWhatIsOnAndHowToLeaveIt(t *testing.T) {
 	m := shotModel()
-	m.layout.width, m.layout.height = 120, 40
-	m.rail.SetArchived(true)
-	m.rail.SetHideEmptyGroups(true)
-	m.rail.SetFilteringAttention(true)
-	rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-	var painted []string
-	for _, line := range strings.Split(rail, "\n") {
-		if strings.TrimSpace(line) != "" {
-			painted = append(painted, line)
+	m.layout.width, m.layout.height = 150, 40
+	rest := ansi.Strip(m.listFooter())
+	if got := lipgloss.Height(m.listFooter()); got != 1 || strings.Contains(rest, "ATTENTION") || strings.Contains(rest, "ARCHIVED") {
+		t.Fatalf("a footer at rest is the row tier alone, got %d rows:\n%s", got, rest)
+	}
+	for _, tc := range []struct {
+		set  func()
+		want string
+	}{
+		{func() { m.rail.SetFilteringAttention(true) }, "ATTENTION w show all"},
+		{func() { m.rail.SetFilteringAttention(false); m.rail.SetArchived(true) }, "ARCHIVED t back to active"},
+		{func() { m.rail.SetArchived(false); m.rail.SetHideEmptyGroups(true) }, "HIDE EMPTY e show empty"},
+	} {
+		tc.set()
+		footer := ansi.Strip(m.listFooter())
+		lines := strings.Split(footer, "\n")
+		if len(lines) != 2 || !strings.Contains(strings.Join(strings.Fields(lines[1]), " "), tc.want) {
+			t.Errorf("want one scope line reading %q under the row tier:\n%s", tc.want, footer)
 		}
-	}
-	want := [][2]string{
-		{"ARCHIVED", "t back to active"},
-		{"ATTENTION", "w show all"},
-	}
-	if len(painted) < len(want) {
-		t.Fatalf("rail painted %d lines, want the %d badges first:\n%s", len(painted), len(want), rail)
-	}
-	for i, badge := range want {
-		line := painted[i]
-		if !strings.Contains(line, badge[0]) || !strings.Contains(line, badge[1]) {
-			t.Errorf("rail line %d = %q, want %q beside %q", i, line, badge[0], badge[1])
-		}
-	}
-	header := ansi.Strip(strings.Join(m.viewHeaderRows(), "\n"))
-	if !strings.Contains(header, "· archived") {
-		t.Errorf("header should keep the plain scope word:\n%s", header)
-	}
-	for _, unwanted := range []string{"ARCHIVED", "ATTENTION", "HIDE EMPTY"} {
-		if strings.Contains(header, unwanted) {
-			t.Errorf("header still carries the %s badge:\n%s", unwanted, header)
+		rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
+		for _, badge := range []string{"ARCHIVED", "ATTENTION", "HIDE EMPTY"} {
+			if strings.Contains(rail, badge) {
+				t.Errorf("the list still announces %s:\n%s", badge, rail)
+			}
 		}
 	}
 }
 
-func TestFilterBadgesNameTheBoundKeys(t *testing.T) {
+func TestScopeLinesNameTheBoundKeys(t *testing.T) {
 	m := shotModel()
-	m.layout.width, m.layout.height = 120, 40
+	m.layout.width, m.layout.height = 150, 40
 	m.services.listKeys = m.services.listKeys.
 		With(keybind.Archived, bindingOf(t, "T")).
-		With(keybind.Filter, bindingOf(t, "W")).
-		With(keybind.EmptyGroups, bindingOf(t, "E"))
+		With(keybind.Filter, bindingOf(t, "W"))
 	m.rail.SetArchived(true)
 	m.rail.SetFilteringAttention(true)
-	rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-	for _, want := range []string{"ARCHIVED   T back to active", "ATTENTION   W show all"} {
-		if !strings.Contains(rail, want) {
-			t.Errorf("rail should name the bound key %q:\n%s", want, rail)
+	footer := strings.Join(strings.Fields(ansi.Strip(m.listFooter())), " ")
+	for _, want := range []string{"ARCHIVED T back to active", "ATTENTION W show all"} {
+		if !strings.Contains(footer, want) {
+			t.Errorf("footer should name the bound key %q:\n%s", want, footer)
 		}
 	}
-	m.rail.SetArchived(false)
-	m.rail.SetFilteringAttention(false)
-	m.rail.SetHideEmptyGroups(true)
-	rail = ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-	if !strings.Contains(rail, "HIDE EMPTY   E show empty") {
-		t.Errorf("rail should name the bound key %q:\n%s", "E show empty", rail)
-	}
 }
 
-func TestFilterBadgeWithAnUnboundKeyKeepsTheLabel(t *testing.T) {
+func TestAScopeWithAnUnboundKeyKeepsItsName(t *testing.T) {
 	m := shotModel()
-	m.layout.width, m.layout.height = 120, 40
+	m.layout.width, m.layout.height = 150, 40
 	m.services.listKeys = m.services.listKeys.With(keybind.Archived, bindingOf(t))
 	m.rail.SetArchived(true)
-	rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-	if !strings.Contains(rail, "ARCHIVED") {
-		t.Errorf("rail lost the ARCHIVED badge:\n%s", rail)
-	}
-	if strings.Contains(rail, "back to active") {
-		t.Errorf("rail names a key that is not bound:\n%s", rail)
+	footer := ansi.Strip(m.listFooter())
+	if !strings.Contains(footer, "ARCHIVED") || strings.Contains(footer, "back to active") {
+		t.Errorf("an unbound key keeps the name and drops the hint:\n%s", footer)
 	}
 }
 
-func TestHideEmptyBadgeBelongsToTheActiveRail(t *testing.T) {
+func TestHideEmptyScopeBelongsToTheActiveView(t *testing.T) {
 	m := shotModel()
-	m.layout.width, m.layout.height = 120, 40
+	m.layout.width, m.layout.height = 150, 40
 	m.rail.SetHideEmptyGroups(true)
 	for _, tc := range []struct {
 		archived bool
 		want     bool
 	}{{false, true}, {true, false}} {
 		m.rail.SetArchived(tc.archived)
-		rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-		if got := strings.Contains(rail, "HIDE EMPTY"); got != tc.want {
-			t.Errorf("showArchived=%v: HIDE EMPTY painted = %v, want %v:\n%s", tc.archived, got, tc.want, rail)
+		if got := strings.Contains(ansi.Strip(m.listFooter()), "HIDE EMPTY"); got != tc.want {
+			t.Errorf("showArchived=%v: HIDE EMPTY painted = %v, want %v", tc.archived, got, tc.want)
+		}
+	}
+}
+
+// The footer holds one row at rest and gains exactly the scope line, at the
+// narrow widths too, so the list below moves by that one row.
+func TestAScopeLineMovesTheFooterByOneRowAtEveryWidth(t *testing.T) {
+	m := shotModel()
+	for _, width := range []int{150, 100, 60} {
+		m.layout.width, m.layout.height = width, 40
+		m.rail.SetFilteringAttention(false)
+		rest := lipgloss.Height(m.listFooter())
+		m.rail.SetFilteringAttention(true)
+		if got := lipgloss.Height(m.listFooter()); got != rest+1 {
+			t.Errorf("width %d: footer %d rows with a scope, %d at rest", width, got, rest)
 		}
 	}
 }
@@ -534,20 +532,6 @@ func TestRailBannersLeaveRoomForEntries(t *testing.T) {
 	}
 	if !strings.Contains(rail, "add-rate-limiting") {
 		t.Fatalf("search banner crowded the entries out:\n%s", rail)
-	}
-}
-
-// A rail too short for the padded block keeps the badges themselves; only a
-// rail with no room for entries under them drops them altogether.
-func TestFilterBadgesSurviveShortRails(t *testing.T) {
-	for _, height := range []int{10, 14, 20} {
-		m := shotModel()
-		m.layout.width, m.layout.height = 120, height
-		m.rail.SetArchived(true)
-		rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-		if !strings.Contains(rail, "ARCHIVED") {
-			t.Errorf("height %d dropped the archived badge:\n%s", height, rail)
-		}
 	}
 }
 

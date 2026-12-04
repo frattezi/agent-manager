@@ -119,9 +119,9 @@ func (f Frame) Overlay(frame string) string {
 }
 
 type palette struct {
-	theme                                           Theme
-	section, muted, subtle, value, key              lipgloss.Style
-	searchMatch, scopeBadge, focusBadge, inboxBadge lipgloss.Style
+	theme                               Theme
+	section, muted, subtle, value, key  lipgloss.Style
+	searchMatch, focusBadge, inboxBadge lipgloss.Style
 }
 
 func newPalette(theme Theme) palette {
@@ -133,7 +133,6 @@ func newPalette(theme Theme) palette {
 		value:       lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Text)),
 		key:         lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Accent)).Bold(true),
 		searchMatch: lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Bg)).Background(lipgloss.Color(theme.Accent)),
-		scopeBadge:  lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Bg)).Background(lipgloss.Color(theme.Accent2)).Bold(true).Padding(0, 1),
 		focusBadge:  lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Bg)).Background(lipgloss.Color(theme.Accent)).Bold(true),
 		inboxBadge:  lipgloss.NewStyle().Foreground(lipgloss.Color(theme.Accent)).Bold(true),
 	}

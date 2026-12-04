@@ -277,6 +277,7 @@ const (
 	Resize         = "resize"
 	Settings       = "settings"
 	Messages       = "messages"
+	RowMenu        = "row_menu"
 	Help           = "help"
 )
 
@@ -355,6 +356,7 @@ var listActions = []Action{
 	{Resize, "resize the split", keys("ctrl+]")},
 	{Settings, "settings", keys("s")},
 	{Messages, "messages", keys("M")},
+	{RowMenu, "open the row's action menu, the one right click opens", keys(",")},
 	{Help, "the key map", keys("?")},
 	{Quit, "quit (sessions keep running)", keys("q")},
 }

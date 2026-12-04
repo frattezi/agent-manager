@@ -262,7 +262,7 @@ func (m *Model) overviewLegend() (legendSection, bool) {
 			run := ticket.Latest()
 			pairs = append(pairs, [2]string{m.listGlyph(keybind.Open, keybind.Attach), "open log"})
 			if run.CanAnswer() {
-				pairs = append(pairs, [2]string{m.listGlyph(keybind.Prompt), m.answerAction(run)})
+				pairs = append([][2]string{{m.listGlyph(keybind.Prompt), m.answerAction(run)}}, pairs...)
 			}
 			if run.WorktreePath != "" {
 				pairs = append(pairs, [2]string{m.listGlyph(keybind.Review), "worktree"})
@@ -276,8 +276,14 @@ func (m *Model) overviewLegend() (legendSection, bool) {
 			pairs = append(pairs, [2]string{m.listGlyph(keybind.Prompt), "fold topic"})
 		}
 	}
-	pairs = append(pairs, [2]string{m.listGlyph(keybind.Up, keybind.Down), "row"}, [2]string{"[", "prev topic"}, [2]string{"]", "next topic"}, [2]string{"esc", "back"})
-	return legendSection{Title: title, Pairs: pairs}, true
+	// Leaving stays ahead of the rest: a tier that is cut drops its tail.
+	var primary [2]string
+	if len(pairs) > 0 {
+		primary, pairs = pairs[0], pairs[1:]
+	}
+	rest := append([][2]string{{"esc", "back"}}, pairs...)
+	rest = append(rest, [2]string{"[", "prev topic"}, [2]string{"]", "next topic"}, [2]string{m.listGlyph(keybind.Up, keybind.Down), "row"})
+	return legendSection{Title: title, Primary: primary, Pairs: rest}, true
 }
 
 // overviewRowAnswers is true when space on the cursor's row answers its Run

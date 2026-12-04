@@ -552,8 +552,8 @@ func TestAgentRowLegendKeepsTheConversationKeys(t *testing.T) {
 	if legend.Title != "Session" {
 		t.Fatalf("legend title = %q, want Session", legend.Title)
 	}
-	if !slices.Equal(legend.Leads, [][2]string{{"space", "quick prompt mode"}, {"ctrl+r", "review mode"}}) || legend.Hint != uirail.ReviewModeHint {
-		t.Fatalf("legend should lead with quick prompt mode and review mode, got %q, hint %q", legend.Leads, legend.Hint)
+	if legend.Primary != [2]string{"space", "prompts it"} || !slices.Contains(legend.Pairs, [2]string{"ctrl+r", "review mode"}) || legend.Hint != uirail.ReviewModeHint {
+		t.Fatalf("legend should lead with prompting and keep review mode, got %q, hint %q", legend.Primary, legend.Hint)
 	}
 	for _, key := range []string{"y", "f"} {
 		if !slices.ContainsFunc(legend.Pairs, func(pair [2]string) bool { return pair[0] == key }) {

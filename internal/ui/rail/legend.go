@@ -1,8 +1,6 @@
 package rail
 
 import (
-	"strings"
-
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 )
@@ -15,7 +13,14 @@ const ReviewModeHint = `tell your agent "set review mode"`
 // whether it recedes behind the tier above it. Root paints it with the
 // app's legend bar.
 type Legend struct {
-	Title       string
+	Title string
+	// Primary is the row's one next action, decided here per row kind and
+	// state; the painter only draws it first and bright.
+	Primary     [2]string
+	OneLine     bool
+	Faint       bool
+	Pin         [2]string
+	Scopes      [][3]string
 	Leads       [][2]string
 	Alerts      [][2]string
 	Hint        string
@@ -47,6 +52,12 @@ type LegendContext struct {
 // RowLegend is the tier for the entry under the cursor: what this session or
 // this group can be told to do.
 func (m Model) RowLegend(ctx LegendContext) Legend {
+	legend := m.rowLegend(ctx)
+	legend.OneLine = true
+	return legend
+}
+
+func (m Model) rowLegend(ctx LegendContext) Legend {
 	k := ctx.glyph
 	enterHint, attachHint := "focus / fold", "attach"
 	if !ctx.EnterFocuses {
@@ -59,7 +70,7 @@ func (m Model) RowLegend(ctx LegendContext) Legend {
 		if m.showArchived {
 			return Legend{Title: "Root", Pairs: boundPairs([][2]string{{k(keybind.Editor), "editor"}})}
 		}
-		return Legend{Title: "Root", Leads: [][2]string{ctx.quickModeLead()}, Pairs: boundPairs([][2]string{
+		return Legend{Title: "Root", Primary: ctx.quickModeLead(), Pairs: boundPairs([][2]string{
 			{k(keybind.Editor), "editor"}, ctx.pair(keybind.Kill, "kill", keybind.KillAll, "all"), ctx.pair(keybind.Revive, "revive", keybind.ReviveAll, "all"),
 		})}
 	}
@@ -86,11 +97,12 @@ func (m Model) RowLegend(ctx LegendContext) Legend {
 			ctx.pair(keybind.Kill, "kill", keybind.KillAll, "all"), ctx.pair(keybind.Revive, "revive", keybind.ReviveAll, "all"),
 			m.archiveRestoreLegend(ctx), {k(keybind.Delete), "delete"},
 		}...)
-		return Legend{Title: "Group", Leads: [][2]string{ctx.quickModeLead()}, Pairs: boundPairs(pairs)}
+		return Legend{Title: "Group", Primary: ctx.quickModeLead(), Pairs: boundPairs(pairs)}
 	}
 	session := ctx.Session
 	title := "Session"
-	leads := [][2]string{ctx.quickModeLead(), {k(keybind.Review), "review mode"}}
+	primary := [2]string{k(keybind.Prompt), "prompts it"}
+	review := [][2]string{{k(keybind.Review), "review mode"}}
 	hint := ""
 	if k(keybind.Review) != "" {
 		hint = ReviewModeHint
@@ -99,7 +111,13 @@ func (m Model) RowLegend(ctx LegendContext) Legend {
 	if session.IsShell {
 		// A shell has no conversation, so the keys that would prompt,
 		// review or fork one are left off rather than offered and refused.
-		title, leads, hint, conversation = "Shell", nil, "", nil
+		title, primary, review, hint, conversation = "Shell", [2]string{k(keybind.Open), "focuses it"}, nil, "", nil
+		if !ctx.EnterFocuses {
+			primary[1] = "attaches it"
+		}
+	}
+	if session.Asking {
+		primary = [2]string{k(keybind.AgentSurface), "opens what it asks"}
 	}
 	pairs := [][2]string{{k(keybind.Open), enterHint}, {k(keybind.Attach), attachHint}}
 	if !ctx.MouseDisabled {
@@ -116,11 +134,9 @@ func (m Model) RowLegend(ctx LegendContext) Legend {
 		}
 		pairs = append(pairs, [2]string{k(keybind.StepIn), stepIn})
 	}
+	pairs = append(pairs, review...)
 	if (session.Status == "finished" || session.Status == "waiting") && !session.Archived {
 		pairs = append(pairs, [2]string{k(keybind.MarkIdle), "mark idle"})
-	}
-	if session.Asking {
-		pairs = append(pairs, [2]string{k(keybind.AgentSurface), "open what it asks"})
 	}
 	if session.Babysitting {
 		pairs = append(pairs, [2]string{presentation.GlyphsFor(ctx.GlyphMode).BabysitGlyph, "babysitting Tickets to merged"})
@@ -136,7 +152,13 @@ func (m Model) RowLegend(ctx LegendContext) Legend {
 		ctx.pair(keybind.Kill, "kill", keybind.KillAll, "all"), ctx.pair(keybind.Revive, "revive", keybind.ReviveAll, "all"), {k(keybind.Restart), "restart"},
 		m.archiveRestoreLegend(ctx), {k(keybind.Delete), "delete"},
 	}...)
-	return Legend{Title: title, Leads: leads, Hint: hint, Pairs: boundPairs(pairs)}
+	if primary[0] == "" {
+		primary = [2]string{}
+	}
+	if session.IsShell {
+		pairs = pairs[1:]
+	}
+	return Legend{Title: title, Primary: primary, Hint: hint, Pairs: boundPairs(pairs)}
 }
 
 func (m Model) RowLegendInView(ctx LegendContext, archived bool) Legend {
@@ -144,36 +166,24 @@ func (m Model) RowLegendInView(ctx LegendContext, archived bool) Legend {
 	return m.RowLegend(ctx)
 }
 
-// ViewLegend is the tier that never changes with the cursor: moving around
-// the list, filtering it, and leaving.
+// ViewLegend is the tier that appears only while the view is not the default:
+// each filter or mode the owner must be able to leave, with the key that
+// leaves it, and the messages alert. At rest it has nothing to say and the
+// footer is the cursor row's tier alone; every other key is one ? away.
 func (m Model) ViewLegend(ctx LegendContext) Legend {
-	emptyGroupsAction := "hide empty"
-	if m.HideEmptyGroups() {
-		emptyGroupsAction = "show empty"
-	}
-	statusFilterAction := "attention"
-	if m.FilteringAttention() && !ctx.Widest {
-		statusFilterAction = "show all"
-	}
-	archivedAction := "archived"
-	if m.ShowArchived() || ctx.Widest {
-		archivedAction = "back to active"
-	}
-	foldAllAction := "fold all"
-	if m.AllGroupsCollapsed() || ctx.Widest {
-		foldAllAction = "unfold all"
-	}
-	// Ordered by what a narrow terminal must keep: unread messages, which
-	// the footer is the only mouse path to, moving around, making
-	// something, the filters, then the keys a user already knows to look for.
 	k := ctx.glyph
-	emptyGroupsKey := k(keybind.EmptyGroups)
-	terminalKey := k(keybind.Terminal)
-	foldAllKey := k(keybind.FoldAll)
-	if m.ShowArchived() && !ctx.Widest {
-		emptyGroupsKey = ""
-		terminalKey = ""
-		foldAllKey = ""
+	var scopes [][3]string
+	if m.ShowArchived() || ctx.Widest {
+		scopes = append(scopes, [3]string{"ARCHIVED", k(keybind.Archived), "back to active"})
+	}
+	if (m.ShowHidden() && !m.ShowArchived()) || ctx.Widest {
+		scopes = append(scopes, [3]string{"HIDDEN", k(keybind.Archived), "back to followed"})
+	}
+	if m.FilteringAttention() || ctx.Widest {
+		scopes = append(scopes, [3]string{"ATTENTION", k(keybind.Filter), "show all"})
+	}
+	if (m.HideEmptyGroups() && !m.ShowArchived()) || ctx.Widest {
+		scopes = append(scopes, [3]string{"HIDE EMPTY", k(keybind.EmptyGroups), "show empty"})
 	}
 	var alerts [][2]string
 	if ctx.Unread[0] != "" {
@@ -181,32 +191,10 @@ func (m Model) ViewLegend(ctx LegendContext) Legend {
 	}
 	var pairs [][2]string
 	var actions []bool
-	add := func(action bool, entries ...[2]string) {
-		for _, pair := range entries {
-			if pair[0] == "" {
-				continue
-			}
-			actions = append(actions, action)
-			pairs = append(pairs, pair)
-		}
+	if ctx.Messages[0] != "" {
+		pairs, actions = append(pairs, ctx.Messages), append(actions, true)
 	}
-	add(true, ctx.Messages)
-	add(false, [2]string{strings.TrimSpace(k(keybind.Up) + " " + k(keybind.Down)), "navigate"})
-	add(true, [][2]string{
-		{k(keybind.NewSession), "new"}, {terminalKey, "terminal"}, {k(keybind.NewGroup), "group"}, {k(keybind.Search), "search"},
-		{k(keybind.Archived), archivedAction}, {k(keybind.Filter), statusFilterAction}, {emptyGroupsKey, emptyGroupsAction},
-		{k(keybind.Help), "keys"}, {k(keybind.Quit), "quit"}, {k(keybind.NewConnection), "connection"},
-		{k(keybind.NewAutomation), "automation"},
-	}...)
-	add(false, [2]string{k(keybind.ReorderUp, keybind.ReorderDown), "reorder"})
-	tail := [][2]string{{foldAllKey, foldAllAction}}
-	if !ctx.FullLayout {
-		// Full screen paints no divider, so the key has nothing to move there.
-		tail = append(tail, [2]string{k(keybind.Resize), "resize"})
-	}
-	add(true, append(tail, [2]string{k(keybind.Settings), "settings"})...)
-
-	return Legend{Title: "View", Quiet: true, Alerts: alerts, Pairs: pairs, ActionPairs: actions}
+	return Legend{Title: "View", Quiet: true, Faint: true, OneLine: true, Scopes: scopes, Alerts: alerts, Pairs: pairs, ActionPairs: actions}
 }
 
 // ReorderLegend is the tier a lifted row shows while it moves.
@@ -281,15 +269,21 @@ type RemoteRow struct {
 // RemoteLegend is the tier for a connection's rows: only the keys the
 // connection carries out.
 func (m Model) RemoteLegend(ctx LegendContext, row RemoteRow, collapsed bool) Legend {
+	legend := m.remoteLegend(ctx, row, collapsed)
+	legend.OneLine = true
+	return legend
+}
+
+func (m Model) remoteLegend(ctx LegendContext, row RemoteRow, collapsed bool) Legend {
 	k := ctx.glyph
 	fold := "fold"
 	if collapsed {
 		fold = "unfold"
 	}
-	leads := [][2]string{ctx.quickModeLead()}
+	primary := ctx.quickModeLead()
 	switch row.Kind {
 	case ConnectionRow:
-		return Legend{Title: "SSH connection", Leads: leads, Pairs: boundPairs([][2]string{
+		return Legend{Title: "SSH connection", Primary: primary, Pairs: boundPairs([][2]string{
 			{k(keybind.Open), fold}, {k(keybind.Terminal), "terminal"}, {k(keybind.NewGroup), "group"}, {k(keybind.Rename), "edit"}, {k(keybind.Delete), "remove"},
 		})}
 	case GroupRow:
@@ -297,11 +291,11 @@ func (m Model) RemoteLegend(ctx LegendContext, row RemoteRow, collapsed bool) Le
 		if !m.showArchived {
 			pairs = append(pairs, [2]string{k(keybind.Delete), "delete"})
 		}
-		return Legend{Title: "Group", Leads: leads, Pairs: boundPairs(pairs)}
+		return Legend{Title: "Group", Primary: primary, Pairs: boundPairs(pairs)}
 	}
 	title, kill := "Session", "kill"
 	if row.Terminal {
-		title, kill, leads = "Shell", "close", nil
+		title, kill, primary = "Shell", "close", [2]string{}
 	}
 	pairs := [][2]string{{k(keybind.Open, keybind.Attach), "attach over SSH"}, {k(keybind.Kill), kill}, {k(keybind.Rename), "rename"}}
 	if !row.Terminal {
@@ -314,7 +308,7 @@ func (m Model) RemoteLegend(ctx LegendContext, row RemoteRow, collapsed bool) Le
 		pairs = append(pairs, [2]string{k(keybind.Move), "move"})
 	}
 	pairs = append(pairs, m.archiveRestoreLegend(ctx))
-	return Legend{Title: title + " on " + row.Host, Leads: leads, Pairs: boundPairs(pairs)}
+	return Legend{Title: title + " on " + row.Host, Primary: primary, Pairs: boundPairs(pairs)}
 }
 
 func (m Model) RemoteLegendInView(ctx LegendContext, row RemoteRow, collapsed, archived bool) Legend {

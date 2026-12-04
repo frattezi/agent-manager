@@ -24,7 +24,7 @@ func TestRowLegendReadsTheRowRootPasses(t *testing.T) {
 	ctx.Row = rail.Selection{Kind: rail.SessionRow, SessionID: "sh"}
 	ctx.Session = rail.Session{ID: "sh", Status: "finished", IsShell: true}
 	shell := model.RowLegend(ctx)
-	if shell.Title != "Shell" || shell.Leads != nil || shell.Hint != "" {
+	if shell.Title != "Shell" || shell.Primary[1] != "focuses it" || shell.Hint != "" {
 		t.Fatalf("a shell row should drop the conversation leads, got %+v", shell)
 	}
 	if !slices.ContainsFunc(shell.Pairs, func(pair [2]string) bool { return pair[1] == "mark idle" }) {
@@ -128,5 +128,45 @@ func TestRemoteLegendOffersMoveOnAnAgentOnly(t *testing.T) {
 		if slices.ContainsFunc(shell.Pairs, func(pair [2]string) bool { return pair[1] == "move" }) {
 			t.Fatalf("a remote shell is neither moved nor nested there, got %+v", shell.Pairs)
 		}
+	}
+}
+
+func TestASessionRowLeadsWithPromptingAndDoesNotRepeatIt(t *testing.T) {
+	model := rail.New(nil)
+	ctx := rail.LegendContext{ListKeys: keybind.DefaultList(), EnterFocuses: true, RowOK: true,
+		Row: rail.Selection{Kind: rail.SessionRow, SessionID: "a"}, Session: rail.Session{ID: "a", Status: "idle"}}
+	legend := model.RowLegend(ctx)
+	if legend.Primary[1] != "prompts it" || legend.Primary[0] == "" {
+		t.Fatalf("primary = %v", legend.Primary)
+	}
+	for _, pair := range legend.Pairs {
+		if pair[0] == legend.Primary[0] {
+			t.Fatalf("the primary key is said twice: %v", pair)
+		}
+	}
+}
+
+func TestTheViewTierSaysNothingWhileTheViewIsTheDefault(t *testing.T) {
+	legend := rail.New(nil).ViewLegend(rail.LegendContext{ListKeys: keybind.DefaultList()})
+	if len(legend.Scopes) != 0 || len(legend.Pairs) != 0 || len(legend.Alerts) != 0 {
+		t.Fatalf("view tier at rest = %+v, want nothing to say", legend)
+	}
+}
+
+func TestTheViewTierNamesWhatIsOnAndHowToLeaveIt(t *testing.T) {
+	model := rail.New(nil)
+	model.SetFilteringAttention(true)
+	ctx := rail.LegendContext{ListKeys: keybind.DefaultList()}
+	legend := model.ViewLegend(ctx)
+	if want := [][3]string{{"ATTENTION", "w", "show all"}}; !slices.Equal(legend.Scopes, want) {
+		t.Fatalf("scopes = %v, want %v", legend.Scopes, want)
+	}
+	if !legend.OneLine {
+		t.Fatalf("a signal is one line: %+v", legend)
+	}
+	model.SetFilteringAttention(false)
+	model.SetArchived(true)
+	if want := [][3]string{{"ARCHIVED", "t", "back to active"}}; !slices.Equal(model.ViewLegend(ctx).Scopes, want) {
+		t.Fatalf("scopes = %v, want %v", model.ViewLegend(ctx).Scopes, want)
 	}
 }

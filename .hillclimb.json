@@ -1,0 +1,25 @@
+{
+  "base": "hillclimb/base",
+  "candidates": 3,
+  "target": 9,
+  "plateau": 2,
+  "worktrees": "../hillclimb-worktrees",
+  "gates": [
+    {
+      "name": "build",
+      "command": "go build ./... && go vet ./internal/ui/... && test -z \"$(gofmt -l internal tools)\""
+    },
+    {
+      "name": "architecture",
+      "command": "go run ./tools/architecture/check-file-names && go run ./tools/architecture/check-file-sizes"
+    },
+    {
+      "name": "tests",
+      "command": "mkdir -p /tmp/amhct && env -u TMUX TMUX_TMPDIR=/tmp/amhct SHELL=/bin/sh go test ./internal/ui/frame/... ./internal/ui/rail/... ./internal/ui/help/..."
+    }
+  ],
+  "frames": {
+    "command": "tools/hillclimb/frames.sh docs/design/hillclimb/frames /private/tmp/claude-501/s/517185273653/scratchpad/frames/fh",
+    "dir": "docs/design/hillclimb/frames"
+  }
+}

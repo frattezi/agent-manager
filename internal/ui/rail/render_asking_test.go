@@ -79,11 +79,11 @@ func TestTheRowLegendNamesTheSurfaceKeyOnlyWhileAsking(t *testing.T) {
 	model := rail.New(nil)
 	keys := keybind.DefaultList()
 	ctx := rail.LegendContext{ListKeys: keys, RowOK: true, Row: rail.Selection{Kind: rail.SessionRow, SessionID: "asks"}, Session: rail.Session{ID: "asks", Status: "idle", Asking: true}}
-	if !legendNames(model.RowLegend(ctx), "i", "open what it asks") {
-		t.Fatalf("legend = %+v", model.RowLegend(ctx))
+	if got := model.RowLegend(ctx).Primary; got != [2]string{"i", "opens what it asks"} {
+		t.Fatalf("primary = %v, want the surface key to lead", got)
 	}
 	ctx.Session.Asking = false
-	if legendNames(model.RowLegend(ctx), "i", "open what it asks") {
+	if model.RowLegend(ctx).Primary[0] == "i" {
 		t.Fatal("the legend offers a surface to a session asking nothing")
 	}
 }

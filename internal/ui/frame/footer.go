@@ -45,16 +45,51 @@ type Footer struct {
 
 func (f Footer) Layout() (LegendMode, int) { return f.Measurement.Mode, f.Measurement.Rows }
 
+// ListLegend is the cursor row's tier alone while the view is the default.
+// The tiers after it are signals of a view that is not: each one that has
+// something to say takes the rows it needs below the first, and the first
+// keeps the height the reference footers measured, so the screen only moves
+// by the rows a signal occupies.
 func (f Footer) ListLegend() Legend {
 	mode, rows := f.Layout()
 	badge, quiet := TitleStyles()
-	if mode == Titled {
-		bar, _ := PaintTitledLegend(f.List, f.Width, LiveCap(f.Mode), badge, quiet, Separator())
-		return bar
+	cap := LiveCap(f.Mode)
+	if len(f.List) == 0 {
+		return Legend{}
 	}
-	bar := PaintUntitledLegend(f.List, f.Width, LiveCap(f.Mode), mode, rows)
-	bar.Text = presentation.PadToHeight(bar.Text, rows)
-	return bar
+	paint := func(tiers []Section, rows int) Legend {
+		if mode == Titled {
+			bar, _ := PaintTitledLegend(tiers, f.Width, cap, badge, quiet, Separator())
+			return bar
+		}
+		return PaintUntitledLegend(tiers, f.Width, cap, mode, rows)
+	}
+	first := paint(f.List[:1], rows)
+	if mode != Titled {
+		first.Text = presentation.PadToHeight(first.Text, rows)
+	}
+	var signals []Section
+	for _, tier := range f.List[1:] {
+		if len(tier.Parts(cap)) > 0 {
+			signals = append(signals, tier)
+		}
+	}
+	if len(signals) == 0 {
+		return first
+	}
+	var rest Legend
+	if mode == Titled {
+		rest = paint(signals, rows)
+	} else {
+		need := untitledRows(signals, f.Width, cap, mode)
+		if need < 0 {
+			need = untitledRows(signals, f.Width, cap, Bare)
+		}
+		rest = PaintNarrowLegend(signals, f.Width, cap, mode, need)
+	}
+	first.Hits = append(first.Hits, rest.Hits.Moved(0, lipgloss.Height(first.Text))...)
+	first.Text += "\n" + rest.Text
+	return first
 }
 
 // Transient paints one tier at the list footer's height: the footer sets the
@@ -66,6 +101,15 @@ func (f Footer) Transient(tier Section) Legend {
 	var painted Legend
 	mode, rows := f.Layout()
 	badge, quiet := TitleStyles()
+	listHeight := 0
+	if !f.FullLayout {
+		listHeight = f.ListHeight()
+	}
+	// A footer at rest is one row, and a tier that took a second would move
+	// the preview box under every session's pane, so it is cut and marked.
+	if listHeight == 1 {
+		tier.OneLine = true
+	}
 	if mode == Titled {
 		painted, _ = PaintTitledLegend([]Section{tier}, f.Width, LiveCap(f.Mode), badge, quiet, Separator())
 	} else {
@@ -74,7 +118,7 @@ func (f Footer) Transient(tier Section) Legend {
 	if f.FullLayout {
 		return painted
 	}
-	painted.Text = presentation.PadToHeight(painted.Text, f.ListHeight())
+	painted.Text = presentation.PadToHeight(painted.Text, listHeight)
 	return painted
 }
 

@@ -301,6 +301,16 @@ func (m *Model) railLegendContext() uirail.LegendContext {
 // rowLegend reads the row from root's current record rather than Rail's
 // last snapshot, so the tier never lags an edit awaiting reconciliation.
 func (m *Model) rowLegend() legendSection {
+	legend := m.rowLegendTier()
+	legend.OneLine = true
+	legend.More = m.listGlyph(keybind.RowMenu)
+	if glyph := m.listGlyph(keybind.Help); glyph != "" {
+		legend.Pin = [2]string{glyph, "keys"}
+	}
+	return legend
+}
+
+func (m *Model) rowLegendTier() legendSection {
 	ctx := m.railLegendContext()
 	if row, ok := m.selectedRow(); ok {
 		ctx.RowOK = true
@@ -389,18 +399,24 @@ func (m *Model) legendReference() [][]legendSection {
 		read.Messages = [2]string{glyph, messagesReadLabel}
 		views = append(views, widestView(read))
 	}
+	// The cursor row's tier is the footer at rest and each view tier a signal
+	// under it, so each is measured alone.
 	var refs [][]legendSection
 	for _, row := range rows {
-		for _, view := range views {
-			refs = append(refs, []legendSection{row, view})
+		if glyph := m.listGlyph(keybind.Help); glyph != "" {
+			row.Pin = [2]string{glyph, "keys"}
 		}
+		refs = append(refs, []legendSection{row})
+	}
+	for _, view := range views {
+		refs = append(refs, []legendSection{view})
 	}
 	return refs
 }
 
 func legendOf(legend uirail.Legend) legendSection {
 	return legendSection{
-		Title: legend.Title, Leads: legend.Leads, Alerts: legend.Alerts,
+		Title: legend.Title, Primary: legend.Primary, OneLine: legend.OneLine, Faint: legend.Faint, Pin: legend.Pin, Scopes: legend.Scopes, Leads: legend.Leads, Alerts: legend.Alerts,
 		Hint: legend.Hint, Pairs: legend.Pairs, Quiet: legend.Quiet, ActionPairs: legend.ActionPairs,
 	}
 }
