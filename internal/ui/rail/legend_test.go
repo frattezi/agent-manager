@@ -24,7 +24,7 @@ func TestRowLegendReadsTheRowRootPasses(t *testing.T) {
 	ctx.Row = rail.Selection{Kind: rail.SessionRow, SessionID: "sh"}
 	ctx.Session = rail.Session{ID: "sh", Status: "finished", IsShell: true}
 	shell := model.RowLegend(ctx)
-	if shell.Title != "Shell" || shell.Leads != nil || shell.Hint != "" {
+	if shell.Title != "Shell" || shell.Primary[1] != "focuses it" || shell.Hint != "" {
 		t.Fatalf("a shell row should drop the conversation leads, got %+v", shell)
 	}
 	if !slices.ContainsFunc(shell.Pairs, func(pair [2]string) bool { return pair[1] == "mark idle" }) {
@@ -128,5 +128,33 @@ func TestRemoteLegendOffersMoveOnAnAgentOnly(t *testing.T) {
 		if slices.ContainsFunc(shell.Pairs, func(pair [2]string) bool { return pair[1] == "move" }) {
 			t.Fatalf("a remote shell is neither moved nor nested there, got %+v", shell.Pairs)
 		}
+	}
+}
+
+func TestASessionRowLeadsWithPromptingAndDoesNotRepeatIt(t *testing.T) {
+	model := rail.New(nil)
+	ctx := rail.LegendContext{ListKeys: keybind.DefaultList(), EnterFocuses: true, RowOK: true,
+		Row: rail.Selection{Kind: rail.SessionRow, SessionID: "a"}, Session: rail.Session{ID: "a", Status: "idle"}}
+	legend := model.RowLegend(ctx)
+	if legend.Primary[1] != "prompts it" || legend.Primary[0] == "" {
+		t.Fatalf("primary = %v", legend.Primary)
+	}
+	for _, pair := range legend.Pairs {
+		if pair[0] == legend.Primary[0] {
+			t.Fatalf("the primary key is said twice: %v", pair)
+		}
+	}
+}
+
+func TestTheViewTierIsOneFaintLineEndingInMore(t *testing.T) {
+	legend := rail.New(nil).ViewLegend(rail.LegendContext{ListKeys: keybind.DefaultList()})
+	if !legend.OneLine || !legend.Faint {
+		t.Fatalf("view tier = %+v", legend)
+	}
+	if last := legend.Pairs[len(legend.Pairs)-1]; last != [2]string{"?", "more"} {
+		t.Fatalf("last key = %v, want ? more", last)
+	}
+	if len(legend.Pairs) > 8 {
+		t.Fatalf("%d keys is more than the most used few", len(legend.Pairs))
 	}
 }

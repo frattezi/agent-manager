@@ -13,6 +13,7 @@ type Cap struct {
 	Key     lipgloss.Style
 	Label   lipgloss.Style
 	Muted   lipgloss.Style
+	Subtle  lipgloss.Style
 	LeadKey lipgloss.Style
 	Lead    lipgloss.Style
 	Alert   lipgloss.Style
@@ -51,4 +52,10 @@ func (c Cap) alertCap(key, label string) string {
 func (c Cap) quietCap(key, label string) string {
 	key = presentation.KeyLabel(c.Mode, key)
 	return c.Key.Render(key) + " " + c.Muted.Render(label)
+}
+
+// faintCap is quietCap one step further back, for a tier that only reminds.
+func (c Cap) faintCap(key, label string) string {
+	key = presentation.KeyLabel(c.Mode, key)
+	return c.Key.Render(key) + " " + c.Subtle.Render(label)
 }

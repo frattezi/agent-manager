@@ -161,11 +161,11 @@ func TestTheKeyOpensTheSurfaceAndEscLeavesItUnansweredWithTheMark(t *testing.T) 
 func TestTheFooterNamesTheKeyOnAnAskingRow(t *testing.T) {
 	m, _ := askingModel(t)
 	m.selectSessionRow(t, "alpha")
-	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "open what it asks") {
+	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "opens what it asks") {
 		t.Fatalf("footer = %q", footer)
 	}
 	m.selectSessionRow(t, "beta")
-	if footer := ansi.Strip(m.viewFooter()); strings.Contains(footer, "open what it asks") {
+	if footer := ansi.Strip(m.viewFooter()); strings.Contains(footer, "opens what it asks") {
 		t.Fatalf("a quiet row offers a surface: %q", footer)
 	}
 }
@@ -184,7 +184,7 @@ func TestClickingTheFooterKeyOpensTheSurface(t *testing.T) {
 	m, _ := askingModel(t)
 	m.selectSessionRow(t, "alpha")
 	preparedView(m)
-	x, y := paintedCell(t, m, "open what it asks")
+	x, y := paintedCell(t, m, "opens what it asks")
 	m = leftClick(m, x, y)
 	if _, open := surfaceOf[*uisurfaces.Card](m); !open {
 		t.Fatalf("the click opened nothing; err %q", m.errBar.text)

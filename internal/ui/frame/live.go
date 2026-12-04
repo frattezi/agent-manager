@@ -12,6 +12,7 @@ func LiveCap(mode presentation.GlyphMode) Cap {
 		Key:     uitheme.KeyStyle(),
 		Label:   uitheme.LegendLabelStyle(),
 		Muted:   uitheme.MutedStyle(),
+		Subtle:  uitheme.SubtleStyle(),
 		LeadKey: uitheme.LegendLeadKey(),
 		Lead:    uitheme.LegendLeadLabel(),
 		Alert:   uitheme.LegendAlertStyle(),

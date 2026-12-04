@@ -150,7 +150,7 @@ func TestRunLegendNamesTheLogKey(t *testing.T) {
 	loadRuns(t, m, testRuns())
 	selectRun(t, m, "r2")
 	legend, ok := m.runLegend()
-	if !ok || legend.Title != "Run" || len(legend.Pairs) != 2 || legend.Pairs[0][1] != "open log" || legend.Pairs[1] != [2]string{".", "mark solved"} {
+	if !ok || legend.Title != "Run" || legend.Primary[1] != "opens the log" || len(legend.Pairs) != 1 || legend.Pairs[0] != [2]string{".", "mark solved"} {
 		t.Fatalf("legend = %+v, %v", legend, ok)
 	}
 }

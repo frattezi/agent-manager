@@ -621,6 +621,8 @@ func TestScrolledStatusNamesPgDnWhileItPages(t *testing.T) {
 func TestArrowStepFooterHintsFollowSetting(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
+	// The row tier keeps one line, so the hints need room to all show.
+	m.layout.width = 260
 	if err := m.services.store.CreateGroup("arrow-group", ""); err != nil {
 		t.Fatalf("create group: %v", err)
 	}
@@ -738,14 +740,8 @@ func TestFooterTogglesNameTheNextAction(t *testing.T) {
 	createSession(t, m, "toggles", dir, "work")
 	m.applyCmd(t, m.refreshCmd())
 
-	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyCapQuiet("F", "fold all")) {
-		t.Fatalf("an open tree should offer folding:\n%s", ansi.Strip(footer))
-	}
 	updated, _ := m.handleKey(runeKey("F"))
 	m = updated.(*Model)
-	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyCapQuiet("F", "unfold all")) {
-		t.Fatalf("a folded tree should offer unfolding:\n%s", ansi.Strip(footer))
-	}
 
 	group := -1
 	for i, row := range railRows(m) {
@@ -763,32 +759,23 @@ func TestFooterTogglesNameTheNextAction(t *testing.T) {
 	}
 
 	m.rail.SetArchived(true)
-	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyCapQuiet("t", "back to active")) {
+	if footer := m.viewFooter(); !strings.Contains(footer, uitheme.KeyStyle().Render("t")+" "+uitheme.SubtleStyle().Render("back to active")) {
 		t.Fatalf("the archived view should offer the way back:\n%s", ansi.Strip(footer))
 	}
 }
 
-func TestLegendOffersEmptyGroupsOnlyInTheActiveView(t *testing.T) {
+func TestTheViewTierLeavesTheRarerKeysToTheKeyMap(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
-	offered := func() bool {
-		for _, pair := range m.viewLegend().Pairs {
-			if pair[1] == "hide empty" || pair[1] == "show empty" {
-				return true
-			}
+	pairs := m.viewLegend().Pairs
+	for _, pair := range pairs {
+		switch pair[1] {
+		case "hide empty", "show empty", "fold all", "unfold all", "resize", "settings", "group", "connection", "automation":
+			t.Fatalf("the view tier carries %v, which the key map lists", pair)
 		}
-		return false
 	}
-	if !offered() {
-		t.Fatal("the active view should offer hiding empty groups")
-	}
-	m.rail.SetHideEmptyGroups(true)
-	if !offered() {
-		t.Fatal("the active view should offer showing empty groups again")
-	}
-	m.rail.SetArchived(true)
-	if offered() {
-		t.Fatal("the archived view should not offer the empty-groups key")
+	if last := pairs[len(pairs)-1]; last[1] != "more" {
+		t.Fatalf("the view tier should end by pointing at the key map, ends %v", last)
 	}
 }
 

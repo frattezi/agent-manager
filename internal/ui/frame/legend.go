@@ -41,7 +41,15 @@ const (
 // Section is one tier: its title, its bindings, and whether it is a
 // secondary tier that recedes behind the tier above it.
 type Section struct {
-	Title       string
+	Title string
+	// Primary is the one action the row asks for next. It is painted first and
+	// bright and the tier's other keys follow dim; on a OneLine tier a key that
+	// does not fit is dropped before the primary phrase is cut.
+	Primary [2]string
+	// OneLine keeps a tier to a single row, its tail cut and marked.
+	OneLine bool
+	// Faint paints the tier's words in the subtle token.
+	Faint       bool
 	Leads       [][2]string
 	Alerts      [][2]string
 	Hint        string
@@ -102,6 +110,9 @@ func bareKey(label string) string {
 
 func (s Section) Parts(cap Cap) []Part {
 	var parts []Part
+	if s.Primary[0] != "" {
+		parts = append(parts, Part{cap.leadCap(presentation.KeyLabel(cap.Mode, s.Primary[0]), s.Primary[1]), s.Primary[0], cap.LeadKey.Render(presentation.KeyLabel(cap.Mode, bareKey(s.Primary[0]))), Action})
+	}
 	for _, lead := range s.Leads {
 		if lead[0] != "" {
 			parts = append(parts, Part{cap.leadCap(presentation.KeyLabel(cap.Mode, lead[0]), lead[1]), lead[0], cap.LeadKey.Render(presentation.KeyLabel(cap.Mode, bareKey(lead[0]))), Action})
@@ -112,8 +123,10 @@ func (s Section) Parts(cap Cap) []Part {
 			parts = append(parts, Part{cap.alertCap(presentation.KeyLabel(cap.Mode, alert[0]), alert[1]), alert[0], cap.Alert.Render(presentation.KeyLabel(cap.Mode, bareKey(alert[0]))), Action})
 		}
 	}
-	if s.Hint != "" {
-		parts = append(parts, Part{Text: cap.Muted.Render(s.Hint)})
+	// A primary-led tier is cut from its tail, so its reminder goes last.
+	hint := Part{Text: cap.Muted.Render(s.Hint)}
+	if s.Hint != "" && s.Primary[0] == "" {
+		parts = append(parts, hint)
 	}
 	for i, pair := range s.Pairs {
 		kind := Inferred
@@ -124,11 +137,17 @@ func (s Section) Parts(cap Cap) []Part {
 			}
 		}
 		bare := cap.Key.Render(presentation.KeyLabel(cap.Mode, bareKey(pair[0])))
-		if s.Quiet {
+		switch {
+		case s.Faint:
+			parts = append(parts, Part{cap.faintCap(presentation.KeyLabel(cap.Mode, pair[0]), pair[1]), pair[0], bare, kind})
+		case s.Quiet || s.Primary[0] != "":
 			parts = append(parts, Part{cap.quietCap(presentation.KeyLabel(cap.Mode, pair[0]), pair[1]), pair[0], bare, kind})
-		} else {
+		default:
 			parts = append(parts, Part{cap.keyCap(presentation.KeyLabel(cap.Mode, pair[0]), pair[1]), pair[0], bare, kind})
 		}
+	}
+	if s.Hint != "" && s.Primary[0] != "" {
+		parts = append(parts, hint)
 	}
 	return parts
 }
@@ -164,7 +183,11 @@ func LegendLayout(refs [][]Section, width, room int, cap Cap, title, quietTitle 
 		}
 	}
 	if titled {
-		return Titled, MaxRows
+		rows := 0
+		for _, ref := range refs {
+			rows = max(rows, titledRows(ref, cap))
+		}
+		return Titled, rows
 	}
 	worded := 0
 	for _, ref := range refs {
@@ -183,6 +206,22 @@ func LegendLayout(refs [][]Section, width, room int, cap Cap, title, quietTitle 
 		bare = max(bare, untitledRows(ref, width, cap, Bare))
 	}
 	return Bare, min(bare, room)
+}
+
+// titledRows is the rows a titled footer holds still for: a footer whose
+// tiers each keep one row takes one row per tier, any other the full budget.
+func titledRows(sections []Section, cap Cap) int {
+	rows := 0
+	for _, section := range sections {
+		if len(section.Parts(cap)) == 0 {
+			continue
+		}
+		if !section.OneLine {
+			return MaxRows
+		}
+		rows++
+	}
+	return max(rows, 1)
 }
 
 // PaintTitledLegend renders one tier per line where the terminal allows it
@@ -207,6 +246,9 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 			if len(next.Parts(cap)) > 0 {
 				maxRows--
 			}
+		}
+		if section.OneLine {
+			maxRows = min(maxRows, len(out)+1)
 		}
 		titleLabel := title(section.Title)
 		if section.Quiet {

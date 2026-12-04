@@ -336,12 +336,14 @@ func (m *Model) runLegend() (legendSection, bool) {
 		}
 		// With work to stand on, ↵ moves into the Overview and the arrows fold.
 		enter := len(m.workspace.overview.cursor.stops) > 0
-		pairs := [][2]string{{m.listGlyph(keybind.Open), fold}}
+		primary := [2]string{m.listGlyph(keybind.Open), fold + "s the Runs"}
+		var pairs [][2]string
 		switch {
 		case enter && m.prefs.arrowStep:
-			pairs = [][2]string{{m.listGlyph(keybind.Open), "enter Overview"}, {m.listGlyph(keybind.StepIn, keybind.StepOut), fold}}
+			primary[1] = "opens the Overview"
+			pairs = [][2]string{{m.listGlyph(keybind.StepIn, keybind.StepOut), fold}}
 		case enter:
-			pairs = [][2]string{{m.listGlyph(keybind.Open), "enter Overview"}}
+			primary[1] = "opens the Overview"
 		}
 		if !m.prefs.mouseDisabled {
 			pairs = append(pairs, [2]string{"click " + mark, fold})
@@ -350,19 +352,27 @@ func (m *Model) runLegend() (legendSection, bool) {
 			[2]string{m.listGlyph(keybind.OverviewWindow), "window " + m.workspace.overview.window.Next().Label()},
 			[2]string{m.listGlyph(keybind.Move), "metrics"},
 			[2]string{m.listGlyph(keybind.OverviewUp, keybind.OverviewDown), "scroll"})
-		return legendSection{Title: "Runs", Pairs: append(pairs, finished...)}, true
+		return legendSection{Title: "Runs", Primary: primary, Pairs: append(pairs, finished...)}, true
 	}
-	pairs := [][2]string{{m.listGlyph(keybind.Open, keybind.Attach), "open log"}}
-	if ticket, ok := m.selectedTicket(); ok && ticket.Latest().CanRerun() {
-		pairs = append(pairs, [2]string{m.listGlyph(keybind.Restart), "re-run"})
+	openLog := [2]string{m.listGlyph(keybind.Open, keybind.Attach), "open log"}
+	primary := [2]string{openLog[0], "opens the log"}
+	var pairs [][2]string
+	ticket, hasTicket := m.selectedTicket()
+	switch {
+	case hasTicket && ticket.Latest().CanAnswer():
+		primary = [2]string{m.listGlyph(keybind.Prompt), "answers the question"}
+		if m.workspace.runs.answers[ticket.Latest().ID] != "" {
+			primary[1] = "edits your answer"
+		}
+		pairs = append(pairs, openLog, [2]string{m.listGlyph(keybind.Restart), "re-run"})
+	case hasTicket && ticket.Latest().CanRerun():
+		primary = [2]string{m.listGlyph(keybind.Restart), "re-runs it"}
+		pairs = append(pairs, openLog)
 	}
-	if ticket, ok := m.selectedTicket(); ok && ticket.Latest().CanAnswer() {
-		pairs = append(pairs, [2]string{m.listGlyph(keybind.Prompt), m.answerAction(ticket.Latest())})
-	}
-	if ticket, ok := m.selectedTicket(); ok {
+	if hasTicket {
 		pairs = append(pairs, [2]string{m.listGlyph(keybind.MarkIdle), solvedAction(ticket)})
 	}
-	return legendSection{Title: "Run", Pairs: append(pairs, finished...)}, true
+	return legendSection{Title: "Run", Primary: primary, Pairs: append(pairs, finished...)}, true
 }
 
 // solvedAction is what the mark-handled key does to the Ticket.

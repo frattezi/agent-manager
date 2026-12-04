@@ -301,6 +301,12 @@ func (m *Model) railLegendContext() uirail.LegendContext {
 // rowLegend reads the row from root's current record rather than Rail's
 // last snapshot, so the tier never lags an edit awaiting reconciliation.
 func (m *Model) rowLegend() legendSection {
+	legend := m.rowLegendTier()
+	legend.OneLine = true
+	return legend
+}
+
+func (m *Model) rowLegendTier() legendSection {
 	ctx := m.railLegendContext()
 	if row, ok := m.selectedRow(); ok {
 		ctx.RowOK = true
@@ -400,7 +406,7 @@ func (m *Model) legendReference() [][]legendSection {
 
 func legendOf(legend uirail.Legend) legendSection {
 	return legendSection{
-		Title: legend.Title, Leads: legend.Leads, Alerts: legend.Alerts,
+		Title: legend.Title, Primary: legend.Primary, OneLine: legend.OneLine, Faint: legend.Faint, Leads: legend.Leads, Alerts: legend.Alerts,
 		Hint: legend.Hint, Pairs: legend.Pairs, Quiet: legend.Quiet, ActionPairs: legend.ActionPairs,
 	}
 }

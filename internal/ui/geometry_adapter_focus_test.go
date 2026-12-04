@@ -310,8 +310,8 @@ func TestFullScreenListFooterLeavesTheResizeKeyOut(t *testing.T) {
 	}
 	m.prefs.fullLayout = false
 	preparedView(m)
-	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "resize") {
-		t.Fatalf("split footer omits resize: %q", footer)
+	if footer := ansi.Strip(m.viewFooter()); strings.Contains(footer, "resize") {
+		t.Fatalf("split footer names resize, which the key map holds: %q", footer)
 	}
 }
 

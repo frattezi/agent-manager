@@ -1218,8 +1218,8 @@ func TestQuickPromptModeLeadsTheFooterAndNamesTheOpenBar(t *testing.T) {
 	m := buildModel(t)
 	seedTwoGroups(t, m)
 	setRailCursor(m, 1)
-	if leads := m.rowLegend().Leads; !slices.Equal(leads, [][2]string{{"space", "quick prompt mode"}}) {
-		t.Fatalf("group row leads = %q, want quick prompt mode", leads)
+	if primary := m.rowLegend().Primary; primary != [2]string{"space", "quick prompt mode"} {
+		t.Fatalf("group row primary = %q, want quick prompt mode", primary)
 	}
 	footer := m.listFooter()
 	if !strings.Contains(footer, uitheme.KeyCapLead("space", "quick prompt mode")) {

@@ -2502,26 +2502,6 @@ func paneGains(t *testing.T, driver *tmux.Driver, sessID, want string) bool {
 	return false
 }
 
-func TestClickOnListFooterGroupKeyOpensTheCard(t *testing.T) {
-	t.Parallel()
-	m := buildModel(t)
-	m.layout.width, m.layout.height = 320, 40
-	createSession(t, m, "alpha", t.TempDir(), "")
-	if m = clickLabel(t, m, "g group"); !m.groupFormOpen() {
-		t.Fatalf("click on the group key did not open the card (err %q)", m.errBar.text)
-	}
-}
-
-func TestClickOnListFooterSettingsKeyOpensTheCard(t *testing.T) {
-	t.Parallel()
-	m := buildModel(t)
-	m.layout.width, m.layout.height = 320, 40
-	createSession(t, m, "alpha", t.TempDir(), "")
-	if m = clickLabel(t, m, "s settings"); !m.settingsOpen() {
-		t.Fatalf("click on the settings key did not open the card (err %q)", m.errBar.text)
-	}
-}
-
 func TestClickOnListFooterKeysOpensTheirModals(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -2529,9 +2509,7 @@ func TestClickOnListFooterKeysOpensTheirModals(t *testing.T) {
 		open  func(*Model) bool
 	}{
 		{"n new", formOpen},
-		{"g group", func(m *Model) bool { return m.groupFormOpen() }},
-		{"? keys", func(m *Model) bool { _, ok := surfaceOf[*uihelp.Surface](m); return ok }},
-		{"s settings", func(m *Model) bool { return m.settingsOpen() }},
+		{"? more", func(m *Model) bool { _, ok := surfaceOf[*uihelp.Surface](m); return ok }},
 	} {
 		m := buildModel(t)
 		m.layout.width, m.layout.height = 320, 40
