@@ -54,14 +54,21 @@ func TestNoRunsNoSection(t *testing.T) {
 	}
 }
 
-func TestEnterOnARunAsksForItsLog(t *testing.T) {
+func TestEnterOnARunSelectsItAndTheLogKeyAsksForItsLog(t *testing.T) {
 	model := rail.New(nil)
 	model.Reconcile(runsSnapshot())
 	model.Focus(rail.Selection{Kind: rail.RunRow, Run: "r1"})
-	decision := model.Key(keyFor("enter"), rail.Frame{}, rail.KeyContext{ListKeys: keybind.DefaultList()})
+	ctx := rail.KeyContext{ListKeys: keybind.DefaultList()}
+	before, _ := model.Selected()
+	decision := model.Key(keyFor("enter"), rail.Frame{}, ctx)
+	after, _ := model.Selected()
+	if decision.Intent.Kind != rail.NoAction || !decision.Consumed || before != after {
+		t.Fatalf("enter: intent %+v, selection %+v -> %+v", decision.Intent, before, after)
+	}
+	decision = model.Key(keyFor("l"), rail.Frame{}, ctx)
 	target := decision.Intent.Target
-	if decision.Intent.Kind != rail.Attach || target.Kind != rail.RunRow || target.Run != "r1" {
-		t.Fatalf("intent = %+v", decision.Intent)
+	if decision.Intent.Kind != rail.OpenRunLog || target.Kind != rail.RunRow || target.Run != "r1" {
+		t.Fatalf("log key intent = %+v", decision.Intent)
 	}
 }
 

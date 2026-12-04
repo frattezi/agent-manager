@@ -271,6 +271,7 @@ const (
 	Archived       = "archived"
 	EmptyGroups    = "empty_groups"
 	FinishedRuns   = "finished_runs"
+	RunLog         = "run_log"
 	OverviewWindow = "overview_window"
 	OverviewUp     = "overview_up"
 	OverviewDown   = "overview_down"
@@ -351,6 +352,7 @@ var listActions = []Action{
 	{Archived, "archived view", keys("t")},
 	{EmptyGroups, "hide / show empty groups", keys("e")},
 	{FinishedRuns, "Runs: show / hide finished Tickets", keys("H")},
+	{RunLog, "Run: open its log in a terminal tab", keys("l")},
 	{OverviewWindow, "Overview: step its window 24h, 7d, 30d, all", keys("W")},
 	{OverviewUp, "Overview: scroll up a page", keys("ctrl+u")},
 	{OverviewDown, "Overview: scroll down a page", keys("ctrl+d")},
