@@ -117,10 +117,17 @@ func TestPullRequestsSectionListsProjectsRowsAndChildrenBetweenRunsAndAutomation
 		t.Fatalf("section is not right after the Runs: %v", kinds)
 	}
 	view := ansi.Strip(preparedView(m))
-	for _, text := range []string{"Pull Requests (4)", "#12 Red build", "octo", "unknown"} {
+	for _, text := range []string{"Pull Requests (4)", "#12 Red build", "unknown"} {
 		if !strings.Contains(view, text) {
 			t.Fatalf("view lacks %q:\n%s", text, view)
 		}
+	}
+	if strings.Contains(view, "octo") {
+		t.Fatalf("a narrow rail kept the author before the title:\n%s", view)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 250, Height: 45})
+	if wide := ansi.Strip(preparedView(m)); !strings.Contains(wide, "octo") {
+		t.Fatalf("a terminal of 150 columns lacks the author:\n%s", wide)
 	}
 	// The Run is still in its own section.
 	if !m.rail.Focus(uirail.Selection{Kind: uirail.RunRow, Run: "r1"}) {
