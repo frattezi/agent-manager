@@ -211,12 +211,7 @@ func computeProject(name string, all []runs.Record, window Window, now time.Time
 
 // funnel counts each Ticket once, by its latest Run.
 func funnel(inside []runs.Record) Funnel {
-	latest := map[string]runs.Record{}
-	for _, run := range inside {
-		if held, ok := latest[run.TicketRef]; !ok || created(run).After(created(held)) {
-			latest[run.TicketRef] = run
-		}
-	}
+	latest := latestRuns(inside)
 	out := Funnel{Tickets: len(latest)}
 	for _, run := range latest {
 		switch run.PRState {
@@ -232,14 +227,11 @@ func funnel(inside []runs.Record) Funnel {
 	return out
 }
 
-// latestRuns is each Ticket's latest Run.
+// latestRuns is each Ticket's latest Run, by the rule the Runs rail uses.
 func latestRuns(all []runs.Record) map[string]*runs.Record {
 	latest := map[string]*runs.Record{}
-	for i := range all {
-		run := &all[i]
-		if cur, ok := latest[run.TicketRef]; !ok || created(*run).After(created(*cur)) {
-			latest[run.TicketRef] = run
-		}
+	for ref, run := range runs.LatestRuns(all) {
+		latest[ref] = &run
 	}
 	return latest
 }
