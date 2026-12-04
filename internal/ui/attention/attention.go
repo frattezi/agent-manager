@@ -18,6 +18,9 @@ const (
 	Run         Kind = "run"
 	PullRequest Kind = "pull request"
 	Automation  Kind = "automation"
+	// Usage is a Login near a Usage Window's limit. It is drawn on the chip
+	// as its own reading and is not part of the waiting and failed counts.
+	Usage Kind = "usage"
 )
 
 // State is what the row waits for: an answer or a look, or a repair.
@@ -39,6 +42,8 @@ type Item struct {
 	State State
 	Since time.Time
 	Aside bool
+	// Text is what a Usage Item reads on the chip: the Login and its percent.
+	Text string
 }
 
 // List is every Item, in the order the sections map them.
@@ -58,7 +63,7 @@ func (l List) Has(key string) bool {
 func (l List) Counts() (waiting, failed int) {
 	for _, item := range l {
 		switch {
-		case item.Aside:
+		case item.Aside, item.Kind == Usage:
 		case item.State == Failed:
 			failed++
 		default:
@@ -71,7 +76,21 @@ func (l List) Counts() (waiting, failed int) {
 // Counted is how many Items the count and the jump visit.
 func (l List) Counted() int {
 	waiting, failed := l.Counts()
+	if _, _, ok := l.Usage(); ok {
+		return waiting + failed + 1
+	}
 	return waiting + failed
+}
+
+// Usage is the Login nearest its limit: its reading and whether it is at the
+// limit (Failed) or near it (Waiting). False when no Login is near one.
+func (l List) Usage() (text string, state State, ok bool) {
+	for _, item := range l {
+		if item.Kind == Usage {
+			return item.Text, item.State, true
+		}
+	}
+	return "", Waiting, false
 }
 
 // Reading is the chip's words: the two counts, or that nothing needs the

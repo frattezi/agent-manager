@@ -5,6 +5,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/ui/attention"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 )
@@ -17,9 +18,11 @@ func (m *Model) attentionChip() (string, keyHits) {
 	fill := uitheme.ChipStyle().GetBackground()
 	pad := lipgloss.NewStyle().Background(fill).Render(" ")
 	waiting, failed := list.Counts()
+	loginText, loginState, near := list.Usage()
 	label := m.listGlyph(keybind.NextAttention)
-	if waiting+failed == 0 || label == "" {
-		return pad + uitheme.MutedStyle().Background(fill).Render(list.ReadingFor(presentation.Narrow(m.layout.width))) + pad, nil
+	narrow := presentation.Narrow(m.layout.width)
+	if waiting+failed == 0 && !near || label == "" {
+		return pad + uitheme.MutedStyle().Background(fill).Render(list.ReadingFor(narrow)) + pad, nil
 	}
 	style := uitheme.MutedStyle()
 	if failed > 0 {
@@ -28,6 +31,20 @@ func (m *Model) attentionChip() (string, keyHits) {
 		style = lipgloss.NewStyle().Foreground(uitheme.ColorWaiting())
 	}
 	key := uitheme.KeyStyle().Background(fill).Render(label)
-	chip := pad + key + pad + style.Background(fill).Render(list.ReadingFor(presentation.Narrow(m.layout.width))) + pad
+	chip := pad + key + pad
+	if waiting+failed > 0 {
+		chip += style.Background(fill).Render(list.ReadingFor(narrow))
+	}
+	if near {
+		color := uitheme.ColorWorking()
+		if loginState == attention.Failed {
+			color = uitheme.ColorErrored()
+		}
+		if waiting+failed > 0 {
+			chip += uitheme.MutedStyle().Background(fill).Render(" · ")
+		}
+		chip += lipgloss.NewStyle().Foreground(color).Background(fill).Render(loginText)
+	}
+	chip += pad
 	return chip, keyHits{}.Add(0, ansi.StringWidth(chip), 0, label)
 }

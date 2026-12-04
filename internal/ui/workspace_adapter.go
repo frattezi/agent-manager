@@ -29,6 +29,8 @@ type workspace struct {
 	runs runsState
 	// runAlerts is each Ticket's Stage at the last load, for the banners.
 	runAlerts runAlerts
+	// usageAlerts is each Login's usage level at the last load, for the banners.
+	usageAlerts usageAlerts
 	// prs is Fractory's Pull Request Snapshots, listed read-only after the Runs.
 	prs pullRequestsState
 	// tickets is Fractory's Ticket Snapshots, whose stage counts the Runs Overview draws.
@@ -456,7 +458,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 				focusExit = m.leaveFocus()
 			}
 		}
-		reviewStatuses := tea.Batch(m.reviewStatusesCmd(), m.behindCmd(), m.opencodeUsageCmd(time.Now()))
+		reviewStatuses := tea.Batch(m.reviewStatusesCmd(), m.behindCmd(), m.opencodeUsageCmd(time.Now()), m.noteUsageAlerts(time.Now()))
 		// A pass that ran with a stale selection (a session created this
 		// tick, or one a notification click just chose) carries the wrong
 		// preview; resync and fetch it directly.
