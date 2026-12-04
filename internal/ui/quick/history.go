@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/YoanWai/agent-manager/internal/ui/frame"
+	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 )
 
 // HistoryRow is one remembered prompt.
@@ -117,9 +117,9 @@ func (h *History) chip(glyph string, matched int, compact bool) string {
 			return fmt.Sprintf("%s%d/%d · %s", head, h.pos+1, total, origin)
 		}
 		if !row.Sent {
-			origin = "closed " + frame.RelSince(row.At) + ", " + origin
+			origin = "closed " + presentation.RelSince(row.At) + ", " + origin
 		} else {
-			origin = "sent " + frame.RelSince(row.At)
+			origin = "sent " + presentation.RelSince(row.At)
 		}
 		return fmt.Sprintf("%s%d/%d · %s", head, h.pos+1, total, origin)
 	case h.atDraft:

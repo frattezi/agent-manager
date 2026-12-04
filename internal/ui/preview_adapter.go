@@ -328,7 +328,7 @@ func (m *Model) viewDetail(width int) string {
 
 	state := lipgloss.NewStyle().Foreground(statusColor(sess.Status)).
 		Render(m.glyphs().StatusGlyph(sess.Status)+" "+statusLabel(sess.Status)) +
-		uitheme.SubtleStyle().Render(" · "+uiframe.RelSince(uipreview.LastActivity(sess.CreatedAt, sess.LastStatusAt))+m.elsewhereNote(sess))
+		uitheme.SubtleStyle().Render(" · "+presentation.RelSince(uipreview.LastActivity(sess.CreatedAt, sess.LastStatusAt))+m.elsewhereNote(sess))
 	if sess.AfterTurn != "" {
 		state += uitheme.SubtleStyle().Render(" · ") + m.afterTurnBadge(sess.AfterTurn) + uitheme.SubtleStyle().Render(" "+afterTurnNote[sess.AfterTurn])
 	}
@@ -355,7 +355,7 @@ func (m *Model) viewDetail(width int) string {
 			uitheme.ValueStyle().Render(fmt.Sprintf("%.1f%%", m.workspace.proc.RamPercent)) +
 			uitheme.SubtleStyle().Render(" · ") + uitheme.ValueStyle().Render(uiframe.HumanBytes(m.workspace.proc.RSS))
 	}
-	started := uitheme.SubtleStyle().Render("started " + uiframe.RelSince(sess.CreatedAt))
+	started := uitheme.SubtleStyle().Render("started " + presentation.RelSince(sess.CreatedAt))
 	group := lipgloss.NewStyle().Foreground(uitheme.ColorAccent2()).Render(uiframe.DisplayGroup(sess.Group))
 	dir := func(room int) string {
 		return uitheme.MutedStyle().Render(presentation.TruncateTail(m.sessionDir(sess), room))
@@ -425,7 +425,7 @@ func (m *Model) viewGroupAgents(group string, width, height int) string {
 		rows = append(rows, uipreview.RosterRow{
 			Name:  tint.Render(m.glyphs().StatusGlyph(sess.Status)) + " " + uitheme.ValueStyle().Render(m.displayName(sess)),
 			Tool:  uitheme.SubtleStyle().Render(sess.Tool),
-			State: tint.Render(statusLabel(sess.Status)) + uitheme.SubtleStyle().Render(" · "+uiframe.RelSince(uipreview.LastActivity(sess.CreatedAt, sess.LastStatusAt))),
+			State: tint.Render(statusLabel(sess.Status)) + uitheme.SubtleStyle().Render(" · "+presentation.RelSince(uipreview.LastActivity(sess.CreatedAt, sess.LastStatusAt))),
 		})
 		shown++
 	}

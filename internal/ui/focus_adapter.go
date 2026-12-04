@@ -16,6 +16,7 @@ import (
 	focuswatch "github.com/YoanWai/agent-manager/internal/ui/focus/watch"
 	uiframe "github.com/YoanWai/agent-manager/internal/ui/frame"
 	uigeometry "github.com/YoanWai/agent-manager/internal/ui/geometry"
+	uipresentation "github.com/YoanWai/agent-manager/internal/ui/presentation"
 	uipreview "github.com/YoanWai/agent-manager/internal/ui/preview"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	uireviewsource "github.com/YoanWai/agent-manager/internal/ui/review/source"
@@ -481,10 +482,10 @@ func (m *Model) focusFactsLine(width int) string {
 		Name:     m.displayName(sess),
 		Tool:     sess.Tool,
 		Status:   sess.Status,
-		Activity: uiframe.RelSince(uipreview.LastActivity(sess.CreatedAt, sess.LastStatusAt)),
+		Activity: uipresentation.RelSince(uipreview.LastActivity(sess.CreatedAt, sess.LastStatusAt)),
 		Dir:      uiframe.ShortHome(m.sessionDir(sess), m.env.homeDir),
 		Branch:   sess.WorktreeBranch,
-		Started:  uiframe.RelSince(sess.CreatedAt),
+		Started:  uipresentation.RelSince(sess.CreatedAt),
 		Queued:   m.workspace.queuedMessages[sess.ID],
 	}
 	if facts.Branch != "" {

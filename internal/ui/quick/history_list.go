@@ -3,7 +3,6 @@ package quick
 import (
 	"strings"
 
-	"github.com/YoanWai/agent-manager/internal/ui/frame"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	"github.com/YoanWai/agent-manager/internal/ui/spawn"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -128,7 +127,7 @@ func (l *HistoryList) Lines(width, visible int, st spawn.Styles) []string {
 		if i == l.cursor {
 			marker, style = st.Value.Render(presentation.GlyphsFor(st.GlyphMode).SelectionGlyph+" "), st.Value
 		}
-		text := frame.RelSince(row.At) + " · " + originLabel(row.Sent, st.GlyphMode) + "  " + spawn.SavedPreview(row.Text, 1<<10)
+		text := presentation.RelSince(row.At) + " · " + originLabel(row.Sent, st.GlyphMode) + "  " + spawn.SavedPreview(row.Text, 1<<10)
 		lines = append(lines, ansi.Truncate(marker+style.Render(text), max(1, width), "…"))
 		l.lines.Show(i, 1)
 	}
