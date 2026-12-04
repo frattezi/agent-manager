@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"github.com/YoanWai/agent-manager/internal/fractoryhome"
 	"maps"
 	"path/filepath"
@@ -26,6 +27,7 @@ import (
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -505,11 +507,18 @@ func (m *Model) runContentLines(width int) ([]contentLine, bool) {
 	if !ok {
 		return nil, false
 	}
+	// A Run that needs the owner leads with what to act on; its facts follow, dimmed.
+	valueStyle := uitheme.ValueStyle()
+	if run.CanAnswer() || run.Status == runs.StatusFailed {
+		lines = append(lines, m.runActionLines(run, gutter, inner)...)
+		lines = append(lines, contentLine{})
+		valueStyle = uitheme.MutedStyle()
+	}
 	add := func(label, value string) {
 		if value == "" {
 			return
 		}
-		text := uitheme.LabelStyle().Render(label) + " " + uitheme.ValueStyle().Render(value)
+		text := uitheme.LabelStyle().Render(label) + " " + valueStyle.Render(value)
 		for _, line := range uitheme.SplitLines(ansi.Wrap(text, inner, "")) {
 			lines = append(lines, contentLine{Text: gutter + line})
 		}
@@ -538,15 +547,6 @@ func (m *Model) runContentLines(width int) ([]contentLine, bool) {
 	add("Merge", rules.Merge)
 	add("Ticket Gate", rules.TicketGate)
 	add("Allowed agents", rules.Agents)
-	if question := run.Question(); question != "" {
-		lines = append(lines, contentLine{}, contentLine{Text: gutter + uitheme.WarnStyle().Render("Needs a human")})
-		for _, line := range uitheme.SplitLines(ansi.Wrap(question, inner, "")) {
-			lines = append(lines, contentLine{Text: gutter + line})
-		}
-	}
-	if run.CanAnswer() {
-		lines = append(lines, m.answerLines(run, gutter, inner)...)
-	}
 	if ticket, ok := m.selectedTicket(); ok && len(ticket.Runs) > 1 {
 		lines = append(lines, contentLine{}, contentLine{Text: gutter + uitheme.LabelStyle().Render("Runs of this Ticket, newest first")})
 		for _, past := range ticket.Runs {
@@ -554,6 +554,52 @@ func (m *Model) runContentLines(width int) ([]contentLine, bool) {
 		}
 	}
 	return lines, true
+}
+
+// runActionLines is the lead of a Run that needs the owner: the question and
+// the way to answer it, or the Failure Kind, its summary, the recovery
+// attempts and the keys that re-run or open the log.
+func (m *Model) runActionLines(run runs.Record, gutter string, inner int) []contentLine {
+	var lines []contentLine
+	wrap := func(style lipgloss.Style, text string) {
+		for _, line := range uitheme.SplitLines(ansi.Wrap(text, inner, "")) {
+			lines = append(lines, contentLine{Text: gutter + style.Render(line)})
+		}
+	}
+	if run.CanAnswer() {
+		lines = append(lines, contentLine{Text: gutter + uitheme.WarnStyle().Render("Needs a human")})
+		wrap(uitheme.ValueStyle(), run.Question())
+		return append(lines, m.answerLines(run, gutter, inner)...)
+	}
+	heading := "Failed"
+	if run.Failure != nil && run.Failure.Kind != "" {
+		heading += ": " + run.Failure.Kind
+	}
+	lines = append(lines, contentLine{Text: gutter + uitheme.ErrStyle().Render(heading)})
+	if run.Result != nil && run.Result.Summary != "" {
+		wrap(uitheme.ValueStyle(), run.Result.Summary)
+	}
+	if recovery := run.Failure; recovery != nil && recovery.Recovery != nil {
+		text := fmt.Sprintf("Recovery attempt %d of %d", recovery.Recovery.Attempt, recovery.Recovery.Of)
+		if recovery.Recovery.Spent {
+			text += ", spent"
+		}
+		wrap(uitheme.LabelStyle(), text)
+	}
+	var hints []string
+	for _, hint := range []string{
+		m.listKeyHint(keybind.Restart, "%s re-runs it"),
+		m.listKeyHint(keybind.RunLog, "%s opens the log"),
+	} {
+		if hint != "" {
+			hints = append(hints, hint)
+		}
+	}
+	if len(hints) > 0 {
+		lines = append(lines, contentLine{})
+		wrap(uitheme.LabelStyle(), strings.Join(hints, "  "))
+	}
+	return lines
 }
 
 const runCommentsSavedNotice = "Comments saved; the factory will pick them up on the next tick"
