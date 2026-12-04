@@ -3,6 +3,7 @@ package rail_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/YoanWai/agent-manager/internal/ui/rail"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
@@ -50,8 +51,31 @@ func TestRunRowKeepsItsTitleUnder120Columns(t *testing.T) {
 		if at120 != at150 {
 			t.Errorf("%s: 120 and 150 columns differ:\n%q\n%q", name, at120, at150)
 		}
-		if !strings.Contains(at120, "done") {
-			t.Errorf("%s: 120 columns lost the state word: %q", name, at120)
+		if strings.Contains(at120, "done") {
+			t.Errorf("%s: 120 columns repeats the state word: %q", name, at120)
+		}
+	}
+}
+
+func TestRunRowKeepsItsFactAt100And120And150Columns(t *testing.T) {
+	titles := map[string]string{"latin": "Show the upload progress in the footer", "cjk": "ログイン画面のファビコンをフッターに追加する"}
+	for name, title := range titles {
+		running := rail.Run{ID: "r", Ticket: "x", Status: "running", Stage: runs.StageRunning, Project: "esquerda", Title: title, Activity: "implement", Step: 1, Steps: []string{"a", "b", "c"}}
+		for terminal, want := range map[int]string{100: "▰▰▱", 120: "implement ▰▰▱", 150: "implement ▰▰▱"} {
+			row := narrowRunRow(t, running, terminal, 45)
+			if !strings.Contains(row, want) || strings.Contains(row, " P ") || strings.Contains(row, "running") {
+				t.Errorf("%s at %d: %q lacks %q", name, terminal, row, want)
+			}
+			if got := ansi.StringWidth(row); got > 45 {
+				t.Errorf("%s at %d: row is %d columns: %q", name, terminal, got, row)
+			}
+		}
+		failed := rail.Run{ID: "f", Ticket: "x", Status: "failed", Stage: runs.StageFailed, Project: "esquerda", Title: title, Failure: "agent", Since: time.Now().Add(-4 * time.Hour)}
+		for _, terminal := range []int{100, 120, 150} {
+			row := narrowRunRow(t, failed, terminal, 45)
+			if !strings.Contains(row, "4h") || strings.Contains(row, "failed") {
+				t.Errorf("%s failed at %d: %q", name, terminal, row)
+			}
 		}
 	}
 }

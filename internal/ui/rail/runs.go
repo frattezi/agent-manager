@@ -272,13 +272,7 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	if marker := r.rerunMarker(row.run); marker != "" {
 		glyph += " " + r.palette.subtle.Render(marker)
 	}
-	status := r.runStatusText(row.run)
-	if r.narrow() {
-		status = ""
-	}
-	if badge := modeBadge(row.run.Mode); badge != "" {
-		status = strings.TrimSpace(badge + " " + status)
-	}
+	status := r.runStatusText(row.run, r.narrow())
 	lead := pad + guides + glyph + " "
 	// The Project goes first, then the number, then the Title truncates.
 	age := ""
@@ -304,6 +298,9 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	if number != "" && room() < keep {
 		number = ""
 	}
+	if status != "" && room() < min(keep, statusTitleFloor) {
+		status = ""
+	}
 	available := room()
 	name := ""
 	if project != "" {
@@ -324,6 +321,10 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 // titleFloor is the columns a Title keeps before the row gives up the Project,
 // and then the number, to make room for it.
 const titleFloor = 12
+
+// statusTitleFloor is the Title columns a row keeps before it gives up the one
+// fact it carries; the Project and the number go first.
+const statusTitleFloor = 8
 
 // narrowTitleFloor is the same floor under presentation.NarrowBelow columns,
 // where the state word is gone and the Title is what the row is for.
@@ -397,25 +398,41 @@ func modeBadge(mode string) string {
 	return ""
 }
 
-// runStatusText is what the row says in place of the bare status: the Activity
-// of a running Run with its step track, "recovering 1 of 2" for a Run being
-// recovered, the Failure Kind of a failed one. A Run that names none says its
-// status.
-func (r renderer) runStatusText(run Run) string {
+// runStatusText is the one fact a row says that its Stage heading does not:
+// the Activity of a running Run with its step track, "recovering 1 of 2" for a
+// Run being recovered, the Failure Kind of a failed one. Anything else is
+// empty, because the heading already names the state. Short is the form for a
+// narrow terminal: the track alone, a shortened Activity, the recovery count.
+func (r renderer) runStatusText(run Run, short bool) string {
 	switch {
 	case run.Recovering != "":
+		if short {
+			return strings.TrimPrefix(run.Recovering, "recovering ")
+		}
 		return run.Recovering
 	case run.Status == "running" && run.Activity != "":
-		text := presentation.EscapeControlsInline(ansi.Truncate(run.Activity, activityCells, "…"))
+		track := ""
 		if len(run.Steps) > 0 {
-			text += " " + presentation.StepTrack(run.Step, len(run.Steps), r.ctx.GlyphMode.Effective() != presentation.GlyphModeAdvanced)
+			track = presentation.StepTrack(run.Step, len(run.Steps), r.ctx.GlyphMode.Effective() != presentation.GlyphModeAdvanced)
 		}
-		return text
+		if short && track != "" {
+			return track
+		}
+		cells := activityCells
+		if short {
+			cells = shortActivityCells
+		}
+		text := presentation.EscapeControlsInline(ansi.Truncate(run.Activity, cells, "…"))
+		return strings.TrimSpace(text + " " + track)
 	case run.Status == "failed" && run.Failure != "":
 		return presentation.EscapeControlsInline(run.Failure)
 	}
-	return run.Status
+	return ""
 }
+
+// shortActivityCells caps an Activity's name on a narrow terminal, where the
+// step track is not there to carry it.
+const shortActivityCells = 8
 
 // activityCells caps an Activity's name so it cannot push the Title out.
 const activityCells = 20
