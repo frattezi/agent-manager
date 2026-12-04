@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"github.com/YoanWai/agent-manager/internal/fractoryhome"
 	"maps"
 	"path/filepath"
 	"reflect"
@@ -64,7 +65,7 @@ type runsTickMsg struct{}
 // runsLoadCmd reads the registry off the update path.
 func runsLoadCmd() tea.Cmd {
 	return func() tea.Msg {
-		dir := runs.Dir()
+		dir := fractoryhome.Sub("runs")
 		if dir == "" {
 			return runsLoadedMsg{}
 		}
