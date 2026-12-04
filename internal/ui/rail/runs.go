@@ -118,7 +118,7 @@ func (m Model) listedRunRows() []treeRow {
 	query := strings.ToLower(strings.TrimSpace(m.search))
 	var rows []treeRow
 	for _, run := range m.snapshot.Runs {
-		if m.filter == statusFilterAttention && run.Stage != runs.StageNeedsYou && run.Stage != runs.StageFailed {
+		if m.filter == statusFilterAttention && !m.needsYou(Selection{Kind: RunRow, Run: run.ID}.key()) {
 			continue
 		}
 		if query != "" && !strings.Contains(strings.ToLower(run.Ticket+" "+run.Branch+" "+run.Project+" "+run.Title+" "+run.Status), query) {

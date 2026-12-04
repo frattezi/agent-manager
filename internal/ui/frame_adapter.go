@@ -106,6 +106,7 @@ func (m *Model) viewHeaderRows() []string {
 	if m.headerRows() == 0 {
 		return nil
 	}
+	var hits keyHits
 	header := uiframe.Header{
 		Left:    m.viewBanner()[0],
 		Version: uitheme.SubtleStyle().Render(" " + displayVersion(m.release.Version)),
@@ -119,11 +120,18 @@ func (m *Model) viewHeaderRows() []string {
 	if tag := m.updateTag(); tag != "" {
 		header.Tag = uitheme.SubtleStyle().Render("  ") + tag
 	}
+	header.Chip, hits = m.attentionChip()
 	if chip, label := m.rebuildChip(); chip != "" {
-		header.Chip = chip
-		if col, ok := header.ChipColumn(); ok {
-			m.placeKeys(keyHits{}.Add(0, ansi.StringWidth(chip), 0, label), col, 0)
+		at := ansi.StringWidth(header.Chip)
+		if header.Chip != "" {
+			header.Chip += " "
+			at++
 		}
+		hits = hits.Add(at, at+ansi.StringWidth(chip), 0, label)
+		header.Chip += chip
+	}
+	if col, ok := header.ChipColumn(); ok {
+		m.placeKeys(hits, col, 0)
 	}
 	return []string{header.Row()}
 }

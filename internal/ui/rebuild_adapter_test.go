@@ -333,7 +333,7 @@ func TestRebuildChipFollowsTheVersionAndOutlastsIt(t *testing.T) {
 	m, _, _ := rebuildModel(t, t.TempDir())
 	header := strings.SplitN(frameText(m), "\n", 2)[0]
 	version, chip := strings.Index(header, "v0.39.0"), strings.Index(header, " b rebuild ")
-	if version < 0 || chip < version || chip > len(header)/2 {
+	if version < 0 || chip < version || chip > strings.Index(header, "agents") {
 		t.Fatalf("the chip does not follow the version on the left: %q", header)
 	}
 	for width := 120; width >= 30; width-- {

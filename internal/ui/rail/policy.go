@@ -272,6 +272,8 @@ func (m *Model) action(action string, ctx KeyContext) Decision {
 		return m.toggleCollapseAll()
 	case keybind.Filter:
 		return m.cycleFilter()
+	case keybind.NextAttention:
+		return m.JumpAttention()
 	case keybind.Settings:
 		return m.intent(OpenSettings)
 	case keybind.Resize:

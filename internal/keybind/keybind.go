@@ -267,6 +267,7 @@ const (
 	Delete         = "delete"
 	Search         = "search"
 	Filter         = "filter"
+	NextAttention  = "next_attention"
 	Archived       = "archived"
 	EmptyGroups    = "empty_groups"
 	FinishedRuns   = "finished_runs"
@@ -346,6 +347,7 @@ var listActions = []Action{
 	{Delete, "delete the session or group", keys("d")},
 	{Search, "search the list", keys("/")},
 	{Filter, "filter to what needs attention", keys("w")},
+	{NextAttention, "jump to the next row that needs you, in any section", keys("]")},
 	{Archived, "archived view", keys("t")},
 	{EmptyGroups, "hide / show empty groups", keys("e")},
 	{FinishedRuns, "Runs: show / hide finished Tickets", keys("H")},
