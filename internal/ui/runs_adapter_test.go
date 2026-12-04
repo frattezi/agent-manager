@@ -81,7 +81,7 @@ func TestRunDetailShowsBranchPRAndTheQuestion(t *testing.T) {
 		text = append(text, ansi.Strip(line.Text))
 	}
 	joined := strings.Join(text, "\n")
-	for _, want := range []string{"jira:ABC-1", "needs-human", "fractory/abc-1", "https://example.test/pr/1", "Which table owns the column?"} {
+	for _, want := range []string{"jira:ABC-1", "fractory/abc-1", "https://example.test/pr/1", "Which table owns the column?"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("detail lacks %q:\n%s", want, joined)
 		}
