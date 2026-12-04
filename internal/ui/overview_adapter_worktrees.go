@@ -193,7 +193,11 @@ func (m *Model) worktreeLegend(stop overviewStop) legendSection {
 		fold = "fold lane"
 	}
 	if stop.Lane {
-		return legendSection{Title: "Worktrees", Pairs: [][2]string{
+		title := "Worktrees"
+		if strings.HasPrefix(stop.Key, "queued\x00") {
+			title, fold = "Queued", strings.Replace(fold, "lane", "queue", 1)
+		}
+		return legendSection{Title: title, Pairs: [][2]string{
 			{m.listGlyph(keybind.Open, keybind.Prompt), fold},
 			{m.listGlyph(keybind.Up, keybind.Down), "row"}, {"[", "prev topic"}, {"]", "next topic"}, {"esc", "back"},
 		}}

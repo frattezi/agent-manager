@@ -48,6 +48,15 @@ func (m *Model) overviewInside() bool {
 	return m.workspace.overview.cursor.inside && m.runsHeaderSelected()
 }
 
+// overviewSelectedKey is the Key of the work row under the cursor, empty when
+// the keyboard is not in the Overview.
+func (m *Model) overviewSelectedKey() string {
+	if !m.overviewInside() {
+		return ""
+	}
+	return m.workspace.overview.cursor.key
+}
+
 // overviewStops are the drawing's topic lines and work rows, top down.
 func overviewStops(drawing uioverview.Drawing, offset int) []overviewStop {
 	var stops []overviewStop

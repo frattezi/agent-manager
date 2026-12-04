@@ -83,6 +83,10 @@ type painter struct {
 	turn    bool
 	frame   int
 	easing  map[string]bool
+	// selected is the Key of the work row under the cursor and open the
+	// Keys of the lanes drawn opened, the queued folds among them.
+	selected string
+	open     map[string]bool
 }
 
 func (p painter) fg(hex string) lipgloss.Style {
@@ -112,7 +116,7 @@ type TopicLine struct {
 // Draw renders the Runs Overview at width. windowKey is the key that steps the
 // window, named on the pulse line. Every line is at most width cells wide.
 func Draw(o Runs, width int, windowKey string, mode presentation.GlyphMode, palette Palette) Drawing {
-	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic, glyphs: presentation.GlyphsFor(mode), turn: o.Turn, frame: o.Frame, easing: o.Easing}
+	p := painter{palette: palette, basic: mode == presentation.GlyphModeBasic, glyphs: presentation.GlyphsFor(mode), turn: o.Turn, frame: o.Frame, easing: o.Easing, selected: o.Selected, open: o.OpenLanes}
 	inner := max(width-2, 10)
 	d := Drawing{Lines: []string{p.pulse(o, windowKey, inner), ""}}
 	if len(o.Projects) == 0 {
