@@ -116,13 +116,23 @@ func (m *Model) railRuns() ([]uirail.Run, int) {
 				continue
 			}
 		}
-		out = append(out, uirail.Run{
+		row := uirail.Run{
 			ID: run.ID, Ticket: run.TicketRef, Status: run.Status, Branch: run.Branch, Mode: run.EffectiveMode(),
 			Project: run.Project(), Title: run.RunTitle(), Number: run.Number().String(),
 			Reruns: ticket.Reruns, RerunPending: ticket.Pending, CanRerun: run.CanRerun(), Solved: ticket.Solved,
 			CanAnswer: run.CanAnswer(), Answered: m.workspace.runs.answers[run.ID] != "",
-			Stage: stage, Since: run.Since(), Created: run.CreatedAt,
-		})
+			Stage: stage, Since: run.Since(), Created: run.CreatedAt, Recovering: ticket.RecoveryLabel(),
+		}
+		if a := run.Activity; a != nil && run.Status == runs.StatusRunning {
+			row.Activity, row.Steps = a.Name, a.Steps
+			if a.Step != nil {
+				row.Step = *a.Step
+			}
+		}
+		if run.Failure != nil {
+			row.Failure = run.Failure.Kind
+		}
+		out = append(out, row)
 	}
 	return out, finished
 }

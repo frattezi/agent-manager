@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	"github.com/YoanWai/agent-manager/internal/ui/runs"
 )
 
@@ -262,7 +263,18 @@ func (p painter) detail(n *Node, parent string, usual time.Duration) string {
 		if usual > 0 {
 			text += " of " + span(usual)
 		}
-		return p.fg(p.palette.Working).Render(text)
+		text = p.fg(p.palette.Working).Render(text)
+		if a := n.Run.Activity; a != nil && len(a.Steps) > 0 {
+			step := 0
+			if a.Step != nil {
+				step = *a.Step
+			}
+			text = p.fg(p.palette.Working).Render(p.steps(step, len(a.Steps))) + " " + text
+		}
+		return text
+	}
+	if n.Run != nil && n.Run.Status == runs.StatusFailed && n.Run.Failure != nil && !n.Run.Recovering() {
+		return p.fg(p.status(n.Run.Status)).Render(n.Run.Failure.Kind + p.recoveries(n.Run))
 	}
 	if n.Join || parent == "" {
 		var others []string
@@ -288,6 +300,8 @@ func (p painter) lines(n *Node) []string {
 		return nil
 	}
 	switch n.Run.Status {
+	case runs.StatusFailed:
+		return p.failureLines(n)
 	case runs.StatusRunning:
 		if n.Run.LogTail != "" {
 			return []string{p.label(n.Run.LogTail)}
@@ -298,4 +312,44 @@ func (p painter) lines(n *Node) []string {
 		}
 	}
 	return nil
+}
+
+// steps is the step track of a running Run: one pip per declared step, filled
+// up to the current one.
+func (p painter) steps(step, steps int) string {
+	return presentation.StepTrack(step, steps, p.basic)
+}
+
+// recoveries is " 2/2" once a failed Run says how many recoveries it had.
+func (p painter) recoveries(run *runs.Record) string {
+	if run.Failure.Recovery == nil {
+		return ""
+	}
+	return fmt.Sprintf(" %d/%d", run.Failure.Recovery.Attempt, run.Failure.Recovery.Of)
+}
+
+// failureLines say what each Run of a failed Ticket said, oldest first: a
+// Failure Kind and the recoveries spent, then one line per Run with a summary.
+func (p painter) failureLines(n *Node) []string {
+	var lines []string
+	if f := n.Run.Failure; f != nil {
+		head := f.Kind
+		if f.Recovery != nil {
+			head += fmt.Sprintf(" · %d of %d recoveries", f.Recovery.Attempt, f.Recovery.Of)
+			if f.Recovery.Spent {
+				head += " spent"
+			}
+		}
+		lines = append(lines, p.fg(p.palette.Errored).Render(head))
+	}
+	for i := len(n.Runs) - 1; i >= 0; i-- {
+		run := n.Runs[i]
+		if run.Result == nil {
+			continue
+		}
+		if summary, _, _ := strings.Cut(strings.TrimSpace(run.Result.Summary), "\n"); summary != "" {
+			lines = append(lines, p.label(run.Status+": "+summary))
+		}
+	}
+	return lines
 }

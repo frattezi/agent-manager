@@ -42,6 +42,15 @@ type Run struct {
 	Answered bool
 	// Stage is the heading the Run's Ticket is listed under.
 	Stage runs.Stage
+	// Activity is what a running Run is doing; Step and Steps place it in the
+	// flow's declared steps, and Steps is empty when the flow declares none.
+	Activity string
+	Step     int
+	Steps    []string
+	// Failure is the Failure Kind of a failed Run, empty when it names none.
+	Failure string
+	// Recovering is "recovering 1 of 2" while the factory recovers the Ticket.
+	Recovering string
 	// Since is when the Run last changed, and Created when it was queued.
 	Since, Created time.Time
 }
@@ -252,6 +261,9 @@ func queuedSummary(queued []Run) string {
 
 func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, background string) renderedTreeRow {
 	state := sessionStatusOf(row.run.Status)
+	if row.run.Recovering != "" {
+		state = "recovering"
+	}
 	glyph := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(r.glyphs().StatusGlyph(state))
 	nameStyle := r.palette.value
 	if selected {
@@ -260,7 +272,7 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	if marker := r.rerunMarker(row.run); marker != "" {
 		glyph += " " + r.palette.subtle.Render(marker)
 	}
-	status := row.run.Status
+	status := r.runStatusText(row.run)
 	if badge := modeBadge(row.run.Mode); badge != "" {
 		status = badge + " " + status
 	}
@@ -369,3 +381,26 @@ func modeBadge(mode string) string {
 	}
 	return ""
 }
+
+// runStatusText is what the row says in place of the bare status: the Activity
+// of a running Run with its step track, "recovering 1 of 2" for a Run being
+// recovered, the Failure Kind of a failed one. A Run that names none says its
+// status.
+func (r renderer) runStatusText(run Run) string {
+	switch {
+	case run.Recovering != "":
+		return run.Recovering
+	case run.Status == "running" && run.Activity != "":
+		text := presentation.EscapeControlsInline(ansi.Truncate(run.Activity, activityCells, "…"))
+		if len(run.Steps) > 0 {
+			text += " " + presentation.StepTrack(run.Step, len(run.Steps), r.ctx.GlyphMode.Effective() != presentation.GlyphModeAdvanced)
+		}
+		return text
+	case run.Status == "failed" && run.Failure != "":
+		return presentation.EscapeControlsInline(run.Failure)
+	}
+	return run.Status
+}
+
+// activityCells caps an Activity's name so it cannot push the Title out.
+const activityCells = 20

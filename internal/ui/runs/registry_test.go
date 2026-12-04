@@ -187,3 +187,22 @@ func TestParseReadsBlockedByAndToleratesItsAbsence(t *testing.T) {
 		t.Fatalf("record = %+v, err = %v", without, err)
 	}
 }
+
+func TestParseReadsActivityFailureAndTheRecoveryTrigger(t *testing.T) {
+	running, err := Parse([]byte(record("a", "running", "2026-01-02T00:00:00Z",
+		`,"activity":{"name":"review","since":"2026-01-02T00:00:00Z","step":1,"steps":["implement","review","publish"]}`)))
+	if err != nil || running.Activity == nil || running.Activity.Name != "review" || *running.Activity.Step != 1 || len(running.Activity.Steps) != 3 {
+		t.Fatalf("activity = %+v, %v", running.Activity, err)
+	}
+	failed, err := Parse([]byte(`{"version":1,"id":"f","key":"k","ticketRef":"jira:ABC-1","repoPath":"/r",` +
+		`"trigger":{"kind":"recovery","runId":"a","attempt":2},"status":"failed","branch":"b","logPath":"/l",` +
+		`"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z",` +
+		`"failure":{"kind":"infra","recovery":{"attempt":2,"of":2,"spent":true}}}`))
+	if err != nil || failed.Trigger.Kind != TriggerRecovery || failed.Trigger.Attempt != 2 || failed.Failure.Kind != "infra" || !failed.Failure.Recovery.Spent {
+		t.Fatalf("failed = %+v, %v", failed, err)
+	}
+	plain, err := Parse([]byte(record("p", "failed", "2026-01-02T00:00:00Z", "")))
+	if err != nil || plain.Activity != nil || plain.Failure != nil || plain.Recovering() {
+		t.Fatalf("a record without the new fields = %+v, %v", plain, err)
+	}
+}

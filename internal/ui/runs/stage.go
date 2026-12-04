@@ -59,6 +59,9 @@ func (t Ticket) Stage(answered, ticketDone bool) Stage {
 	case latest.CanRerun() && ticketDone:
 		return StageFinished
 	}
+	if latest.Recovering() {
+		return StageRunning
+	}
 	switch latest.Status {
 	case StatusNeedsHuman:
 		return StageNeedsYou
@@ -112,4 +115,28 @@ func Ago(at, now time.Time) string {
 		return fmt.Sprintf("%dh", int(d.Hours()))
 	}
 	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+// RecoveryLabel words a Recovering Ticket's progress: "recovering 1 of 2", or
+// "recovering 1" while no Run of the Ticket says how many recoveries it gets.
+// It is empty when the Ticket's latest Run is not being recovered.
+func (t Ticket) RecoveryLabel() string {
+	latest := t.Latest()
+	if !latest.Recovering() {
+		return ""
+	}
+	attempt, of := latest.Trigger.Attempt, 0
+	for _, run := range t.Runs {
+		if run.Failure != nil && run.Failure.Recovery != nil {
+			of = max(of, run.Failure.Recovery.Of)
+			if latest.Status == StatusFailed && run.ID == latest.ID {
+				attempt = run.Failure.Recovery.Attempt
+			}
+		}
+	}
+	label := fmt.Sprintf("recovering %d", attempt)
+	if of > 0 {
+		label += fmt.Sprintf(" of %d", of)
+	}
+	return label
 }
