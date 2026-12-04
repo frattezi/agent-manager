@@ -43,3 +43,20 @@ func TestNextVisitsInOrderAndWraps(t *testing.T) {
 		t.Fatal("an Item outside the rows was visited")
 	}
 }
+
+func TestReadingForNarrowKeepsNumbers(t *testing.T) {
+	cases := []struct {
+		list List
+		want string
+	}{
+		{nil, "0"},
+		{List{{Key: "a"}, {Key: "b"}}, "2"},
+		{List{{Key: "a", State: Failed}}, "1"},
+		{List{{Key: "a"}, {Key: "b", State: Failed}, {Key: "c", State: Failed}}, "1 · 2"},
+	}
+	for _, c := range cases {
+		if got := c.list.ReadingFor(true); got != c.want {
+			t.Errorf("ReadingFor(true) of %v = %q, want %q", c.list, got, c.want)
+		}
+	}
+}

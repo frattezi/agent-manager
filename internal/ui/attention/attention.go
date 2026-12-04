@@ -5,6 +5,7 @@ package attention
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -75,8 +76,17 @@ func (l List) Counted() int {
 
 // Reading is the chip's words: the two counts, or that nothing needs the
 // owner.
-func (l List) Reading() string {
+func (l List) Reading() string { return l.ReadingFor(false) }
+
+// ReadingFor is Reading, or only its numbers when narrow: "2 · 1", "0".
+func (l List) ReadingFor(narrow bool) string {
 	waiting, failed := l.Counts()
+	if narrow {
+		if waiting+failed == 0 {
+			return "0"
+		}
+		return strings.Join(nonZero(waiting, failed), " · ")
+	}
 	var parts []string
 	if waiting > 0 {
 		parts = append(parts, fmt.Sprintf("%d waiting", waiting))
@@ -115,4 +125,14 @@ func (l List) Next(order []string, from string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func nonZero(counts ...int) []string {
+	var parts []string
+	for _, n := range counts {
+		if n > 0 {
+			parts = append(parts, strconv.Itoa(n))
+		}
+	}
+	return parts
 }

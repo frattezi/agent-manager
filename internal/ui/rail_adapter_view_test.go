@@ -845,6 +845,7 @@ func TestSelectedRowMetaUsesBrightNotSubtle(t *testing.T) {
 	forceANSI256(t)
 
 	m := &Model{}
+	m.layout.width = 150
 	entry := treeRow{
 		sess: store.Session{
 			ID:        "s1",

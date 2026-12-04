@@ -115,7 +115,7 @@ func TestReorderWaitsForConcreteMutationResult(t *testing.T) {
 
 func renderContext(width, height int) rail.RenderContext {
 	return rail.RenderContext{
-		Width: width, Height: height, TerminalWidth: 80, TerminalHeight: 24,
+		Width: width, Height: height, TerminalWidth: 150, TerminalHeight: 24,
 		ListKeys: keybind.DefaultList(),
 		Theme: rail.Theme{
 			Bg: "#101010", Surface: "#202020", Overlay: "#303030", Border: "#404040",

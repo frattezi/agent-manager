@@ -273,8 +273,11 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 		glyph += " " + r.palette.subtle.Render(marker)
 	}
 	status := r.runStatusText(row.run)
+	if r.narrow() {
+		status = ""
+	}
 	if badge := modeBadge(row.run.Mode); badge != "" {
-		status = badge + " " + status
+		status = strings.TrimSpace(badge + " " + status)
 	}
 	lead := pad + guides + glyph + " "
 	// The Project goes first, then the number, then the Title truncates.
@@ -290,7 +293,11 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	}
 	number := row.run.Number
 	room := func() int { return budget - ansi.StringWidth(status) - numberWidth(number) }
-	keep := min(ansi.StringWidth(title), titleFloor)
+	floor := titleFloor
+	if r.narrow() {
+		floor = narrowTitleFloor
+	}
+	keep := min(ansi.StringWidth(title), floor)
 	if project != "" && room()-ansi.StringWidth(project)-1 < keep {
 		project = ""
 	}
@@ -317,6 +324,14 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 // titleFloor is the columns a Title keeps before the row gives up the Project,
 // and then the number, to make room for it.
 const titleFloor = 12
+
+// narrowTitleFloor is the same floor under presentation.NarrowBelow columns,
+// where the state word is gone and the Title is what the row is for.
+const narrowTitleFloor = 20
+
+// narrow is true when the terminal is under presentation.NarrowBelow columns.
+// An unmeasured terminal is not narrow.
+func (r renderer) narrow() bool { return presentation.Narrow(r.ctx.TerminalWidth) }
 
 // name is what a human reads for the Run: its Title, else its Ticket Ref.
 func (r Run) name() string {

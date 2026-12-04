@@ -235,3 +235,10 @@ func RelTime(t time.Time) string {
 		return fmt.Sprintf("%dd", int(d.Hours()/24))
 	}
 }
+
+// NarrowBelow is the terminal width under which a row keeps its title and
+// drops what a heading already says, and the header chip keeps its numbers.
+const NarrowBelow = 120
+
+// Narrow is true for a measured terminal under NarrowBelow columns.
+func Narrow(terminalWidth int) bool { return terminalWidth > 0 && terminalWidth < NarrowBelow }
