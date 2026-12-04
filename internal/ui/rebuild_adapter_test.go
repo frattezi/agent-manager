@@ -200,10 +200,14 @@ func TestRebuildFailureCardNamesPhasesLogAndKeys(t *testing.T) {
 	if len(logs) != 1 {
 		t.Fatalf("logs: %v", logs)
 	}
-	for _, want := range []string{"not reached", logs[0], "r retry", "o open log", "esc dismiss"} {
+	for _, want := range []string{"not reached", "r retry", "o open log", "esc dismiss"} {
 		if !strings.Contains(card, want) {
 			t.Errorf("the card lacks %q:\n%s", want, card)
 		}
+	}
+	// The card wraps a path wider than it is, as a macOS temp directory is.
+	if joined := strings.NewReplacer("│", "", " ", "", "\n", "").Replace(card); !strings.Contains(joined, logs[0]) {
+		t.Errorf("the card lacks the log path %q:\n%s", logs[0], card)
 	}
 	if data, _ := os.ReadFile(logs[0]); !strings.Contains(string(data), "compiling the world") {
 		t.Fatalf("the log lacks the build output: %q", data)
