@@ -5,6 +5,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 )
 
@@ -18,7 +19,7 @@ func (m *Model) attentionChip() (string, keyHits) {
 	waiting, failed := list.Counts()
 	label := m.listGlyph(keybind.NextAttention)
 	if waiting+failed == 0 || label == "" {
-		return pad + uitheme.MutedStyle().Background(fill).Render(list.Reading()) + pad, nil
+		return pad + uitheme.MutedStyle().Background(fill).Render(list.ReadingFor(presentation.Narrow(m.layout.width))) + pad, nil
 	}
 	style := uitheme.MutedStyle()
 	if failed > 0 {
@@ -27,6 +28,6 @@ func (m *Model) attentionChip() (string, keyHits) {
 		style = lipgloss.NewStyle().Foreground(uitheme.ColorWaiting())
 	}
 	key := uitheme.KeyStyle().Background(fill).Render(label)
-	chip := pad + key + pad + style.Background(fill).Render(list.Reading()) + pad
+	chip := pad + key + pad + style.Background(fill).Render(list.ReadingFor(presentation.Narrow(m.layout.width))) + pad
 	return chip, keyHits{}.Add(0, ansi.StringWidth(chip), 0, label)
 }

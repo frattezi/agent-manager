@@ -511,8 +511,11 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 	if session.Pending != "" {
 		state, label = "starting", session.Pending+"…"
 	}
-	meta := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(presentation.EscapeControlsInline(label)) +
-		metaStyle.Render(" · "+presentation.EscapeControlsInline(session.Tool))
+	tool := metaStyle.Render(" · " + presentation.EscapeControlsInline(session.Tool))
+	meta := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(presentation.EscapeControlsInline(label)) + tool
+	if r.narrow() && session.Pending == "" {
+		meta = metaStyle.Render(presentation.EscapeControlsInline(session.Tool))
+	}
 	if session.AgentSessionID != "" && r.ctx.ComfortableRows {
 		meta += metaStyle.Render(" · " + session.AgentSessionID)
 	}
