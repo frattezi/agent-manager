@@ -48,8 +48,8 @@ func TestNeedsHumanRunLeadsWithTheQuestionBeforeTheFacts(t *testing.T) {
 		text := runDetailText(t, m, width)
 		heading := lineIndex(t, text, "Needs a human")
 		question := lineIndex(t, text, "Which table")
-		if heading != 0 || question != 1 {
-			t.Fatalf("width %d: question at %d/%d, want the first lines:\n%s", width, heading, question, strings.Join(text, "\n"))
+		if heading != 1 || question != 2 {
+			t.Fatalf("width %d: question at %d/%d, want the title, then the lead:\n%s", width, heading, question, strings.Join(text, "\n"))
 		}
 		if facts := lineIndex(t, text, "Ticket"); facts <= question {
 			t.Fatalf("width %d: facts at %d come before the question at %d", width, facts, question)
@@ -73,8 +73,8 @@ func TestFailedRunLeadsWithFailureKindSummaryAndKeys(t *testing.T) {
 		loadRuns(t, m, []runs.Record{failed})
 		selectRun(t, m, "f1")
 		text := runDetailText(t, m, width)
-		if kind := lineIndex(t, text, "Failed: infra"); kind != 0 {
-			t.Fatalf("width %d: failure heading at %d, want first:\n%s", width, kind, strings.Join(text, "\n"))
+		if kind := lineIndex(t, text, "Failed: infra"); kind != 1 {
+			t.Fatalf("width %d: failure heading at %d, want second, under the title:\n%s", width, kind, strings.Join(text, "\n"))
 		}
 		summary := lineIndex(t, text, "The container")
 		recovery := lineIndex(t, text, "Recovery attempt 2 of 2, spent")
