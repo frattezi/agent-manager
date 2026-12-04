@@ -176,7 +176,7 @@ func TestOverviewCursorIsNotStored(t *testing.T) {
 func TestOverviewCursorFooterKeysAreClickable(t *testing.T) {
 	t.Parallel()
 	m := cursorModel(t)
-	m.layout.width, m.layout.height = 120, 40
+	m.layout.width, m.layout.height = 160, 40
 	cursorPress(m, "enter")
 	cursorPress(m, "j")
 	preparedView(m)

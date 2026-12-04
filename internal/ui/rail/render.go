@@ -61,20 +61,6 @@ func (r *renderer) railLines() []Line {
 			lines = append(lines, field)
 		}
 	}
-	if badges := r.filterBadgeLines(); len(badges) > 0 {
-		badgeLines := make([]Line, len(badges))
-		for i, badge := range badges {
-			badgeLines[i].Text = badge
-		}
-		switch {
-		case room(len(badgeLines) + 2):
-			lines = append(lines, Line{})
-			lines = append(lines, badgeLines...)
-			lines = append(lines, Line{})
-		case room(len(badgeLines)):
-			lines = append(lines, badgeLines...)
-		}
-	}
 	lines = append(lines, r.entryLines(max(listHeight-len(lines), 0))...)
 	for len(lines) < listHeight {
 		lines = append(lines, Line{})
@@ -120,30 +106,6 @@ func (r renderer) searchFieldLine() string {
 	}
 	gap := r.ctx.Width - railInset - ansi.StringWidth(field) - ansi.StringWidth(hint) - 1
 	return indent + field + strings.Repeat(" ", max(gap, 1)) + hint
-}
-
-func (r renderer) filterBadgeLines() []string {
-	var lines []string
-	badge := func(label, action, hint string) {
-		line := strings.Repeat(" ", railInset) + r.palette.scopeBadge.Render(label)
-		if keyCap := r.listHint(action, hint); keyCap != "" {
-			line += r.palette.subtle.Render("  ") + keyCap
-		}
-		lines = append(lines, line)
-	}
-	if r.model.showArchived {
-		badge("ARCHIVED", keybind.Archived, "back to active")
-	}
-	if r.model.showHidden && !r.model.showArchived {
-		badge("HIDDEN", keybind.Archived, "back to followed")
-	}
-	if r.model.filter != statusFilterAll {
-		badge("ATTENTION", keybind.Filter, "show all")
-	}
-	if r.model.hideEmptyGroups && !r.model.showArchived {
-		badge("HIDE EMPTY", keybind.EmptyGroups, "show empty")
-	}
-	return lines
 }
 
 func (r *renderer) entryLines(height int) []Line {

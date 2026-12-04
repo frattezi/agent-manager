@@ -43,13 +43,20 @@ func TestListFooterLayoutAcrossViewStates(t *testing.T) {
 				if gotMode != wantMode || gotRows != wantRows {
 					t.Fatalf("%s/%d/state%d layout=%d,%d want %d,%d", glyph, width, i, gotMode, gotRows, wantMode, wantRows)
 				}
-				// A titled footer paints the tiers it has: one with no row under the cursor is shorter, never taller.
-				if got := lipgloss.Height(m.listFooter()); got > wantRows || (wantMode != uiframe.Titled && got != wantRows) {
-					t.Fatalf("%s/%d/state%d mode=%d footer height=%d want %d\n%s", glyph, width, i, wantMode, got, wantRows, m.listFooter())
+				// The row tier alone is the footer at rest. A titled one with no row under the cursor is shorter, never taller;
+				// a scope line adds the rows it needs, never more than the widest tier measured.
+				rowOnly := m.footerOf()
+				rowOnly.List = rowOnly.List[:1]
+				resting := lipgloss.Height(rowOnly.ListLegend().Text)
+				if resting > wantRows || (wantMode != uiframe.Titled && resting != wantRows) {
+					t.Fatalf("%s/%d/state%d mode=%d resting footer height=%d want %d\n%s", glyph, width, i, wantMode, resting, wantRows, rowOnly.ListLegend().Text)
+				}
+				if got := lipgloss.Height(m.listFooter()); got < resting || got > resting+wantRows {
+					t.Fatalf("%s/%d/state%d mode=%d footer height=%d, resting %d, scope rows at most %d\n%s", glyph, width, i, wantMode, got, resting, wantRows, m.listFooter())
 				}
 				for _, tier := range []legendSection{{Title: "Resize", Pairs: [][2]string{{"←→", "nudge"}, {"enter", "set"}, {"esc", "cancel"}}}, {Title: "Rename", Pairs: [][2]string{{"enter", "save"}, {"esc", "cancel"}}}, {Title: "Focused", Pairs: [][2]string{{"ctrl+q", "back"}}}} {
-					if got := lipgloss.Height(m.transientFooter(tier).Text); got < lipgloss.Height(m.listFooter()) || got > wantRows {
-						t.Fatalf("%s footer height=%d want %d to %d", tier.Title, got, lipgloss.Height(m.listFooter()), wantRows)
+					if got := lipgloss.Height(m.transientFooter(tier).Text); got < lipgloss.Height(m.listFooter()) || got > max(lipgloss.Height(m.listFooter()), wantRows) {
+						t.Fatalf("%s footer height=%d want %d to %d", tier.Title, got, lipgloss.Height(m.listFooter()), max(lipgloss.Height(m.listFooter()), wantRows))
 					}
 				}
 			}

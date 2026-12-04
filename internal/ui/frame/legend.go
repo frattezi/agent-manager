@@ -49,7 +49,13 @@ type Section struct {
 	// OneLine keeps a tier to a single row, its tail cut and marked.
 	OneLine bool
 	// Faint paints the tier's words in the subtle token.
-	Faint       bool
+	Faint bool
+	// Pin is a key pinned at the first row's right edge, kept whole before
+	// any other key of the tier is painted.
+	Pin [2]string
+	// Scopes are the view states that are on, as name, key, action: the name
+	// in the alert tone, then the key that leaves it.
+	Scopes      [][3]string
 	Leads       [][2]string
 	Alerts      [][2]string
 	Hint        string
@@ -118,6 +124,9 @@ func (s Section) Parts(cap Cap) []Part {
 			parts = append(parts, Part{cap.leadCap(presentation.KeyLabel(cap.Mode, lead[0]), lead[1]), lead[0], cap.LeadKey.Render(presentation.KeyLabel(cap.Mode, bareKey(lead[0]))), Action})
 		}
 	}
+	for _, scope := range s.Scopes {
+		parts = append(parts, scopePart(scope, cap))
+	}
 	for _, alert := range s.Alerts {
 		if alert[0] != "" {
 			parts = append(parts, Part{cap.alertCap(presentation.KeyLabel(cap.Mode, alert[0]), alert[1]), alert[0], cap.Alert.Render(presentation.KeyLabel(cap.Mode, bareKey(alert[0]))), Action})
@@ -150,6 +159,23 @@ func (s Section) Parts(cap Cap) []Part {
 		parts = append(parts, hint)
 	}
 	return parts
+}
+
+func scopePart(scope [3]string, cap Cap) Part {
+	text := cap.Alert.Render(scope[0])
+	if scope[1] == "" {
+		return Part{Text: text}
+	}
+	key := presentation.KeyLabel(cap.Mode, scope[1])
+	return Part{text + "  " + cap.faintCap(key, scope[2]), scope[1], cap.Key.Render(presentation.KeyLabel(cap.Mode, bareKey(scope[1]))), Action}
+}
+
+func (s Section) pin(cap Cap) (Part, bool) {
+	if s.Pin[0] == "" {
+		return Part{}, false
+	}
+	key := presentation.KeyLabel(cap.Mode, s.Pin[0])
+	return Part{cap.faintCap(key, s.Pin[1]), s.Pin[0], cap.Key.Render(presentation.KeyLabel(cap.Mode, bareKey(s.Pin[0]))), Action}, true
 }
 
 // Legend is a footer as painted: its text, and where each key it names
@@ -213,7 +239,7 @@ func LegendLayout(refs [][]Section, width, room int, cap Cap, title, quietTitle 
 func titledRows(sections []Section, cap Cap) int {
 	rows := 0
 	for _, section := range sections {
-		if len(section.Parts(cap)) == 0 {
+		if len(section.Parts(cap)) == 0 && section.Pin[0] == "" {
 			continue
 		}
 		if !section.OneLine {
@@ -237,7 +263,7 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 	for i, section := range sections {
 		parts := section.Parts(cap)
 		pending := slices.ContainsFunc(parts, Part.clickable)
-		if len(parts) == 0 || len(out) >= MaxRows {
+		if (len(parts) == 0 && section.Pin[0] == "") || len(out) >= MaxRows {
 			fits = fits && !pending
 			continue
 		}
@@ -264,14 +290,22 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 			gap = sep
 		}
 		gapWidth := ansi.StringWidth(gap)
+		// A pinned key keeps the row's right edge; the parts fill what is left.
+		limit := width
+		pin, pinned := section.pin(cap)
+		pinWidth := 0
+		if pinned {
+			pinWidth = ansi.StringWidth(pin.Text)
+			limit = max(width-pinWidth-Gap-RailGutter, 0)
+		}
 		for _, part := range parts {
 			full := ansi.StringWidth(part.Text)
 			partWidth := full
 			// The row that cannot wrap further keeps room for the cut
 			// marker, so the marker never lands past the terminal edge.
-			avail := width
+			avail := limit
 			if len(out) >= maxRows-1 {
-				avail = width - 1 - ansi.StringWidth(more)
+				avail = limit - 1 - ansi.StringWidth(more)
 			}
 			x := 0
 			switch {
@@ -292,9 +326,9 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 				break
 			}
 			// A wrapped part is the first part on its new row, too.
-			avail = width
+			avail = limit
 			if len(out) >= maxRows-1 {
-				avail = width - 1 - ansi.StringWidth(more)
+				avail = limit - 1 - ansi.StringWidth(more)
 			}
 			text := ansi.Truncate(part.Text, max(avail-x, 0), "…")
 			partWidth = ansi.StringWidth(text)
@@ -309,7 +343,14 @@ func PaintTitledLegend(sections []Section, width int, cap Cap, title, quietTitle
 			}
 		}
 		if cut {
-			line += ansi.Truncate(" "+more, max(width-lineWidth, 0), "")
+			line += ansi.Truncate(" "+more, max(limit-lineWidth, 0), "")
+		}
+		if pinned {
+			at := max(width-pinWidth-RailGutter, ansi.StringWidth(line)+Gap)
+			if at+pinWidth <= width {
+				line += strings.Repeat(" ", at-ansi.StringWidth(line)) + pin.Text
+				hits = hits.addPart(at, at+pinWidth, len(out), pin)
+			}
 		}
 		fits = fits && !pending
 		out = append(out, line)
@@ -329,6 +370,14 @@ func untitledTiers(sections []Section, cap Cap, mode LegendMode) [][]Part {
 				part = Part{Text: part.Bare, Label: bareKey(part.Label), Kind: part.Kind}
 			}
 			tiers[i] = append(tiers[i], part)
+		}
+		// With no right edge to hold, the pin follows the lead so a cut
+		// tail never takes it.
+		if pin, ok := section.pin(cap); ok {
+			if mode == Bare {
+				pin = Part{Text: pin.Bare, Label: bareKey(pin.Label), Kind: pin.Kind}
+			}
+			tiers[i] = slices.Insert(tiers[i], min(1, len(tiers[i])), pin)
 		}
 	}
 	return tiers

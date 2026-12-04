@@ -376,8 +376,8 @@ func TestToggleEmptyGroupsFiltersTreeWithoutDeletingGroups(t *testing.T) {
 	if got := m.groupRowPaths(); !slices.Equal(got, wantVisible) {
 		t.Fatalf("groups with empty subtrees should be hidden, got %v want %v", got, wantVisible)
 	}
-	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "show empty") {
-		t.Fatalf("footer should offer the inverse action while filtered:\n%s", footer)
+	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "HIDE EMPTY") || !strings.Contains(footer, "e show empty") {
+		t.Fatalf("footer should name the scope and its way out while filtered:\n%s", footer)
 	}
 	groups, err := m.services.store.Groups()
 	if err != nil {
@@ -396,8 +396,8 @@ func TestToggleEmptyGroupsFiltersTreeWithoutDeletingGroups(t *testing.T) {
 	if got := m.groupRowPaths(); !slices.Equal(got, wantAll) {
 		t.Fatalf("second toggle should restore empty groups, got %v want %v", got, wantAll)
 	}
-	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "hide empty") {
-		t.Fatalf("footer should offer hiding while empty groups are visible:\n%s", footer)
+	if footer := ansi.Strip(m.viewFooter()); strings.Contains(footer, "HIDE EMPTY") {
+		t.Fatalf("empty groups are shown again, so the footer has no scope to leave:\n%s", footer)
 	}
 }
 
@@ -502,11 +502,11 @@ func TestStatusFilterKeyKeepsAttentionSessions(t *testing.T) {
 	}
 	m.layout.width, m.layout.height = 120, 34
 	rail := ansi.Strip(railLinesText(m.railLines(36, m.listBodyHeight())))
-	if !strings.Contains(rail, "ATTENTION") {
-		t.Fatalf("rail missing ATTENTION badge:\n%s", rail)
+	if strings.Contains(rail, "ATTENTION") {
+		t.Fatalf("the list should not repeat the footer's ATTENTION scope:\n%s", rail)
 	}
-	if !strings.Contains(rail, "show all") {
-		t.Fatalf("rail badge should offer clearing the filter:\n%s", rail)
+	if scope := ansi.Strip(m.viewFooter()); !strings.Contains(scope, "ATTENTION") {
+		t.Fatalf("footer missing the ATTENTION scope:\n%s", scope)
 	}
 	header := ansi.Strip(strings.Join(m.viewHeaderRows(), "\n"))
 	if strings.Contains(header, "ATTENTION") {
@@ -1060,6 +1060,7 @@ func railMouseAtLine(t *testing.T, m *Model, line int, action tea.MouseAction, b
 func TestAPendingEndOffersItsCancelInTheMenuAndTheFooter(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
+	m.layout.width = 160
 	createSession(t, m, "alpha", t.TempDir(), "")
 	askAfterTurn(t, m, "alpha", store.AfterTurnArchive)
 	loadStoredRows(t, m)

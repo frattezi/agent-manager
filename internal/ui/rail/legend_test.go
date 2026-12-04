@@ -146,15 +146,27 @@ func TestASessionRowLeadsWithPromptingAndDoesNotRepeatIt(t *testing.T) {
 	}
 }
 
-func TestTheViewTierIsOneFaintLineEndingInMore(t *testing.T) {
+func TestTheViewTierSaysNothingWhileTheViewIsTheDefault(t *testing.T) {
 	legend := rail.New(nil).ViewLegend(rail.LegendContext{ListKeys: keybind.DefaultList()})
-	if !legend.OneLine || !legend.Faint {
-		t.Fatalf("view tier = %+v", legend)
+	if len(legend.Scopes) != 0 || len(legend.Pairs) != 0 || len(legend.Alerts) != 0 {
+		t.Fatalf("view tier at rest = %+v, want nothing to say", legend)
 	}
-	if last := legend.Pairs[len(legend.Pairs)-1]; last != [2]string{"?", "more"} {
-		t.Fatalf("last key = %v, want ? more", last)
+}
+
+func TestTheViewTierNamesWhatIsOnAndHowToLeaveIt(t *testing.T) {
+	model := rail.New(nil)
+	model.SetFilteringAttention(true)
+	ctx := rail.LegendContext{ListKeys: keybind.DefaultList()}
+	legend := model.ViewLegend(ctx)
+	if want := [][3]string{{"ATTENTION", "w", "show all"}}; !slices.Equal(legend.Scopes, want) {
+		t.Fatalf("scopes = %v, want %v", legend.Scopes, want)
 	}
-	if len(legend.Pairs) > 8 {
-		t.Fatalf("%d keys is more than the most used few", len(legend.Pairs))
+	if !legend.OneLine {
+		t.Fatalf("a signal is one line: %+v", legend)
+	}
+	model.SetFilteringAttention(false)
+	model.SetArchived(true)
+	if want := [][3]string{{"ARCHIVED", "t", "back to active"}}; !slices.Equal(model.ViewLegend(ctx).Scopes, want) {
+		t.Fatalf("scopes = %v, want %v", model.ViewLegend(ctx).Scopes, want)
 	}
 }

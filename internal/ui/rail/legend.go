@@ -1,8 +1,6 @@
 package rail
 
 import (
-	"strings"
-
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 )
@@ -21,6 +19,8 @@ type Legend struct {
 	Primary     [2]string
 	OneLine     bool
 	Faint       bool
+	Pin         [2]string
+	Scopes      [][3]string
 	Leads       [][2]string
 	Alerts      [][2]string
 	Hint        string
@@ -166,22 +166,24 @@ func (m Model) RowLegendInView(ctx LegendContext, archived bool) Legend {
 	return m.RowLegend(ctx)
 }
 
-// ViewLegend is the tier that never changes with the cursor: moving around
-// the list, filtering it, and leaving.
+// ViewLegend is the tier that appears only while the view is not the default:
+// each filter or mode the owner must be able to leave, with the key that
+// leaves it, and the messages alert. At rest it has nothing to say and the
+// footer is the cursor row's tier alone; every other key is one ? away.
 func (m Model) ViewLegend(ctx LegendContext) Legend {
-	// The archived view's way out stays on screen; the way in is in the key map.
 	k := ctx.glyph
-	archivedKey, archivedAction := "", "back to active"
+	var scopes [][3]string
 	if m.ShowArchived() || ctx.Widest {
-		archivedKey = k(keybind.Archived)
+		scopes = append(scopes, [3]string{"ARCHIVED", k(keybind.Archived), "back to active"})
 	}
-	// The most used keys, in the order a narrow terminal must keep them:
-	// unread messages, which the footer is the only mouse path to, then
-	// moving around, making something, searching, leaving. Every other key
-	// is one ? away, and the key map lists it.
-	terminalKey := k(keybind.Terminal)
-	if m.ShowArchived() && !ctx.Widest {
-		terminalKey = ""
+	if (m.ShowHidden() && !m.ShowArchived()) || ctx.Widest {
+		scopes = append(scopes, [3]string{"HIDDEN", k(keybind.Archived), "back to followed"})
+	}
+	if m.FilteringAttention() || ctx.Widest {
+		scopes = append(scopes, [3]string{"ATTENTION", k(keybind.Filter), "show all"})
+	}
+	if (m.HideEmptyGroups() && !m.ShowArchived()) || ctx.Widest {
+		scopes = append(scopes, [3]string{"HIDE EMPTY", k(keybind.EmptyGroups), "show empty"})
 	}
 	var alerts [][2]string
 	if ctx.Unread[0] != "" {
@@ -189,28 +191,10 @@ func (m Model) ViewLegend(ctx LegendContext) Legend {
 	}
 	var pairs [][2]string
 	var actions []bool
-	add := func(action bool, entries ...[2]string) {
-		for _, pair := range entries {
-			if pair[0] == "" {
-				continue
-			}
-			actions = append(actions, action)
-			pairs = append(pairs, pair)
-		}
+	if ctx.Messages[0] != "" {
+		pairs, actions = append(pairs, ctx.Messages), append(actions, true)
 	}
-	add(true, ctx.Messages)
-	add(false, [2]string{strings.TrimSpace(k(keybind.Up) + " " + k(keybind.Down)), "navigate"})
-	// A filter left on hides rows, so its way out stays on screen.
-	filterOff := [2]string{}
-	if m.FilteringAttention() || ctx.Widest {
-		filterOff = [2]string{k(keybind.Filter), "show all"}
-	}
-	add(true, [][2]string{
-		{k(keybind.NewSession), "new"}, {terminalKey, "terminal"}, {k(keybind.Search), "search"}, filterOff,
-		{archivedKey, archivedAction}, {k(keybind.Quit), "quit"}, {k(keybind.Help), "more"},
-	}...)
-
-	return Legend{Title: "View", Quiet: true, Faint: true, OneLine: true, Alerts: alerts, Pairs: pairs, ActionPairs: actions}
+	return Legend{Title: "View", Quiet: true, Faint: true, OneLine: true, Scopes: scopes, Alerts: alerts, Pairs: pairs, ActionPairs: actions}
 }
 
 // ReorderLegend is the tier a lifted row shows while it moves.

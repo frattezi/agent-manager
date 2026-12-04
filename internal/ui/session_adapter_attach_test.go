@@ -126,6 +126,7 @@ func TestDotAcknowledgesOnlyCurrentFinishedOrWaitingStatus(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			m := buildModel(t)
+			m.layout.width = 200
 			createSession(t, m, "alert-me", t.TempDir(), "")
 			sess := m.sessionRows()[0]
 			if err := m.services.store.UpdateStatus(sess.ID, tc.stored); err != nil {

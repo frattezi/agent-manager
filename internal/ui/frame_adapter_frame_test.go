@@ -680,7 +680,7 @@ func TestTransientFootersKeepListHeight(t *testing.T) {
 }
 
 // With nothing under the cursor there is nothing to act on, so the footer
-// carries only the app-wide tier.
+// carries only the way to the key map.
 func TestFooterWithoutASelectedRow(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
@@ -689,8 +689,8 @@ func TestFooterWithoutASelectedRow(t *testing.T) {
 	if strings.Contains(footer, "Session") || strings.Contains(footer, "Group") {
 		t.Fatalf("no row selected, no row tier:\n%s", footer)
 	}
-	if !strings.Contains(footer, "View") {
-		t.Fatalf("the app-wide tier should stay:\n%s", footer)
+	if !strings.Contains(footer, "? keys") {
+		t.Fatalf("the key map's way in should stay:\n%s", footer)
 	}
 }
 
@@ -908,7 +908,7 @@ func TestQuickPromptFooterKeys(t *testing.T) {
 func TestFocusedFooterNamesTheDividerOnlyInTheSplit(t *testing.T) {
 	t.Parallel()
 	m := focusedModel(t)
-	m.layout.width, m.layout.height = 120, 40
+	m.layout.width, m.layout.height = 160, 40
 	preparedView(m)
 	if footer := ansi.Strip(m.viewFooter()); !strings.Contains(footer, "ctrl+] resize") {
 		t.Fatalf("focused footer omits the divider: %q", footer)

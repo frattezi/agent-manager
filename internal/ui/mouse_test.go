@@ -2508,8 +2508,7 @@ func TestClickOnListFooterKeysOpensTheirModals(t *testing.T) {
 		label string
 		open  func(*Model) bool
 	}{
-		{"n new", formOpen},
-		{"? more", func(m *Model) bool { _, ok := surfaceOf[*uihelp.Surface](m); return ok }},
+		{"? keys", func(m *Model) bool { _, ok := surfaceOf[*uihelp.Surface](m); return ok }},
 	} {
 		m := buildModel(t)
 		m.layout.width, m.layout.height = 320, 40
@@ -2520,13 +2519,24 @@ func TestClickOnListFooterKeysOpensTheirModals(t *testing.T) {
 	}
 }
 
+func TestClickOnAScopeKeyLeavesTheScope(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	m.layout.width, m.layout.height = 200, 40
+	createSession(t, m, "alpha", t.TempDir(), "")
+	m.rail.SetFilteringAttention(true)
+	if m = clickLabel(t, m, "w show all"); m.rail.FilteringAttention() {
+		t.Fatalf("a click on the scope's key should leave the attention filter (err %q)", m.errBar.text)
+	}
+}
+
 // A footer names keys the search field would take as typing, so the field
 // keeps a click on them.
 func TestClickOnListFooterWhileSearchingTypesNothing(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
 	m.layout.width, m.layout.height = 200, 40
-	x, y := paintedCell(t, m, "n new")
+	x, y := paintedCell(t, m, "? keys")
 	m.rail.SetSearch(m.rail.Search(), true)
 	preparedView(m)
 	if m = leftClick(m, x, y); !m.onList() || !m.rail.Searching() || m.rail.Search() != "" {
