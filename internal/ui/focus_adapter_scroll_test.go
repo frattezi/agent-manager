@@ -33,6 +33,13 @@ func sgrMouseReportRe(button int, release bool) *regexp.Regexp {
 // fits on screen, so scrolling has somewhere to go.
 func focusedWithHistory(t *testing.T, name string) (*Model, string) {
 	t.Helper()
+	return focusedWithHistoryLines(t, name, 120)
+}
+
+// focusedWithHistoryLines prints lines numbered history lines, for a test
+// whose pane is tall enough that 120 would not fill three pages of it.
+func focusedWithHistoryLines(t *testing.T, name string, lines int) (*Model, string) {
+	t.Helper()
 	skipControlMode(t)
 	m := buildModel(t)
 	createSession(t, m, name, t.TempDir(), "")
@@ -59,7 +66,7 @@ func focusedWithHistory(t *testing.T, name string) (*Model, string) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	command := `i=1; while [ "$i" -le 120 ]; do printf 'history-line-%03d\n' "$i"; i=$((i+1)); done`
+	command := fmt.Sprintf(`i=1; while [ "$i" -le %d ]; do printf 'history-line-%%03d\n' "$i"; i=$((i+1)); done`, lines)
 	if err := m.services.tmux.SendText(sess.ID, command); err != nil {
 		t.Fatalf("SendText: %v", err)
 	}
@@ -70,7 +77,7 @@ func focusedWithHistory(t *testing.T, name string) (*Model, string) {
 		if err != nil {
 			t.Fatalf("capture: %v", err)
 		}
-		if strings.Contains(pane, "history-line-120") {
+		if strings.Contains(pane, fmt.Sprintf("history-line-%03d", lines)) {
 			break
 		}
 		if time.Now().After(deadline) {

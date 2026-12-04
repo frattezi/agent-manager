@@ -576,7 +576,7 @@ func TestFocusPageKeysScrollHistory(t *testing.T) {
 		{name: "page-down", key: tea.KeyPgDown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m, _ := focusedWithHistory(t, tc.name)
+			m, _ := focusedWithHistoryLines(t, tc.name, 240)
 			pane := m.focus.pane.Pane()
 			if pane.Mouse {
 				t.Fatal("test setup: expected a pane whose scrollback belongs to tmux")
