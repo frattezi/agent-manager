@@ -6,6 +6,7 @@ package presentation
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -211,4 +212,26 @@ func OverflowLabel(mode GlyphMode, count int, above bool) string {
 		return fmt.Sprintf("%d more %s", count, direction)
 	}
 	return fmt.Sprintf("%s %d more", glyph, count)
+}
+
+// RelSince is RelTime worded as a moment in the past, for columns that
+// answer "when did this last happen" rather than "how long has this run".
+func RelSince(t time.Time) string {
+	return RelTime(t) + " ago"
+}
+
+func RelTime(t time.Time) string {
+	d := time.Since(t)
+	switch {
+	case d < time.Minute:
+		// Five-second steps: a column of ages that ticks every second is
+		// motion the eye chases for no information.
+		return fmt.Sprintf("%ds", int(d.Seconds()/5)*5)
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd", int(d.Hours()/24))
+	}
 }
