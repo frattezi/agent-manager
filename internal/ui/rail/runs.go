@@ -272,45 +272,55 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	if marker := r.rerunMarker(row.run); marker != "" {
 		glyph += " " + r.palette.subtle.Render(marker)
 	}
-	status := r.runStatusText(row.run, r.narrow())
 	lead := pad + guides + glyph + " "
-	// The Project goes first, then the number, then the Title truncates.
 	age := ""
 	if row.run.Stage == runs.StageNeedsYou || row.run.Stage == runs.StageFailed {
 		age = runs.Ago(row.run.Since, time.Now())
 	}
-	budget := width - railGutter - ansi.StringWidth(lead) - 2 - numberWidth(age)
+	budget := width - railGutter - ansi.StringWidth(lead) - 2
 	title := presentation.EscapeControlsInline(row.run.name())
 	project := ""
 	if r.model.multipleProjects() {
 		project = presentation.EscapeControlsInline(row.run.Project)
 	}
-	number := row.run.Number
-	room := func() int { return budget - ansi.StringWidth(status) - numberWidth(number) }
-	floor := titleFloor
-	if r.narrow() {
-		floor = narrowTitleFloor
+	keep := min(ansi.StringWidth(title), titleFloor)
+	// The fact is the one thing a row says that its heading does not, so the
+	// Title shrinks for it, never the other way round: the first form that
+	// leaves the Title its floor wins, else the shortest.
+	fact := runFact{}
+	forms := r.runFactForms(row.run, age, r.narrow())
+	for _, form := range forms {
+		fact = form
+		if budget-form.width() >= min(keep, factTitleFloor) {
+			break
+		}
 	}
-	keep := min(ansi.StringWidth(title), floor)
+	room := func() int { return budget - fact.width() }
 	if project != "" && room()-ansi.StringWidth(project)-1 < keep {
 		project = ""
 	}
-	if number != "" && room() < keep {
-		number = ""
+	if project != "" {
+		room := room() - ansi.StringWidth(project) - 1
+		if row.run.Number != "" && room < keep+numberWidth(row.run.Number) {
+			row.run.Number = ""
+		}
+	} else if row.run.Number != "" && room() < keep+numberWidth(row.run.Number) {
+		row.run.Number = ""
 	}
-	if status != "" && room() < min(keep, statusTitleFloor) {
-		status = ""
-	}
-	available := room()
+	number := row.run.Number
+	available := room() - numberWidth(number)
 	name := ""
 	if project != "" {
 		available -= ansi.StringWidth(project) + 1
 		name = r.palette.highlight(project, r.model.search, r.palette.subtle) + " "
 	}
 	name += r.palette.highlight(ansi.Truncate(title, max(available, 0), "…"), r.model.search, nameStyle)
-	right := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(status)
-	if age != "" {
-		right = r.palette.subtle.Render(age) + " " + right
+	right := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(fact.main)
+	if fact.age != "" {
+		if fact.main != "" {
+			right += " "
+		}
+		right += r.palette.subtle.Render(fact.age)
 	}
 	if number != "" {
 		right = r.palette.subtle.Render(number) + " " + right
@@ -318,17 +328,29 @@ func (r renderer) renderRun(row treeRow, selected bool, width int, pad, guides, 
 	return renderedTreeRow{text: paint(rowColumns(lead+name, right, width-railGutter), width, background), handleX: -1}
 }
 
-// titleFloor is the columns a Title keeps before the row gives up the Project,
-// and then the number, to make room for it.
+// runFact is what a row says on its right besides the number: main in the
+// state's colour, then how long ago it changed.
+type runFact struct{ main, age string }
+
+// width is the columns the fact takes with the space before it.
+func (f runFact) width() int {
+	w := ansi.StringWidth(f.main) + ansi.StringWidth(f.age)
+	if f.main != "" && f.age != "" {
+		w++
+	}
+	if w == 0 {
+		return 0
+	}
+	return w + 1
+}
+
+// titleFloor is the columns a Title keeps before the row gives up its fact's
+// longer form, then the Project, then the number.
 const titleFloor = 12
 
-// statusTitleFloor is the Title columns a row keeps before it gives up the one
-// fact it carries; the Project and the number go first.
-const statusTitleFloor = 8
-
-// narrowTitleFloor is the same floor under presentation.NarrowBelow columns,
-// where the state word is gone and the Title is what the row is for.
-const narrowTitleFloor = 20
+// factTitleFloor is the Title columns a row keeps before it picks the shorter
+// form of its fact; the Project and the number need the full titleFloor.
+const factTitleFloor = 8
 
 // narrow is true when the terminal is under presentation.NarrowBelow columns.
 // An unmeasured terminal is not narrow.
@@ -398,40 +420,70 @@ func modeBadge(mode string) string {
 	return ""
 }
 
-// runStatusText is the one fact a row says that its Stage heading does not:
-// the Activity of a running Run with its step track, "recovering 1 of 2" for a
-// Run being recovered, the Failure Kind of a failed one. Anything else is
-// empty, because the heading already names the state. Short is the form for a
-// narrow terminal: the track alone, a shortened Activity, the recovery count.
-func (r renderer) runStatusText(run Run, short bool) string {
+// runFactForms are the ways a row can say its one fact, longest first; the
+// last is the shortest and is never dropped. The heading names the state, so
+// the fact is what the heading does not: the Activity with its step track of a
+// running Run, "recovering 1 of 2" (a fraction when short) of a recovering
+// one, the Failure Kind with its age of a failed one, the age of one that
+// needs the owner. A narrow terminal gets only the short forms, and there the
+// Failure Kind replaces the age.
+func (r renderer) runFactForms(run Run, age string, narrow bool) []runFact {
+	var full, short []runFact
 	switch {
 	case run.Recovering != "":
-		if short {
-			return strings.TrimPrefix(run.Recovering, "recovering ")
-		}
-		return run.Recovering
-	case run.Status == "running" && run.Activity != "":
+		full = []runFact{{main: run.Recovering}}
+		short = []runFact{{main: recoveryFraction(run.Recovering)}}
+	case run.Status == "running" && (run.Activity != "" || len(run.Steps) > 0):
 		track := ""
 		if len(run.Steps) > 0 {
 			track = presentation.StepTrack(run.Step, len(run.Steps), r.ctx.GlyphMode.Effective() != presentation.GlyphModeAdvanced)
 		}
-		if short && track != "" {
-			return track
+		activity := func(cells int) string {
+			return presentation.EscapeControlsInline(ansi.Truncate(run.Activity, cells, "…"))
 		}
-		cells := activityCells
-		if short {
-			cells = shortActivityCells
+		for _, cells := range []int{activityCells, 12, shortActivityCells} {
+			full = append(full, runFact{main: strings.TrimSpace(activity(cells) + " " + track)})
 		}
-		text := presentation.EscapeControlsInline(ansi.Truncate(run.Activity, cells, "…"))
-		return strings.TrimSpace(text + " " + track)
+		if track != "" {
+			short = []runFact{{main: track}}
+		} else {
+			for _, cells := range []int{shortActivityCells, shortActivityCells - 3, 4} {
+				short = append(short, runFact{main: activity(cells)})
+			}
+		}
 	case run.Status == "failed" && run.Failure != "":
-		return presentation.EscapeControlsInline(run.Failure)
+		kind := presentation.EscapeControlsInline(run.Failure)
+		full = []runFact{{main: kind, age: age}}
+		short = []runFact{{main: kind}}
+	case age != "":
+		full = []runFact{{age: age}}
+		short = full
+	default:
+		return []runFact{{}}
 	}
-	return ""
+	if narrow {
+		return short
+	}
+	return append(full, short...)
+}
+
+// recoveryFraction turns "recovering 1 of 2" into "1/2", the form that sits
+// beside the recovery glyph, and "recovering 1" (no total known) into "try 1",
+// so a bare number never stands alone.
+func recoveryFraction(recovering string) string {
+	parts := strings.Fields(recovering)
+	switch {
+	case len(parts) == 4 && parts[0] == "recovering" && parts[2] == "of":
+		return parts[1] + "/" + parts[3]
+	case len(parts) == 2 && parts[0] == "recovering":
+		return "try " + parts[1]
+	}
+	return recovering
 }
 
 // shortActivityCells caps an Activity's name on a narrow terminal, where the
-// step track is not there to carry it.
+// step track is not there to carry it; it halves again when the Title needs
+// the room.
 const shortActivityCells = 8
 
 // activityCells caps an Activity's name so it cannot push the Title out.
