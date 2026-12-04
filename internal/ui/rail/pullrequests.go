@@ -25,6 +25,9 @@ type PRProject struct {
 	Age   string
 	// PullRequests are its Followed Pull Requests, most urgent first.
 	PullRequests []PullRequest
+	// HiddenNote says how many pull requests are hidden by author and whose,
+	// e.g. "3 hidden by dependabot"; empty when none.
+	HiddenNote string
 }
 
 // PullRequest is one Followed Pull Request, with the Sessions and Runs whose
@@ -36,12 +39,18 @@ type PullRequest struct {
 	// Author is the login of an author who is not the owner, empty otherwise.
 	Author string
 	Mark   pullrequests.Mark
+	// Age is how long ago the forge last changed it; empty when the snapshot
+	// does not say.
+	Age string
 	// Stale dims the row: its Project's snapshot is old.
 	Stale bool
 	// Hidden is the owner's choice, kept on this machine; the hidden view
 	// lists these and the followed view lists the rest.
-	Hidden   bool
-	Children []PRChild
+	Hidden bool
+	// AuthorHidden is true when Hidden follows from hiding its author, which
+	// only showing the author undoes.
+	AuthorHidden bool
+	Children     []PRChild
 }
 
 // PRChild is a Session or a Run on a pull request's branch. It is also listed
@@ -53,6 +62,9 @@ type PRChild struct {
 	Name   string
 	Status string
 }
+
+// Key is the child's key in a Selection: "r:id" for a Run, "s:id" for a Session.
+func (c PRChild) Key() string { return c.key() }
 
 func (c PRChild) key() string {
 	if c.Run {
@@ -168,11 +180,21 @@ type markCount struct {
 
 // pullRequestMenuItems hides a followed pull request, shows a hidden one, and
 // steps between the two views.
-func (m Model) pullRequestMenuItems() []menuItem {
+func (m Model) pullRequestMenuItems(pr PullRequest) []menuItem {
+	items := pullRequestMenuItems()
 	if m.showHidden {
-		return append(pullRequestMenuItems(), menuItem{label: "Show", action: Restore}, menuItem{label: "Back to followed", action: ToggleHidden})
+		if pr.AuthorHidden {
+			items = append(items, menuItem{label: "Show all by " + pr.Author, action: ToggleAuthor})
+		} else {
+			items = append(items, menuItem{label: "Show", action: Restore})
+		}
+		return append(items, menuItem{label: "Back to followed", action: ToggleHidden})
 	}
-	return append(pullRequestMenuItems(), menuItem{label: "Hide", action: Archive}, menuItem{label: "Hidden pull requests", action: ToggleHidden})
+	items = append(items, menuItem{label: "Hide", action: Archive})
+	if pr.Author != "" {
+		items = append(items, menuItem{label: "Hide all by " + pr.Author, action: ToggleAuthor})
+	}
+	return append(items, menuItem{label: "Hidden pull requests", action: ToggleHidden})
 }
 
 // ShowHidden reports whether the Pull Requests section lists hidden pull
@@ -250,6 +272,8 @@ func (r renderer) renderPRProject(row treeRow, selected bool, width int, pad, gu
 		right = r.palette.muted.Render("unknown")
 	case project.Stale:
 		right = r.palette.muted.Render("stale " + project.Age)
+	case project.HiddenNote != "" && !r.model.showHidden:
+		right = r.palette.muted.Render(project.HiddenNote)
 	}
 	if r.model.rowFolded(row) && !project.Unknown {
 		var parts []string
@@ -284,6 +308,9 @@ func (r renderer) renderPullRequest(row treeRow, selected bool, width int, pad, 
 	author := ""
 	if pr.Author != "" {
 		author = r.palette.subtle.Render(presentation.EscapeControlsInline(pr.Author))
+	}
+	if pr.Age != "" {
+		author = strings.TrimSpace(author + " " + r.palette.muted.Render(pr.Age))
 	}
 	number := "#" + strconv.Itoa(pr.Number)
 	lead := pad + guides + r.markGlyph(pr.Mark, pr.Stale) + " " + r.palette.subtle.Render(number) + " "

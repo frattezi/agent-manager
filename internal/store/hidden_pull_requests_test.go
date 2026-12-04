@@ -50,3 +50,23 @@ func TestHiddenPullRequestsSurviveAReopenAndTheMigrationRunsTwice(t *testing.T) 
 		t.Fatalf("after show = %v", got)
 	}
 }
+
+func TestHiddenPullRequestAuthorsHideShowAndSurviveARerun(t *testing.T) {
+	s := newTestStore(t)
+	for _, a := range [][2]string{{"o/r", "bot"}, {"o/r", "bot"}, {"o/q", "bot"}} {
+		if err := s.HidePullRequestAuthor(a[0], a[1], time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.HiddenPullRequestAuthors()
+	want := []HiddenPullRequestAuthor{{"o/q", "bot"}, {"o/r", "bot"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if err := s.ShowPullRequestAuthor("o/r", "bot"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.HiddenPullRequestAuthors(); len(got) != 1 || got[0].Repo != "o/q" {
+		t.Fatalf("after show: %v", got)
+	}
+}

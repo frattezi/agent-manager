@@ -83,8 +83,11 @@ func Stale(s Snapshot, now time.Time) bool {
 }
 
 // Age words how long ago the snapshot was taken: 40s, 12m, 3h, 2d.
-func Age(s Snapshot, now time.Time) string {
-	d := max(now.Sub(s.TakenAt), 0)
+func Age(s Snapshot, now time.Time) string { return Since(s.TakenAt, now) }
+
+// Since words how long before now an instant was, in the units of Age.
+func Since(t, now time.Time) string {
+	d := max(now.Sub(t), 0)
 	switch {
 	case d < time.Minute:
 		return fmt.Sprintf("%ds", int(d.Seconds()))

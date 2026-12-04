@@ -251,6 +251,14 @@ CREATE TABLE IF NOT EXISTS settings (
 			sent        INTEGER NOT NULL,
 			recorded_at INTEGER NOT NULL
 		)`,
+		// An author whose pull requests the owner hid in one Project, by
+		// login. Local only, like hidden_pull_requests.
+		`CREATE TABLE IF NOT EXISTS hidden_pull_request_authors (
+			repo      TEXT NOT NULL,
+			login     TEXT NOT NULL,
+			hidden_at INTEGER NOT NULL,
+			PRIMARY KEY (repo, login)
+		)`,
 	}
 	for _, migration := range migrations {
 		if _, err := s.db.Exec(migration); err != nil {
